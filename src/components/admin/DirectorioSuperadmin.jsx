@@ -1294,53 +1294,29 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
 
             {/* Píldoras de retención */}
             <div className="flex items-center gap-2 pt-0.5 overflow-x-auto scroll-hide pb-0.5 -mx-4 px-4 md:mx-0 md:px-0">
-              <button
-                type="button"
-                onClick={() => setPatientFilter("todos")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-                  patientFilter === "todos"
-                    ? "bg-[#0B1929] text-white shadow-sm"
-                    : "bg-[#F0F4FA] text-[#6B7A8D] hover:text-[#0B1929] hover:bg-slate-200"
-                }`}
-              >
-                Todos ({currentNutriClients.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setPatientFilter("inactivos")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-                  patientFilter === "inactivos"
-                    ? "bg-rose-600 text-white shadow-sm"
-                    : "bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200"
-                }`}
-              >
-                <AlertCircle size={13} />
-                <span>Inactivos &gt;5d ({inactivosCount})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPatientFilter("venciendo")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-                  patientFilter === "venciendo"
-                    ? "bg-amber-600 text-white shadow-sm"
-                    : "bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200"
-                }`}
-              >
-                <Clock size={13} />
-                <span>Por Vencer ({venciendoCount})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPatientFilter("al_dia")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-                  patientFilter === "al_dia"
-                    ? "bg-emerald-600 text-white shadow-sm"
-                    : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
-                }`}
-              >
-                <CheckCircle2 size={13} />
-                <span>Al Día ({alDiaCount})</span>
-              </button>
+              {[
+                { key: "todos", label: `Todos (${currentNutriClients.length})`, Icon: null },
+                { key: "inactivos", label: `Inactivos >5d (${inactivosCount})`, Icon: AlertCircle },
+                { key: "venciendo", label: `Por Vencer (${venciendoCount})`, Icon: Clock },
+                { key: "al_dia", label: `Al Día (${alDiaCount})`, Icon: CheckCircle2 },
+              ].map(({ key, label, Icon }) => {
+                const isSelected = patientFilter === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setPatientFilter(key)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                      isSelected
+                        ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                        : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#F0F4FA] hover:text-[#0B1929]"
+                    }`}
+                  >
+                    {Icon && <Icon size={13} />}
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
