@@ -124,7 +124,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
   const _peekMe = myId ? dbPeek(`profiles?id=eq.${myId}`) : null;
   const [nutriologos, setNutriologos] = useState(() => {
     if (Array.isArray(_peekMe) && _peekMe.length > 0 && Array.isArray(_peekNutris)) {
-      const owner = { ..._peekMe[0], isSuperadmin: true, nombre_marca: _peekMe[0].nombre_marca || "Flux Sports (Tú)" };
+      const owner = { ..._peekMe[0], isSuperadmin: true, nombre_marca: _peekMe[0].nombre_marca || "Flux Sports" };
       return [owner, ..._peekNutris];
     }
     return Array.isArray(_peekNutris) ? _peekNutris : [];
@@ -236,11 +236,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
         setResolvedOwnerId(owner.id);
         owner.isSuperadmin = true;
         
-        if (me.role !== "superadmin") {
-          owner.nombre_marca = owner.nombre_marca || "Flux Sports";
-        } else {
-          owner.nombre_marca = owner.nombre_marca || "Flux Sports (Tú)";
-        }
+        owner.nombre_marca = owner.nombre_marca || "Flux Sports";
         
         setNutriologos([owner, ...(data || [])]);
       } else if (data && data.length > 0) {
@@ -1019,11 +1015,6 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
 
             {/* Fila 2: Badge Titular/Estudiante + Enlace directo de WhatsApp con el nombre en la misma línea */}
             <div className="flex items-center gap-1.5 min-w-0">
-              {n.isSuperadmin && (
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700 shrink-0">
-                  {n.id === myId ? "TÚ" : "CORPORATIVO"}
-                </span>
-              )}
               {n.role === "nutriologo_estudiante" ? (
                 <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700 shrink-0">
                   ESTUDIANTE
@@ -1075,7 +1066,6 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                 <h3 className="font-bold text-[#0B1929] text-base md:text-lg truncate group-hover:text-[var(--brand-primary)] transition-colors">
                   {n.nombre_marca || n.nombre || "Sin nombre"}
                 </h3>
-                {n.isSuperadmin && <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700 shrink-0">{n.id === myId ? "TÚ" : "CORPORATIVO"}</span>}
                 {n.role === "nutriologo_estudiante" ? (
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700 shrink-0">ESTUDIANTE</span>
                 ) : (
@@ -1178,7 +1168,6 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                     <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] leading-tight truncate" style={{ fontFamily: "DM Sans" }}>
                       {selectedNutri.nombre_marca || selectedNutri.nombre || "Sin nombre"}
                     </h1>
-                    {selectedNutri.isSuperadmin && <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700">TÚ</span>}
                     {!selectedNutri.isAtletas && (
                       selectedNutri.role === "nutriologo_estudiante" ? (
                         <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700">ESTUDIANTE</span>
