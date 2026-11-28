@@ -18,10 +18,9 @@ import {
   EMPTY_ANAMNESIS,
   peekClinicalRecord,
   fetchClinicalRecord,
-} from "../../lib/clinicalRecord";
-import { splitFullName, joinFullName } from "../../utils/helpers";
   saveClinicalRecord,
 } from "../../lib/clinicalRecord";
+import { splitFullName, joinFullName } from "../../utils/helpers";
 import { dbPeek, dbPatch, dbPost, syncPersonalData } from "../../lib/supabase";
 import { ConfirmModal } from "../ui/ConfirmModal";
 import { CustomSelect } from "../ui/CustomSelect";
