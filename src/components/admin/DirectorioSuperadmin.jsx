@@ -1645,7 +1645,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                 <button
                   type="button"
                   onClick={() => setMsg("🔒 Solo el Superadmin puede modificar qué staff invitó a este nutriólogo")}
-                  className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 text-sm text-[#6B7A8D] flex items-center justify-between gap-2 cursor-not-allowed"
+                  className="w-full bg-[#F0F4FA] border border-transparent rounded-xl px-3.5 py-2.5 text-sm text-[#6B7A8D] flex items-center justify-between gap-2 cursor-not-allowed"
                   title="Campo exclusivo para Superadmin"
                 >
                   <span className="truncate font-medium">

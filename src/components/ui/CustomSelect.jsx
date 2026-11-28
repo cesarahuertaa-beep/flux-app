@@ -63,6 +63,8 @@ export function CustomSelect({
 
   const selectedOpt = normalizedOptions.find((o) => o.value === value);
   const displayLabel = selectedOpt ? selectedOpt.label : (value || placeholder);
+  const hasCustomBg = /\bbg-/.test(className);
+  const hasCustomBorder = /\bborder-(?!\b)/.test(className);
 
   return (
     <div ref={containerRef} className={`relative ${containerClassName}`}>
@@ -70,7 +72,7 @@ export function CustomSelect({
         type="button"
         disabled={disabled}
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`w-full flex items-center justify-between gap-2 bg-white text-[#0B1929] border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 text-sm outline-none hover:border-[var(--brand-primary)] focus:border-[var(--brand-primary)] transition-all font-['Inter',sans-serif] ${
+        className={`w-full flex items-center justify-between gap-2 ${hasCustomBg ? "" : "bg-white"} text-[#0B1929] border ${hasCustomBorder ? "" : "border-[#E2E8F0]"} rounded-xl px-3.5 py-2.5 text-sm outline-none hover:border-[var(--brand-primary)] focus:border-[var(--brand-primary)] transition-all font-['Inter',sans-serif] ${
           disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer"
         } ${className}`}
       >
