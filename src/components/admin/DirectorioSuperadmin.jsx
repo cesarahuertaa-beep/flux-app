@@ -181,16 +181,28 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
   const [myName, setMyName] = useState("");
   const [myRole, setMyRole] = useState("superadmin");
   const [fluxStaffList, setFluxStaffList] = useState([]);
+  const [recibosNutriList, setRecibosNutriList] = useState(() => {
+    const peeked = dbPeek("recibos_pago?order=created_at.desc");
+    return Array.isArray(peeked) ? peeked : [];
+  });
+  const [statusOverridesMap, setStatusOverridesMap] = useState(() => {
+    const peeked =
+      dbPeek("configuracion_plataforma?id=eq.1&select=landing_config") ||
+      dbPeek("configuracion_plataforma?id=eq.1");
+    return peeked?.[0]?.landing_config?.nutri_status_overrides || {};
+  });
   const deletingNutriIdsRef = useRef(new Set());
 
   const loadNutriologos = async ({ forceFresh = false } = {}) => {
     if (!hasLoadedRef.current) setLoading(true);
     const fetcher = forceFresh ? dbGetFresh : dbGet;
     try {
-      const [rawData, currentUser, rawFluxStaff] = await Promise.all([
+      const [rawData, currentUser, rawFluxStaff, rawRecibos, rawCfg] = await Promise.all([
         fetcher("profiles?role=in.(nutriologo,nutriologo_estudiante)&order=created_at.desc").catch(() => []),
         fetcher(`profiles?id=eq.${myId}`).catch(() => []),
         fetcher("profiles?role=in.(superadmin,staff)&select=id,nombre,role,activo&order=nombre.asc").catch(() => []),
+        fetcher("recibos_pago?order=created_at.desc").catch(() => []),
+        fetcher("configuracion_plataforma?id=eq.1&select=landing_config").catch(() => []),
       ]);
       const data = (rawData || []).filter(n => !deletingNutriIdsRef.current.has(n.id));
       // Filtrar estrictamente solo al Staff de FLUX y Superadmin (nunca administrativos de nutriólogos)
@@ -198,6 +210,11 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
         s => (s.role === "staff" || s.role === "superadmin") && (s.nombre || "").trim()
       );
       setFluxStaffList(cleanFluxStaff);
+      if (Array.isArray(rawRecibos)) setRecibosNutriList(rawRecibos);
+      const overridesFromDb = rawCfg?.[0]?.landing_config?.nutri_status_overrides;
+      if (overridesFromDb && typeof overridesFromDb === "object") {
+        setStatusOverridesMap(overridesFromDb);
+      }
       
       if (currentUser && currentUser.length > 0) {
         const me = currentUser[0];
@@ -243,7 +260,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
     const onCacheUpdated = (ev) => {
       if (deletingNutriIdsRef.current.size > 0) return;
       const table = ev?.detail?.table;
-      if (table && !["profiles", "clientes", "recibos_pago", "solicitudes_profesionales", "*"].includes(table)) return;
+      if (table && !["profiles", "clientes", "recibos_pago", "configuracion_plataforma", "solicitudes_profesionales", "*"].includes(table)) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         if (deletingNutriIdsRef.current.size === 0) loadNutriologos();
@@ -383,17 +400,188 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
     setSaving(false);
   };
 
-  const toggleActivoNutri = async (n) => {
-    if (n.isSuperadmin) return;
-    const nextActivo = n.activo === false ? true : false;
-    setNutriologos(prev => prev.map(item => item.id === n.id ? { ...item, activo: nextActivo } : item));
-    updateQueryCache("profiles", (list) => Array.isArray(list) ? list.map(item => item.id === n.id ? { ...item, activo: nextActivo } : item) : list);
+  // Evalúa el estado automático por pagos y el modo efectivo (auto | forzar_activo | forzar_inactivo)
+  const getNutriAccountStatus = (n) => {
+    if (!n || n.isSuperadmin || n.isAtletas) {
+      return {
+        mode: "auto",
+        isActive: true,
+        autoActive: true,
+        inGrace: false,
+        badgeLabel: "Activo",
+        description: "Cuenta corporativa principal con acceso permanente.",
+      };
+    }
+
+    const today = new Date();
+    const recibosForNutri = (recibosNutriList || []).filter((r) => r.nutriologo_id === n.id);
+    const tienePendiente = recibosForNutri.some((r) => r.estado === "pendiente");
+    const approvedNutri = recibosForNutri.filter((r) => r.estado === "aprobado");
+    const lastApproved = approvedNutri.sort((a, b) =>
+      String(b.fecha_corte_mes || "").localeCompare(String(a.fecha_corte_mes || ""))
+    )[0];
+
+    const nutriRealClients = (clientes || [])
+      .filter((c) => c.nutriologo_id === n.id && c.objetivo !== "Mi entrenamiento personal" && c.created_at)
+      .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+    const firstClientDate = nutriRealClients.length > 0 ? new Date(nutriRealClients[0].created_at) : null;
+
+    let autoActive = true;
+    let inGrace = false;
+    let autoReason = "Sistema automático: suscripción al corriente.";
+
+    if (tienePendiente) {
+      autoActive = true;
+      autoReason = "Sistema automático: comprobante de pago en revisión.";
+    } else if (!firstClientDate && !lastApproved) {
+      autoActive = true;
+      autoReason = "Sistema automático: cuenta nueva en periodo inicial (sin pacientes aún).";
+    } else {
+      let expirationDate;
+      if (lastApproved) {
+        const rawCut = lastApproved.fecha_corte_mes || "";
+        expirationDate = new Date((rawCut.includes("T") ? rawCut.split("T")[0] : rawCut) + "T23:59:59");
+        if (lastApproved.created_at) {
+          const createdAtDate = new Date(lastApproved.created_at);
+          if (expirationDate <= createdAtDate) {
+            const paidPlus30 = new Date(createdAtDate);
+            paidPlus30.setDate(paidPlus30.getDate() + 30);
+            paidPlus30.setHours(23, 59, 59, 999);
+            expirationDate = paidPlus30;
+          }
+        }
+      } else {
+        expirationDate = new Date(firstClientDate);
+        expirationDate.setDate(expirationDate.getDate() + 7);
+        expirationDate.setHours(23, 59, 59, 999);
+      }
+
+      const blockDate = new Date(expirationDate);
+      blockDate.setDate(blockDate.getDate() + 2);
+
+      if (today > blockDate) {
+        autoActive = false;
+        autoReason = "Sistema automático: membresía vencida sin pago registrado (acceso desactivado).";
+      } else if (today > expirationDate && today <= blockDate) {
+        autoActive = true;
+        inGrace = true;
+        autoReason = "Sistema automático: en días de gracia (48 h para subir su comprobante).";
+      } else {
+        autoActive = true;
+        autoReason = "Sistema automático: suscripción al corriente.";
+      }
+    }
+
+    const rawOverride = statusOverridesMap?.[n.id];
+    const mode =
+      rawOverride === "forzar_activo" || rawOverride === "forzar_inactivo"
+        ? rawOverride
+        : n.activo === false
+        ? "forzar_inactivo"
+        : "auto";
+
+    let isActive = autoActive;
+    let description = autoReason;
+
+    if (mode === "forzar_activo") {
+      isActive = true;
+      description = autoActive
+        ? "Forzado Activo manualmente (además su suscripción automática está al corriente)."
+        : "Forzado Activo manualmente (días de gracia / cortesía otorgados aunque su pago esté vencido).";
+    } else if (mode === "forzar_inactivo") {
+      isActive = false;
+      description = "Forzado Inactivo manualmente: acceso suspendido para el nutriólogo y sus pacientes sin importar la fecha de pago.";
+    }
+
+    return {
+      mode,
+      isActive,
+      autoActive,
+      inGrace,
+      badgeLabel: isActive ? "Activo" : "Inactivo",
+      description,
+    };
+  };
+
+  // Mantener sincronizada la columna profiles.bloqueado en segundo plano cuando el cálculo automático o manual difiera
+  useEffect(() => {
+    if (loading || !Array.isArray(nutriologos) || nutriologos.length === 0) return;
+    nutriologos.forEach((n) => {
+      if (!n?.id || n.isSuperadmin || n.isAtletas) return;
+      const st = getNutriAccountStatus(n);
+      const shouldBlock = !st.isActive;
+      const shouldActivoCol = true;
+      if (Boolean(n.bloqueado) !== shouldBlock || (st.mode !== "forzar_inactivo" && n.activo === false)) {
+        dbPatch(`profiles?id=eq.${n.id}`, { bloqueado: shouldBlock, activo: shouldActivoCol }).catch(() => {});
+      }
+    });
+  }, [nutriologos, recibosNutriList, statusOverridesMap, clientes, loading]);
+
+  const changeNutriStatusMode = async (n, nextMode) => {
+    if (!n || n.isSuperadmin || myRole !== "superadmin") return;
+    const cleanMode =
+      nextMode === "forzar_activo" || nextMode === "forzar_inactivo" ? nextMode : "auto";
+
+    const nextOverrides = { ...(statusOverridesMap || {}) };
+    if (cleanMode === "auto") {
+      delete nextOverrides[n.id];
+    } else {
+      nextOverrides[n.id] = cleanMode;
+    }
+    setStatusOverridesMap(nextOverrides);
+
+    // Calcular si debe quedar bloqueado o desbloqueado con el nuevo modo
+    const currentStatus = getNutriAccountStatus(n);
+    const nextIsActive =
+      cleanMode === "forzar_activo"
+        ? true
+        : cleanMode === "forzar_inactivo"
+        ? false
+        : currentStatus.autoActive;
+    const nextBloqueado = !nextIsActive;
+
+    setNutriologos((prev) =>
+      prev.map((item) =>
+        item.id === n.id ? { ...item, bloqueado: nextBloqueado, activo: true } : item
+      )
+    );
+    setShowEditNutri((prev) =>
+      prev && prev.id === n.id ? { ...prev, bloqueado: nextBloqueado, activo: true } : prev
+    );
+    updateQueryCache("profiles", (list) =>
+      Array.isArray(list)
+        ? list.map((item) =>
+            item.id === n.id ? { ...item, bloqueado: nextBloqueado, activo: true } : item
+          )
+        : list
+    );
+
     try {
-      await updateProfile(n.id, { activo: nextActivo });
+      const cfgRows = await dbGet("configuracion_plataforma?id=eq.1&select=landing_config").catch(() => []);
+      const existingLandingCfg =
+        cfgRows?.[0]?.landing_config && typeof cfgRows[0].landing_config === "object"
+          ? cfgRows[0].landing_config
+          : {};
+      await Promise.all([
+        dbPatch("configuracion_plataforma?id=eq.1", {
+          landing_config: {
+            ...existingLandingCfg,
+            nutri_status_overrides: nextOverrides,
+          },
+        }),
+        updateProfile(n.id, { bloqueado: nextBloqueado, activo: true }),
+      ]);
+      invalidateCache("configuracion_plataforma");
       invalidateCache("profiles");
-      setMsg(`✅ Nutriólogo ${nextActivo ? "activado" : "suspendido"}`);
+      const modeLabel =
+        cleanMode === "auto"
+          ? `Modo Automático (${nextIsActive ? "Activo" : "Inactivo"})`
+          : cleanMode === "forzar_activo"
+          ? "Forzado Activo (Cortesía)"
+          : "Forzado Inactivo (Suspendido)";
+      setMsg(`✅ Estado actualizado: ${modeLabel}`);
     } catch (e) {
-      setMsg("❌ Error: " + e.message);
+      setMsg("❌ Error al actualizar estado: " + e.message);
       loadNutriologos({ forceFresh: true });
     }
   };
@@ -742,6 +930,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
 
   const renderNutri = (n) => {
     const nClients = clientes.filter(c => c.nutriologo_id === n.id);
+    const accStatus = getNutriAccountStatus(n);
 
     const handleEditNutri = (e) => {
       e.stopPropagation();
@@ -828,9 +1017,9 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                 </span>
               )}
               <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
-                n.activo !== false ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'
+                accStatus.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'
               }`}>
-                {n.activo !== false ? "Activo" : "Suspendido"}
+                {accStatus.badgeLabel}
               </span>
               {n.cedula && (
                 <span className="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0">
@@ -887,8 +1076,8 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                 ) : (
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700 shrink-0">TITULAR</span>
                 )}
-                <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${n.activo !== false ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
-                  {n.activo !== false ? "Activo" : "Suspendido"}
+                <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${accStatus.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                  {accStatus.badgeLabel}
                 </span>
               </div>
               <div className="text-xs text-[#6B7A8D] flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -992,11 +1181,14 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                         <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700">TITULAR</span>
                       )
                     )}
-                    {!selectedNutri.isAtletas && (
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${selectedNutri.activo !== false ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
-                        {selectedNutri.activo !== false ? "Activo" : "Suspendido"}
-                      </span>
-                    )}
+                    {!selectedNutri.isAtletas && (() => {
+                      const selStatus = getNutriAccountStatus(selectedNutri);
+                      return (
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${selStatus.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                          {selStatus.badgeLabel}
+                        </span>
+                      );
+                    })()}
                   </div>
                   <p className="text-xs md:text-sm text-[#6B7A8D] mt-0.5">
                     {activeClientsCount} pacientes activos de {currentNutriClients.length} totales
@@ -1673,39 +1865,82 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
             </div>
           </div>
 
-          {!showEditNutri.isSuperadmin && (
-            <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5 flex items-center justify-between gap-3">
-              <div>
-                <div className="text-xs font-bold text-[#0B1929] flex items-center gap-2">
-                  <span>Estado de la cuenta:</span>
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${showEditNutri.activo !== false ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
-                    {showEditNutri.activo !== false ? "Activo" : "Suspendido"}
+          {!showEditNutri.isSuperadmin && (() => {
+            const editAccStatus = getNutriAccountStatus(showEditNutri);
+            const statusOptions = [
+              {
+                value: "auto",
+                label: `Automático (Según pagos · ${editAccStatus.autoActive ? "Activo" : "Inactivo"})`,
+              },
+              {
+                value: "forzar_activo",
+                label: "Manual: Forzar Activo (Días de gracia / Cortesía)",
+              },
+              {
+                value: "forzar_inactivo",
+                label: "Manual: Forzar Inactivo (Suspender acceso)",
+              },
+            ];
+            const currentOptionLabel =
+              statusOptions.find((o) => o.value === editAccStatus.mode)?.label ||
+              "Automático (Según pagos)";
+
+            return (
+              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5 flex flex-col gap-2.5">
+                {/* Línea 1: Estado de la cuenta + Badge real */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-[#0B1929] flex items-center gap-2">
+                    <span>Estado de la cuenta:</span>
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        editAccStatus.isActive
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-red-100 text-red-700"
+                      }`}
+                    >
+                      {editAccStatus.badgeLabel}
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-200/70 text-[#475569]">
+                    {editAccStatus.mode === "auto" ? "Automático" : "Manual"}
                   </span>
                 </div>
-                <p className="text-[11px] text-[#6B7A8D] mt-0.5">
-                  {showEditNutri.activo !== false 
-                    ? "El nutriólogo y sus pacientes tienen acceso a la plataforma." 
-                    : "El acceso del nutriólogo se encuentra suspendido temporalmente."}
+
+                {/* Línea 2: Descripción */}
+                <p className="text-[11px] text-[#6B7A8D] leading-relaxed">
+                  {editAccStatus.description}
                 </p>
+
+                {/* Línea 3: Selector de modo (Superadmin) o Bloqueado (Staff) */}
+                <div>
+                  {myRole === "superadmin" ? (
+                    <CustomSelect
+                      title="Modo de estado de la cuenta"
+                      className={InputClass}
+                      value={editAccStatus.mode}
+                      onChange={(nextMode) => changeNutriStatusMode(showEditNutri, nextMode)}
+                      options={statusOptions}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setMsg("🔒 Solo el Superadmin puede modificar el estado de la cuenta")
+                      }
+                      className="w-full bg-[#F0F4FA] border border-transparent rounded-xl px-3.5 py-2.5 text-sm text-[#6B7A8D] flex items-center justify-between gap-2 cursor-not-allowed"
+                      title="Campo exclusivo para Superadmin"
+                    >
+                      <span className="truncate font-medium">{currentOptionLabel}</span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-200/70 text-slate-600 text-[11px] font-bold shrink-0">
+                        <Lock size={12} />
+                        <span>Bloqueado</span>
+                      </span>
+                    </button>
+                  )}
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  const updatedStatus = showEditNutri.activo === false;
-                  await toggleActivoNutri(showEditNutri);
-                  setShowEditNutri(prev => prev ? { ...prev, activo: updatedStatus } : null);
-                }}
-                disabled={saving}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors shrink-0 cursor-pointer ${
-                  showEditNutri.activo !== false
-                    ? "border-red-200 bg-white text-red-600 hover:bg-red-50"
-                    : "border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50"
-                }`}
-              >
-                {showEditNutri.activo !== false ? "Suspender cuenta" : "Activar cuenta"}
-              </button>
-            </div>
-          )}
+            );
+          })()}
 
           <div className="pt-4 border-t border-slate-100 mt-4">
             {showConfirmDeleteNutri && !showEditNutri.isSuperadmin ? (

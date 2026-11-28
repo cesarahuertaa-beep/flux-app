@@ -412,7 +412,20 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
         // ── LOGICA UNIFICADA PARA NUTRIÓLOGOS Y ESTUDIANTES (Mensual 30d / Anual 365d + 2 de gracia + 7 días prueba desde 1er paciente) ──
         if (role === "nutriologo" || role === "nutriologo_estudiante") {
-          const recibosNutri = await dbGet(`recibos_pago?nutriologo_id=eq.${myId}&order=created_at.desc`);
+          const [recibosNutri, cfgRows] = await Promise.all([
+            dbGet(`recibos_pago?nutriologo_id=eq.${myId}&order=created_at.desc`),
+            dbGet("configuracion_plataforma?id=eq.1&select=landing_config").catch(() => []),
+          ]);
+          const overrideMode = cfgRows?.[0]?.landing_config?.nutri_status_overrides?.[myId];
+          if (overrideMode === "forzar_activo") {
+            await updateBloqueado(false, false);
+            return;
+          }
+          if (overrideMode === "forzar_inactivo") {
+            await updateBloqueado(true, false);
+            return;
+          }
+
           const tienePendiente = recibosNutri?.some(r => r.estado === "pendiente");
           const approvedNutri = (recibosNutri || []).filter(r => r.estado === "aprobado");
           const lastApproved = approvedNutri.sort((a, b) =>
@@ -1330,6 +1343,13 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
   }, [tab, personalCycleLoaded, canShowPersonalNutri, canShowPersonalEntreno, staffHasMiPlan, isCivil, role]);
 
   const handlePaymentUploaded = async () => {
+    try {
+      const cfgRows = await dbGet("configuracion_plataforma?id=eq.1&select=landing_config").catch(() => []);
+      const overrideMode = cfgRows?.[0]?.landing_config?.nutri_status_overrides?.[myId];
+      if (overrideMode === "forzar_inactivo") return;
+    } catch {
+      // ignore
+    }
     setBloqueado(false);
     setDiasGracia(false);
     if (myId) {
