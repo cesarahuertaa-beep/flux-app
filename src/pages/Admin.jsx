@@ -1665,29 +1665,12 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
                             <div className="flex items-center gap-2 text-xs">
                               <UtensilsCrossed size={14} className="text-indigo-600 shrink-0" />
-                              <div className="min-w-0 flex-1 flex items-center justify-between gap-1">
-                                <div className="min-w-0 flex-1 truncate">
-                                  <span className="text-[#6B7A8D] font-medium">Plan activo: </span>
-                                  {cleanCycleName ? (
-                                    <span className="text-[#0B1929] font-bold" title={cleanCycleName}>{cleanCycleName}</span>
-                                  ) : (
-                                    <span className="text-[#9BA5B0] italic">Sin plan asignado</span>
-                                  )}
-                                </div>
-                                {activeCycle && ret.daysToExpire !== null && (
-                                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
-                                    ret.isVencido 
-                                      ? 'bg-rose-100 text-rose-700' 
-                                      : ret.isVenciendo 
-                                      ? 'bg-amber-100 text-amber-800' 
-                                      : 'bg-blue-100/80 text-[var(--brand-primary)]'
-                                  }`}>
-                                    {ret.isVencido 
-                                      ? `Vencido` 
-                                      : ret.daysToExpire === 0 
-                                      ? 'Vence hoy' 
-                                      : `${ret.daysToExpire}d rest.`}
-                                  </span>
+                              <div className="min-w-0 flex-1 truncate">
+                                <span className="text-[#6B7A8D] font-medium">Plan activo: </span>
+                                {cleanCycleName ? (
+                                  <span className="text-[#0B1929] font-bold" title={cleanCycleName}>{cleanCycleName}</span>
+                                ) : (
+                                  <span className="text-[#9BA5B0] italic">Sin plan asignado</span>
                                 )}
                               </div>
                             </div>
