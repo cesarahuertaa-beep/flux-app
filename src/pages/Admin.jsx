@@ -1533,7 +1533,13 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                   return (
                     <div 
                       key={c.id} 
-                      className="bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all flex flex-col shadow-none md:shadow-xs overflow-hidden"
+                      onClick={() => {
+                        if (role !== "administrativo") {
+                          setSelected(c);
+                          setTab("programar");
+                        }
+                      }}
+                      className={`bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all flex flex-col shadow-none md:shadow-xs overflow-hidden ${role !== "administrativo" ? "cursor-pointer group" : ""}`}
                     >
                       <div className="p-4 flex-1 flex flex-col justify-between">
                         <div>
@@ -1572,7 +1578,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                               </div>
 
                               <div className="min-w-0">
-                                <h3 className="font-bold text-[#0B1929] text-base leading-tight truncate" title={c.nombre}>
+                                <h3 className="font-bold text-[#0B1929] text-base leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors" title={c.nombre}>
                                   {c.nombre}
                                 </h3>
                                 <div className="text-xs text-[#6B7A8D] font-medium mt-0.5 truncate">
@@ -1583,7 +1589,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                               </div>
                             </div>
 
-                            {/* Badges de Estado y Retención */}
+                            {/* Badges de Estado, Retención y Editar */}
                             <div className="flex flex-col items-end gap-1 shrink-0">
                               <div className="flex items-center gap-1.5">
                                 {c.activo && ret.isNuevo && (
@@ -1599,6 +1605,18 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                                 }`}>
                                   {c.activo ? "Activo" : "Inactivo"}
                                 </span>
+                                <button 
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setEditClient(c);
+                                    setEditClientForm({ nombre: c.nombre || "", telefono: c.telefono || "", objetivo: c.objetivo || "" });
+                                  }}
+                                  className="p-1.5 text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:bg-blue-50 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer shrink-0"
+                                  title="Editar datos básicos"
+                                >
+                                  <Edit2 size={13} />
+                                </button>
                               </div>
 
                               {c.activo && ret.isVenciendo && (
@@ -1737,30 +1755,6 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                               <Building2 size={12} /> {nutriologoMap[c.nutriologo_id] || "Nutriólogo desconocido"}
                             </div>
                           )}
-                        </div>
-
-                        {/* Footer de Acciones */}
-                        <div className="mt-4 pt-3 border-t border-[#E2E8F0] flex items-center gap-2">
-                          {role !== "administrativo" && (
-                            <button 
-                              onClick={() => { setSelected(c); setTab("programar"); }}
-                              className="flex-1 bg-[var(--brand-primary)] hover:opacity-90 text-white px-3 py-2.5 rounded-xl text-xs font-bold transition-all shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
-                              title="Programar nutrición y entrenamiento"
-                            >
-                              <CalendarDays size={14} />
-                              <span>Programar</span>
-                            </button>
-                          )}
-                          <button 
-                            onClick={() => {
-                              setEditClient(c);
-                              setEditClientForm({ nombre: c.nombre || "", telefono: c.telefono || "", objetivo: c.objetivo || "" });
-                            }}
-                            className="flex items-center justify-center bg-white border border-[#E2E8F0] text-[#6B7A8D] p-2.5 rounded-xl hover:text-[#0B1929] hover:bg-[#F0F4FA] transition-colors cursor-pointer shrink-0"
-                            title="Editar datos básicos"
-                          >
-                            <Edit2 size={15} />
-                          </button>
                         </div>
                       </div>
                     </div>
