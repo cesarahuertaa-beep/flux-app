@@ -1598,13 +1598,6 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                                     Nuevo
                                   </span>
                                 )}
-                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
-                                  c.activo 
-                                    ? 'bg-[#E8F1FB] text-[var(--brand-primary)]' 
-                                    : 'bg-slate-100 text-slate-500'
-                                }`}>
-                                  {c.activo ? "Activo" : "Inactivo"}
-                                </span>
                                 <button 
                                   type="button"
                                   onClick={(e) => {
@@ -1676,13 +1669,8 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                             </div>
                           </div>
 
-                          {/* Contacto: Email y WhatsApp */}
-                          <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#F0F4FA]">
-                            <div className="flex items-center gap-1.5 text-xs text-[#6B7A8D] min-w-0 flex-1" title={c.email}>
-                              <Mail size={13} className="text-[#9BA5B0] shrink-0" />
-                              <span className="truncate">{c.email}</span>
-                            </div>
-
+                          {/* Contacto: WhatsApp */}
+                          <div className="flex items-center justify-end gap-2 pt-1 border-t border-[#F0F4FA]">
                             {c.telefono ? (
                               <div className="inline-flex items-stretch h-7 rounded-lg overflow-hidden shadow-2xs border border-emerald-500/20 shrink-0" onClick={e => e.stopPropagation()}>
                                 <a 
