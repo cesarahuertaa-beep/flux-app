@@ -958,28 +958,38 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
         onClick={() => setSelectedNutri(n)}
         className="bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all cursor-pointer group"
       >
-        {/* ── VISTA MÓVIL (Formato compacto de 2 filas con contorno de estado en la foto) ── */}
+        {/* ── VISTA MÓVIL (Formato compacto de 2 filas con punto de estado en la esquina inferior derecha) ── */}
         <div className="p-4 md:hidden flex items-center gap-3.5">
-          {/* Foto con contorno sutil verde (Activo) o rojo (Inactivo) */}
-          <div
-            className={`w-11 h-11 rounded-xl border-2 overflow-hidden shrink-0 flex items-center justify-center bg-slate-50 relative ${
-              accStatus.isActive
-                ? "border-emerald-400/75"
-                : "border-rose-400/75"
-            }`}
-            title={accStatus.isActive ? "Cuenta activa" : "Cuenta inactiva"}
-          >
-            {n.logo_url ? (
-              <CachedImage 
-                src={n.logo_url} 
-                alt={n.nombre || "Logo"} 
-                className="w-full h-full object-cover" 
-                fallback={<User className="text-slate-300" size={22}/>} 
-              />
-            ) : (
-              <User className="text-slate-300" size={22}/>
-            )}
-            {n.isSuperadmin && <div className="absolute top-0 right-0 w-2.5 h-2.5 bg-amber-400 rounded-full border-2 border-white"></div>}
+          {/* Foto con puntito de estado en la esquina inferior derecha */}
+          <div className="relative shrink-0">
+            <div className="w-11 h-11 rounded-xl border border-slate-100 overflow-hidden flex items-center justify-center bg-slate-50">
+              {n.logo_url ? (
+                <CachedImage 
+                  src={n.logo_url} 
+                  alt={n.nombre || "Logo"} 
+                  className="w-full h-full object-cover" 
+                  fallback={<User className="text-slate-300" size={22}/>} 
+                />
+              ) : (
+                <User className="text-slate-300" size={22}/>
+              )}
+            </div>
+            <span
+              className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
+                !accStatus.isActive
+                  ? "bg-rose-500"
+                  : accStatus.inGrace
+                  ? "bg-amber-400"
+                  : "bg-emerald-500"
+              }`}
+              title={
+                !accStatus.isActive
+                  ? "Cuenta inactiva"
+                  : accStatus.inGrace
+                  ? "En periodo de gracia (pago pendiente)"
+                  : "Cuenta activa y al corriente"
+              }
+            />
           </div>
 
           <div className="flex-1 min-w-0 flex flex-col gap-1.5">
