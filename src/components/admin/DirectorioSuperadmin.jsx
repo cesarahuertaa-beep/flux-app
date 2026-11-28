@@ -958,10 +958,17 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
         onClick={() => setSelectedNutri(n)}
         className="bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all cursor-pointer group"
       >
-        {/* ── VISTA MÓVIL (Formato estructurado de 5 filas) ── */}
+        {/* ── VISTA MÓVIL (Formato compacto de 2 filas con contorno de estado en la foto) ── */}
         <div className="p-4 md:hidden flex items-center gap-3.5">
-          {/* Foto (posición y tamaño intactos, centrada verticalmente) */}
-          <div className="w-11 h-11 rounded-xl border border-slate-100 overflow-hidden shrink-0 flex items-center justify-center bg-slate-50 relative">
+          {/* Foto con contorno sutil verde (Activo) o rojo (Inactivo) */}
+          <div
+            className={`w-11 h-11 rounded-xl border-2 overflow-hidden shrink-0 flex items-center justify-center bg-slate-50 relative ${
+              accStatus.isActive
+                ? "border-emerald-400/75"
+                : "border-rose-400/75"
+            }`}
+            title={accStatus.isActive ? "Cuenta activa" : "Cuenta inactiva"}
+          >
             {n.logo_url ? (
               <CachedImage 
                 src={n.logo_url} 
@@ -1000,8 +1007,8 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
               </div>
             </div>
 
-            {/* Fila 2: Todos sus banners (tarjetitas de colores) */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            {/* Fila 2: Badge Titular/Estudiante + Enlace directo de WhatsApp con el nombre en la misma línea */}
+            <div className="flex items-center gap-1.5 min-w-0">
               {n.isSuperadmin && (
                 <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-700 shrink-0">
                   {n.id === myId ? "TÚ" : "CORPORATIVO"}
@@ -1016,34 +1023,22 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                   TITULAR
                 </span>
               )}
-              <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
-                accStatus.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'
-              }`}>
-                {accStatus.badgeLabel}
-              </span>
-              {n.cedula && (
-                <span className="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0">
-                  Céd: {n.cedula}
-                </span>
-              )}
-            </div>
-
-            {/* Fila 3: Icono de WhatsApp + Nombre como enlace directo */}
-            <div className="text-xs leading-tight pt-0.5">
               {whatsAppUrl ? (
                 <a 
                   href={whatsAppUrl} 
                   target="_blank" 
                   rel="noreferrer" 
                   onClick={(e) => e.stopPropagation()}
-                  className="text-emerald-700 font-medium no-underline inline-flex items-center gap-1.5 hover:text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded transition-colors max-w-full"
+                  className="text-emerald-700 text-xs font-medium no-underline inline-flex items-center gap-1.5 hover:text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded transition-colors min-w-0"
                   title={`Contactar por WhatsApp a ${n.nombre}`}
                 >
                   <MessageCircle size={12} className="text-emerald-600 shrink-0" />
                   <span className="truncate">{n.nombre || "Sin nombre registrado"}</span>
                 </a>
               ) : (
-                <span className="text-[#475569] font-medium">{n.nombre || "Sin nombre registrado"}</span>
+                <span className="text-xs text-[#475569] font-medium truncate">
+                  {n.nombre || "Sin nombre registrado"}
+                </span>
               )}
             </div>
           </div>
