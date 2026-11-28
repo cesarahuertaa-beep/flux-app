@@ -962,10 +962,10 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
         className="bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all cursor-pointer group"
       >
         {/* ── VISTA MÓVIL (Formato compacto de 2 filas con punto de estado en la esquina inferior derecha) ── */}
-        <div className="p-4 md:hidden flex items-center gap-3.5">
+        <div className="px-4 py-2.5 md:hidden flex items-center gap-3">
           {/* Foto con puntito de estado en la esquina inferior derecha */}
           <div className="relative shrink-0">
-            <div className="w-11 h-11 rounded-xl border border-slate-100 overflow-hidden flex items-center justify-center bg-slate-50">
+            <div className="w-12 h-12 rounded-xl border border-slate-100 overflow-hidden flex items-center justify-center bg-slate-50">
               {n.logo_url ? (
                 <CachedImage 
                   src={n.logo_url} 
@@ -995,18 +995,18 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
             />
           </div>
 
-          <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-            {/* Fila 1: Nombre de la marca y a la derecha pacientes colapsado + lápiz de edición */}
+          <div className="flex-1 min-w-0 flex flex-col gap-1">
+            {/* Fila 1: Nombre de la marca y a la derecha pacientes colapsado */}
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-bold text-[#0B1929] text-base leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors">
+              <h3 className="font-semibold text-[#0B1929] text-[15px] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors">
                 {n.nombre_marca || n.nombre || "Sin nombre"}
               </h3>
               <div className="flex items-center gap-1.5 shrink-0">
                 <div 
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#F0F4FA] text-[#0B1929] text-[11px] font-bold border border-[#E2E8F0]/80"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#F0F4FA] text-[#0B1929] text-[11px] font-bold border border-[#E2E8F0]/80"
                   title={`${nClients.length} ${nClients.length === 1 ? 'paciente' : 'pacientes'}`}
                 >
-                  <Users size={12} className="text-[#6B7A8D]" />
+                  <Users size={11} className="text-[#6B7A8D]" />
                   <span>{nClients.length}</span>
                 </div>
                 <button 
@@ -1020,35 +1020,43 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
               </div>
             </div>
 
-            {/* Fila 2: Badge Titular/Estudiante + Enlace directo de WhatsApp con el nombre en la misma línea */}
-            <div className="flex items-center gap-1.5 min-w-0">
-              {n.role === "nutriologo_estudiante" ? (
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700 shrink-0">
-                  ESTUDIANTE
-                </span>
-              ) : (
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700 shrink-0">
-                  TITULAR
-                </span>
-              )}
-              {whatsAppUrl ? (
-                <a 
-                  href={whatsAppUrl} 
-                  target="_blank" 
-                  rel="noreferrer" 
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-emerald-700 text-xs font-medium no-underline inline-flex items-center gap-1.5 hover:text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded transition-colors min-w-0"
-                  title={`Contactar por WhatsApp a ${n.nombre}`}
-                >
-                  <MessageCircle size={12} className="text-emerald-600 shrink-0" />
-                  <span className="truncate">{n.nombre || "Sin nombre registrado"}</span>
-                </a>
-              ) : (
-                <span className="text-xs text-[#475569] font-medium truncate">
-                  {n.nombre || "Sin nombre registrado"}
-                </span>
-              )}
-            </div>
+            {/* Fila 2: Badge Titular/Estudiante + Enlace directo de WhatsApp sin duplicar nombre */}
+            {(() => {
+              const titleText = (n.nombre_marca || n.nombre || "").trim().toLowerCase();
+              const specialistText = (n.nombre || "").trim();
+              const isDuplicateName = specialistText && specialistText.toLowerCase() === titleText;
+              const subLabel = !isDuplicateName && specialistText ? specialistText : "WhatsApp";
+              return (
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {n.role === "nutriologo_estudiante" ? (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700 shrink-0 leading-none">
+                      ESTUDIANTE
+                    </span>
+                  ) : (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700 shrink-0 leading-none">
+                      TITULAR
+                    </span>
+                  )}
+                  {whatsAppUrl ? (
+                    <a 
+                      href={whatsAppUrl} 
+                      target="_blank" 
+                      rel="noreferrer" 
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-emerald-700 text-[11px] font-medium no-underline inline-flex items-center gap-1 hover:text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded transition-colors min-w-0 leading-tight"
+                      title={`Contactar por WhatsApp a ${n.nombre}`}
+                    >
+                      <MessageCircle size={11} className="text-emerald-600 shrink-0" />
+                      <span className="truncate">{subLabel}</span>
+                    </a>
+                  ) : !isDuplicateName && specialistText ? (
+                    <span className="text-[11px] text-[#475569] font-medium truncate">
+                      {specialistText}
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })()}
           </div>
         </div>
 
@@ -1586,32 +1594,32 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                       className="bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all cursor-pointer group"
                     >
                       {/* Vista Móvil (Estructurada y con contador colapsado en fila 1) */}
-                      <div className="p-4 md:hidden flex items-center gap-3.5">
-                        <div className="w-11 h-11 rounded-xl border border-slate-100 shrink-0 flex items-center justify-center bg-[var(--brand-primary)]/10">
+                      <div className="px-4 py-2.5 md:hidden flex items-center gap-3">
+                        <div className="w-12 h-12 rounded-xl border border-slate-100 shrink-0 flex items-center justify-center bg-[var(--brand-primary)]/10">
                           <Dumbbell className="text-[var(--brand-primary)]" size={20} />
                         </div>
 
-                        <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+                        <div className="flex-1 min-w-0 flex flex-col gap-1">
                           {/* Fila 1: Título y contador colapsado a la derecha */}
                           <div className="flex items-center justify-between gap-2">
-                            <h3 className="font-bold text-[#0B1929] text-base leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors">
+                            <h3 className="font-semibold text-[#0B1929] text-[15px] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors">
                               Atletas Independientes
                             </h3>
                             <div 
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#F0F4FA] text-[#0B1929] text-[11px] font-bold border border-[#E2E8F0]/80 shrink-0"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#F0F4FA] text-[#0B1929] text-[11px] font-bold border border-[#E2E8F0]/80 shrink-0"
                               title={`${atletasIndependientes.length} ${atletasIndependientes.length !== 1 ? 'atletas' : 'atleta'}`}
                             >
-                              <Users size={12} className="text-[#6B7A8D]" />
+                              <Users size={11} className="text-[#6B7A8D]" />
                               <span>{atletasIndependientes.length}</span>
                             </div>
                           </div>
 
                           {/* Fila 2: Banner y subtítulo */}
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#E8F1FB] text-[var(--brand-primary)] shrink-0">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#E8F1FB] text-[var(--brand-primary)] shrink-0 leading-none">
                               AUTODIRIGIDOS
                             </span>
-                            <span className="text-xs text-[#6B7A8D] leading-tight truncate">
+                            <span className="text-[11px] text-[#6B7A8D] leading-tight truncate">
                               Sin nutriólogo asignado
                             </span>
                           </div>
