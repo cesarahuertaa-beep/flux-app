@@ -1596,17 +1596,15 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                             </div>
                           </div>
 
-                          {/* Fila 2: Banner */}
-                          <div className="flex items-center gap-1.5">
+                          {/* Fila 2: Banner y subtítulo */}
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#E8F1FB] text-[var(--brand-primary)] shrink-0">
                               AUTODIRIGIDOS
                             </span>
+                            <span className="text-xs text-[#6B7A8D] leading-tight truncate">
+                              Sin nutriólogo asignado
+                            </span>
                           </div>
-
-                          {/* Fila 3: Descripción */}
-                          <p className="text-xs text-[#6B7A8D] leading-tight">
-                            Usuarios que gestionan su propio plan · Sin nutriólogo asignado
-                          </p>
                         </div>
                       </div>
 
