@@ -1017,7 +1017,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
             {/* Fila 1: Nombre de la marca y a la derecha pacientes colapsado */}
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-semibold text-[#0B1929] text-[15px] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors">
-                {n.nombre_marca || n.nombre || "Sin nombre"}
+                {n.nombre_marca || formatShortName(n.nombre, n.apellidos) || "Sin nombre"}
               </h3>
               <div className="flex items-center gap-1.5 shrink-0">
                 <div 
@@ -1222,8 +1222,8 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] leading-tight truncate" style={{ fontFamily: "DM Sans" }}>
-                          {selectedNutri.nombre_marca || selectedNutri.nombre || "Sin nombre"}
+                        <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] leading-tight truncate" style={{ fontFamily: "DM Sans" }} title={selectedNutri.nombre_marca || selectedNutri.nombre || "Sin nombre"}>
+                          {selectedNutri.nombre_marca || (selectedNutri.isAtletas ? selectedNutri.nombre : formatShortName(selectedNutri.nombre, selectedNutri.apellidos)) || "Sin nombre"}
                         </h1>
                         {!selectedNutri.isAtletas && (
                           selectedNutri.role === "nutriologo_estudiante" ? (
@@ -1245,7 +1245,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                         {!selectedNutri.isAtletas && selectedNutri.nombre && selectedNutri.nombre !== selectedNutri.nombre_marca && (
                           <span className="text-slate-400">
                             <span className="hidden md:inline"> · </span>
-                            Especialista: <strong className="text-slate-600 font-semibold">{selectedNutri.nombre}</strong>
+                            Especialista: <strong className="text-slate-600 font-semibold">{formatShortName(selectedNutri.nombre, selectedNutri.apellidos)}</strong>
                           </span>
                         )}
                       </p>
