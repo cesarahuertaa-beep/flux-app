@@ -1544,7 +1544,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                       <div className="p-4 flex-1 flex flex-col justify-between">
                         <div>
                           {/* Cabecera con Avatar e Información Principal */}
-                          <div className="flex items-start justify-between gap-2.5 mb-3">
+                          <div className="flex items-start justify-between gap-2.5 mb-2.5">
                             <div className="flex items-center gap-3 min-w-0">
                               <div className="relative shrink-0">
                                 {c.avatar_url || c.foto_url ? (
@@ -1589,29 +1589,32 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                               </div>
                             </div>
 
-                            {/* Badges de Estado, Retención y Editar */}
-                            <div className="flex flex-col items-end gap-1 shrink-0">
-                              <div className="flex items-center gap-1.5">
-                                {c.activo && ret.isNuevo && (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
-                                    <Sparkles size={10} />
-                                    Nuevo
-                                  </span>
-                                )}
-                                <button 
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setEditClient(c);
-                                    setEditClientForm({ nombre: c.nombre || "", telefono: c.telefono || "", objetivo: c.objetivo || "" });
-                                  }}
-                                  className="p-1.5 text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:bg-blue-50 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer shrink-0"
-                                  title="Editar datos básicos"
-                                >
-                                  <Edit2 size={13} />
-                                </button>
-                              </div>
+                            {/* Badge Nuevo y Editar */}
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {c.activo && ret.isNuevo && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
+                                  <Sparkles size={10} />
+                                  Nuevo
+                                </span>
+                              )}
+                              <button 
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditClient(c);
+                                  setEditClientForm({ nombre: c.nombre || "", telefono: c.telefono || "", objetivo: c.objetivo || "" });
+                                }}
+                                className="p-1.5 text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:bg-blue-50 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer shrink-0"
+                                title="Editar datos básicos"
+                              >
+                                <Edit2 size={13} />
+                              </button>
+                            </div>
+                          </div>
 
+                          {/* Fila de Badges de Retención y WhatsApp */}
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 mb-3">
+                            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                               {c.activo && ret.isVenciendo && (
                                 <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
                                   <Clock size={10} />
@@ -1642,37 +1645,9 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                                 </span>
                               )}
                             </div>
-                          </div>
 
-                          {/* Recuadro de Tratamiento Clínico y Plan Actual */}
-                          <div className="bg-[#F8FAFC] rounded-xl p-3 border border-[#E2E8F0] space-y-2 mb-3">
-                            <div className="flex items-center gap-2 text-xs truncate">
-                              <Target size={14} className="text-[var(--brand-primary)] shrink-0" />
-                              <div className="min-w-0 flex-1 truncate">
-                                <span className="text-[#6B7A8D] font-medium">Objetivo: </span>
-                                <span className="text-[#0B1929] font-bold" title={c.objetivo || "General / Salud"}>
-                                  {c.objetivo || "General / Salud"}
-                                </span>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-2 text-xs">
-                              <UtensilsCrossed size={14} className="text-indigo-600 shrink-0" />
-                              <div className="min-w-0 flex-1 truncate">
-                                <span className="text-[#6B7A8D] font-medium">Plan activo: </span>
-                                {cleanCycleName ? (
-                                  <span className="text-[#0B1929] font-bold" title={cleanCycleName}>{cleanCycleName}</span>
-                                ) : (
-                                  <span className="text-[#9BA5B0] italic">Sin plan asignado</span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Contacto: WhatsApp */}
-                          <div className="flex items-center justify-end gap-2 pt-1 border-t border-[#F0F4FA]">
                             {c.telefono ? (
-                              <div className="inline-flex items-stretch h-7 rounded-lg overflow-hidden shadow-2xs border border-emerald-500/20 shrink-0" onClick={e => e.stopPropagation()}>
+                              <div className="inline-flex items-stretch h-7 rounded-lg overflow-hidden shadow-2xs border border-emerald-500/20 shrink-0 ml-auto" onClick={e => e.stopPropagation()}>
                                 <a 
                                   href={getWhatsAppUrl(
                                     c.telefono,
@@ -1715,10 +1690,35 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                                 </button>
                               </div>
                             ) : (
-                              <span className="text-[11px] text-[#9BA5B0] italic flex items-center gap-1 shrink-0">
+                              <span className="text-[11px] text-[#9BA5B0] italic flex items-center gap-1 shrink-0 ml-auto">
                                 <Phone size={11} className="text-slate-300" /> Sin tel
                               </span>
                             )}
+                          </div>
+
+                          {/* Recuadro de Tratamiento Clínico y Plan Actual */}
+                          <div className="bg-[#F8FAFC] rounded-xl p-3 border border-[#E2E8F0] space-y-2">
+                            <div className="flex items-center gap-2 text-xs truncate">
+                              <Target size={14} className="text-[var(--brand-primary)] shrink-0" />
+                              <div className="min-w-0 flex-1 truncate">
+                                <span className="text-[#6B7A8D] font-medium">Objetivo: </span>
+                                <span className="text-[#0B1929] font-bold" title={c.objetivo || "General / Salud"}>
+                                  {c.objetivo || "General / Salud"}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 text-xs">
+                              <UtensilsCrossed size={14} className="text-indigo-600 shrink-0" />
+                              <div className="min-w-0 flex-1 truncate">
+                                <span className="text-[#6B7A8D] font-medium">Plan activo: </span>
+                                {cleanCycleName ? (
+                                  <span className="text-[#0B1929] font-bold" title={cleanCycleName}>{cleanCycleName}</span>
+                                ) : (
+                                  <span className="text-[#9BA5B0] italic">Sin plan asignado</span>
+                                )}
+                              </div>
+                            </div>
                           </div>
 
                           {isSuperadmin && c.nutriologo_id && (

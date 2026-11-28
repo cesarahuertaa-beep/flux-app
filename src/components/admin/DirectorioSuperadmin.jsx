@@ -1326,7 +1326,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                       <div className="p-4 flex-1 flex flex-col justify-between">
                         <div>
                           {/* Cabecera paciente */}
-                          <div className="flex items-start justify-between gap-2.5 mb-3">
+                          <div className="flex items-start justify-between gap-2.5 mb-2.5">
                             <div className="flex items-center gap-3 min-w-0">
                               <div className="relative shrink-0">
                                 {c.avatar_url || c.foto_url ? (
@@ -1371,28 +1371,31 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                               </div>
                             </div>
 
-                            {/* Badges de estado y Editar */}
-                            <div className="flex flex-col items-end gap-1 shrink-0">
-                              <div className="flex items-center gap-1.5">
-                                {c.activo && ret.isNuevo && (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
-                                    <Sparkles size={10} />
-                                    Nuevo
-                                  </span>
-                                )}
-                                <button 
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setEditClient(c);
-                                  }}
-                                  className="p-1.5 text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:bg-blue-50 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer shrink-0"
-                                  title="Editar datos básicos"
-                                >
-                                  <Edit2 size={13} />
-                                </button>
-                              </div>
+                            {/* Badge Nuevo y Editar */}
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {c.activo && ret.isNuevo && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
+                                  <Sparkles size={10} />
+                                  Nuevo
+                                </span>
+                              )}
+                              <button 
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditClient(c);
+                                }}
+                                className="p-1.5 text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:bg-blue-50 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer shrink-0"
+                                title="Editar datos básicos"
+                              >
+                                <Edit2 size={13} />
+                              </button>
+                            </div>
+                          </div>
 
+                          {/* Fila de Badges de Retención y WhatsApp */}
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 mb-3">
+                            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                               {c.activo && ret.isVenciendo && (
                                 <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
                                   <Clock size={10} />
@@ -1423,10 +1426,45 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                                 </span>
                               )}
                             </div>
+
+                            {c.telefono ? (
+                              <a 
+                                href={getWhatsAppUrl(
+                                  c.telefono,
+                                  buildWhatsAppMessage(
+                                    c, 
+                                    isIntakePending ? "cuestionario" : (ret.isVenciendo ? "renovacion" : (ret.isInactivo ? "inactividad" : (ret.isNuevo ? "bienvenida" : "seguimiento"))),
+                                    selectedNutri.nombre_marca || selectedNutri.nombre
+                                  )
+                                )} 
+                                target="_blank" 
+                                rel="noreferrer" 
+                                onClick={(e) => e.stopPropagation()}
+                                className={`inline-flex items-center gap-1 text-[11px] font-bold text-white px-2.5 py-1 rounded-lg transition-colors shrink-0 ml-auto ${
+                                  isIntakePending
+                                    ? 'bg-blue-600 hover:bg-blue-700'
+                                    : ret.isVenciendo 
+                                    ? 'bg-amber-600 hover:bg-amber-700' 
+                                    : ret.isInactivo 
+                                    ? 'bg-rose-600 hover:bg-rose-700' 
+                                    : 'bg-[#25D366] hover:bg-[#20bd5a]'
+                                }`}
+                                title="Enviar mensaje por WhatsApp a 1 clic"
+                              >
+                                <MessageCircle size={12} className="fill-white shrink-0" />
+                                <span>
+                                  {isIntakePending ? "Cuestionario" : ret.isVenciendo ? "Renovación" : ret.isInactivo ? "Check-in" : "WhatsApp"}
+                                </span>
+                              </a>
+                            ) : (
+                              <span className="text-[11px] text-[#9BA5B0] italic flex items-center gap-1 shrink-0 ml-auto">
+                                <Phone size={11} className="text-slate-300" /> Sin tel
+                              </span>
+                            )}
                           </div>
 
                           {/* Recuadro de Objetivo y Plan Actual */}
-                          <div className="bg-[#F8FAFC] rounded-xl p-3 border border-[#E2E8F0] space-y-2 mb-3">
+                          <div className="bg-[#F8FAFC] rounded-xl p-3 border border-[#E2E8F0] space-y-2">
                             <div className="flex items-center gap-2 text-xs truncate">
                               <Target size={14} className="text-[var(--brand-primary)] shrink-0" />
                               <div className="min-w-0 flex-1 truncate">
@@ -1448,44 +1486,6 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                                 )}
                               </div>
                             </div>
-                          </div>
-
-                          {/* Contacto: WhatsApp */}
-                          <div className="flex items-center justify-end gap-2 pt-1 border-t border-[#F0F4FA]">
-                            {c.telefono ? (
-                              <a 
-                                href={getWhatsAppUrl(
-                                  c.telefono,
-                                  buildWhatsAppMessage(
-                                    c, 
-                                    isIntakePending ? "cuestionario" : (ret.isVenciendo ? "renovacion" : (ret.isInactivo ? "inactividad" : (ret.isNuevo ? "bienvenida" : "seguimiento"))),
-                                    selectedNutri.nombre_marca || selectedNutri.nombre
-                                  )
-                                )} 
-                                target="_blank" 
-                                rel="noreferrer" 
-                                onClick={(e) => e.stopPropagation()}
-                                className={`inline-flex items-center gap-1 text-[11px] font-bold text-white px-2.5 py-1 rounded-lg transition-colors shrink-0 ${
-                                  isIntakePending
-                                    ? 'bg-blue-600 hover:bg-blue-700'
-                                    : ret.isVenciendo 
-                                    ? 'bg-amber-600 hover:bg-amber-700' 
-                                    : ret.isInactivo 
-                                    ? 'bg-rose-600 hover:bg-rose-700' 
-                                    : 'bg-[#25D366] hover:bg-[#20bd5a]'
-                                }`}
-                                title="Enviar mensaje por WhatsApp a 1 clic"
-                              >
-                                <MessageCircle size={12} className="fill-white shrink-0" />
-                                <span>
-                                  {isIntakePending ? "Cuestionario" : ret.isVenciendo ? "Renovación" : ret.isInactivo ? "Check-in" : "WhatsApp"}
-                                </span>
-                              </a>
-                            ) : (
-                              <span className="text-[11px] text-[#9BA5B0] italic flex items-center gap-1 shrink-0">
-                                <Phone size={11} className="text-slate-300" /> Sin tel
-                              </span>
-                            )}
                           </div>
                         </div>
                       </div>
