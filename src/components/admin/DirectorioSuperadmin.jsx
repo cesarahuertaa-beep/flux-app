@@ -1225,7 +1225,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                         <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] leading-tight truncate" style={{ fontFamily: "DM Sans" }} title={selectedNutri.nombre_marca || selectedNutri.nombre || "Sin nombre"}>
                           {selectedNutri.nombre_marca || (selectedNutri.isAtletas ? selectedNutri.nombre : formatShortName(selectedNutri.nombre, selectedNutri.apellidos)) || "Sin nombre"}
                         </h1>
-                        {!selectedNutri.isAtletas && (
+                        {!selectedNutri.isAtletas && !selectedNutri.isSuperadmin && (
                           selectedNutri.role === "nutriologo_estudiante" ? (
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700">ESTUDIANTE</span>
                           ) : (
