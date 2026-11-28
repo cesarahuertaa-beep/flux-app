@@ -1204,10 +1204,15 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                           </span>
                         )}
                       </div>
-                      <p className="hidden md:block text-xs md:text-sm text-[#6B7A8D] mt-0.5">
-                        {activeClientsCount} pacientes activos de {currentNutriClients.length} totales
+                      <p className="text-xs md:text-sm text-[#6B7A8D] mt-0.5 truncate">
+                        <span className="hidden md:inline">
+                          {activeClientsCount} pacientes activos de {currentNutriClients.length} totales
+                        </span>
                         {!selectedNutri.isAtletas && selectedNutri.nombre && selectedNutri.nombre !== selectedNutri.nombre_marca && (
-                          <span className="hidden sm:inline text-slate-400"> · Especialista: <strong className="text-slate-600 font-semibold">{selectedNutri.nombre}</strong></span>
+                          <span className="text-slate-400">
+                            <span className="hidden md:inline"> · </span>
+                            Especialista: <strong className="text-slate-600 font-semibold">{selectedNutri.nombre}</strong>
+                          </span>
                         )}
                       </p>
                     </div>
