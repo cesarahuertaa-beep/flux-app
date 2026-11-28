@@ -12,6 +12,7 @@ import {
 import { refreshUserRoles, checkAndCleanOrphanedEmail } from "../lib/authRoles";
 import { useBackButton } from "../lib/backButtonHandler";
 import { Capacitor } from "@capacitor/core";
+import { joinFullName } from "../utils/helpers";
 
 const FALLBACK_SHOWCASE = [
   { id: "fb-1", name: "FLUX Clinical", specialty: "Nutrición Clínica", logo_url: "/flux_logo.jpeg", verified: true, badge: "Especialistas" },
@@ -56,6 +57,7 @@ export default function Login({ onLogin }) {
   });
 
   const [nombre, setNombre] = useState(() => sessionStorage.getItem('flux_login_nombre') || "");
+  const [apellidos, setApellidos] = useState(() => sessionStorage.getItem('flux_login_apellidos') || "");
   const [email, setEmail] = useState(() => sessionStorage.getItem('flux_login_email') || "");
   const [pass, setPass] = useState("");
   const [newPass, setNewPass] = useState("");
@@ -205,10 +207,11 @@ export default function Login({ onLogin }) {
     sessionStorage.setItem('flux_login_mode', mode);
     sessionStorage.setItem('flux_signupType', signupType);
     sessionStorage.setItem('flux_login_nombre', nombre);
+    sessionStorage.setItem('flux_login_apellidos', apellidos);
     sessionStorage.setItem('flux_login_email', email);
     sessionStorage.setItem('flux_login_cedula', cedula);
     sessionStorage.setItem('flux_aviso', avisoAceptado ? 'true' : 'false');
-  }, [mode, signupType, nombre, email, cedula, avisoAceptado]);
+  }, [mode, signupType, nombre, apellidos, email, cedula, avisoAceptado]);
 
   // Precargar las vistas autenticadas en segundo plano mientras el usuario está en el login
   // para que la transición tras autenticarse sea instantánea y sin riesgo de fallo de red
@@ -343,7 +346,10 @@ export default function Login({ onLogin }) {
   };
 
   const submitProRequest = async () => {
-    if (!nombre || !nombre.trim() || !email || !email.trim()) {
+    const cleanNombres = (nombre || "").trim();
+    const cleanApellidos = (apellidos || "").trim();
+    const fullNombre = joinFullName(cleanNombres, cleanApellidos);
+    if (!cleanNombres || !email || !email.trim()) {
       setErr("Completa tu nombre y correo electrónico");
       return;
     }
@@ -359,7 +365,7 @@ export default function Login({ onLogin }) {
     try {
       await checkAndCleanOrphanedEmail(email.trim()).catch(() => {});
       await dbPostMinimal("solicitudes_profesionales", {
-        nombre: nombre.trim(),
+        nombre: fullNombre,
         email: email.trim(),
         tipo: signupType,
         cedula: signupType === 'nutriologo' ? cedula.trim() : null,
@@ -368,9 +374,11 @@ export default function Login({ onLogin }) {
         estado: "pendiente"
       });
       sessionStorage.removeItem('flux_login_nombre');
+      sessionStorage.removeItem('flux_login_apellidos');
       sessionStorage.removeItem('flux_login_email');
       sessionStorage.removeItem('flux_login_cedula');
       setNombre("");
+      setApellidos("");
       setEmail("");
       setCedula("");
       setNombreMarca("");
@@ -384,9 +392,11 @@ export default function Login({ onLogin }) {
   };
 
   const signUpSubmit = async () => {
-    const cleanNombre = (nombre || "").trim();
+    const cleanNombres = (nombre || "").trim();
+    const cleanApellidos = (apellidos || "").trim();
+    const cleanNombre = joinFullName(cleanNombres, cleanApellidos);
     const cleanEmail = (email || "").trim().toLowerCase();
-    if (!cleanNombre || !cleanEmail || !pass) {
+    if (!cleanNombres || !cleanEmail || !pass) {
       setErr("Completa todos los campos");
       return;
     }
@@ -467,6 +477,7 @@ export default function Login({ onLogin }) {
         try {
           await dbPostMinimal("clientes", {
             nombre: cleanNombre,
+            apellidos: cleanApellidos || null,
             email: cleanEmail,
             auth_id: userId,
             activo: true,
@@ -482,6 +493,7 @@ export default function Login({ onLogin }) {
       try {
         await dbPostMinimal("clientes", {
           nombre: cleanNombre,
+          apellidos: cleanApellidos || null,
           email: cleanEmail,
           auth_id: userId,
           activo: true,
@@ -710,11 +722,17 @@ export default function Login({ onLogin }) {
 
             {/* SIGNUP CIVIL */}
             {mode === "signup_civil" && <>
-              <div className="mb-4">
-                <div className="text-[11px] text-[#6B7A8D] mb-2 font-semibold uppercase tracking-[1px]">Nombre Completo</div>
-                <div className="relative">
-                  <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><User size={18} /></div>
-                  <input value={nombre} onChange={e => setNombre(e.target.value)} onKeyDown={e => e.key === "Enter" && signUpSubmit()} placeholder="Tu nombre" type="text" className="bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl pl-10 pr-4 py-3 w-full outline-none transition-all text-sm" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                <div>
+                  <div className="text-[11px] text-[#6B7A8D] mb-2 font-semibold uppercase tracking-[1px]">Nombre(s)</div>
+                  <div className="relative">
+                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><User size={18} /></div>
+                    <input value={nombre} onChange={e => setNombre(e.target.value)} onKeyDown={e => e.key === "Enter" && signUpSubmit()} placeholder="Tu(s) nombre(s)" type="text" className="bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl pl-10 pr-4 py-3 w-full outline-none transition-all text-sm" />
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-[#6B7A8D] mb-2 font-semibold uppercase tracking-[1px]">Apellido(s)</div>
+                  <input value={apellidos} onChange={e => setApellidos(e.target.value)} onKeyDown={e => e.key === "Enter" && signUpSubmit()} placeholder="Tus apellidos" type="text" className="bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-3 w-full outline-none transition-all text-sm" />
                 </div>
               </div>
               <div className="mb-4">
@@ -752,11 +770,17 @@ export default function Login({ onLogin }) {
                 <h3 className="text-base font-bold text-[#0B1929] mb-0.5">{signupType === 'nutriologo' ? 'Solicitud Nutriólogo' : 'Solicitud Estudiante de Nutrición'}</h3>
                 <p className="text-xs text-[#6B7A8D]">Revisaremos tus datos para habilitar tu cuenta.</p>
               </div>
-              <div className="mb-2.5">
-                <div className="text-[10px] text-[#6B7A8D] mb-1 font-semibold uppercase tracking-[1px]">Nombre Completo</div>
-                <div className="relative">
-                  <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><User size={16} /></div>
-                  <input value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Tu nombre" type="text" className="bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl pl-9 pr-3 py-2 w-full outline-none transition-all text-xs sm:text-sm" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
+                <div>
+                  <div className="text-[10px] text-[#6B7A8D] mb-1 font-semibold uppercase tracking-[1px]">Nombre(s)</div>
+                  <div className="relative">
+                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><User size={16} /></div>
+                    <input value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Tu(s) nombre(s)" type="text" className="bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl pl-9 pr-3 py-2 w-full outline-none transition-all text-xs sm:text-sm" />
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-[#6B7A8D] mb-1 font-semibold uppercase tracking-[1px]">Apellido(s)</div>
+                  <input value={apellidos} onChange={e => setApellidos(e.target.value)} placeholder="Tus apellidos" type="text" className="bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-3 py-2 w-full outline-none transition-all text-xs sm:text-sm" />
                 </div>
               </div>
               <div className="mb-2.5">

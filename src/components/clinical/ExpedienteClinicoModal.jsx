@@ -18,6 +18,8 @@ import {
   EMPTY_ANAMNESIS,
   peekClinicalRecord,
   fetchClinicalRecord,
+} from "../../lib/clinicalRecord";
+import { splitFullName, joinFullName } from "../../utils/helpers";
   saveClinicalRecord,
 } from "../../lib/clinicalRecord";
 import { dbPeek, dbPatch, dbPost, syncPersonalData } from "../../lib/supabase";
@@ -119,6 +121,24 @@ export default function ExpedienteClinicoModal({
 
   const updAnamnesis = (k, v) => setAnamnesis((prev) => ({ ...prev, [k]: v }));
   const updPerfil = (k, v) => setPerfil((prev) => ({ ...prev, [k]: v }));
+  const [nameParts, setNameParts] = useState(() => splitFullName(perfil?.nombre, perfil?.apellidos));
+
+  useEffect(() => {
+    const joined = joinFullName(nameParts.nombres, nameParts.apellidos);
+    if ((perfil?.nombre || "").trim() !== joined) {
+      setNameParts(splitFullName(perfil?.nombre, perfil?.apellidos));
+    }
+  }, [perfil?.nombre, perfil?.apellidos]);
+
+  const handleNamePartChange = (field, value) => {
+    const nextParts = { ...nameParts, [field]: value };
+    setNameParts(nextParts);
+    setPerfil((prev) => ({
+      ...prev,
+      nombre: joinFullName(nextParts.nombres, nextParts.apellidos),
+      apellidos: (nextParts.apellidos || "").trim() || null,
+    }));
+  };
 
   const edadNum = perfil.fecha_nacimiento ? calcEdadFromBirthdate(perfil.fecha_nacimiento) : null;
 
@@ -357,16 +377,30 @@ export default function ExpedienteClinicoModal({
                 </span>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  {/* Nombre */}
+                  {/* Nombre(s) */}
                   <div>
                     <label className="block text-xs font-bold text-[#0B1929] mb-1">
-                      Nombre Completo
+                      Nombre(s)
                     </label>
                     <input
                       type="text"
-                      value={perfil.nombre}
-                      onChange={(e) => updPerfil("nombre", e.target.value)}
-                      placeholder="Nombre del paciente"
+                      value={nameParts.nombres}
+                      onChange={(e) => handleNamePartChange("nombres", e.target.value)}
+                      placeholder="Nombre(s) del paciente"
+                      className="w-full bg-white border border-[#E2E8F0] rounded-xl px-3.5 py-2 text-sm text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)]"
+                    />
+                  </div>
+
+                  {/* Apellido(s) */}
+                  <div>
+                    <label className="block text-xs font-bold text-[#0B1929] mb-1">
+                      Apellido(s)
+                    </label>
+                    <input
+                      type="text"
+                      value={nameParts.apellidos}
+                      onChange={(e) => handleNamePartChange("apellidos", e.target.value)}
+                      placeholder="Apellido(s) del paciente"
                       className="w-full bg-white border border-[#E2E8F0] rounded-xl px-3.5 py-2 text-sm text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)]"
                     />
                   </div>

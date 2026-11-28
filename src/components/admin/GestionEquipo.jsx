@@ -15,6 +15,7 @@ import { useBackButton } from "../../lib/backButtonHandler";
 import { getReceiptChargeMonthKey } from "../../utils/tarifas";
 import { CustomSelect } from "../ui/CustomSelect";
 import { checkAndCleanOrphanedEmail, deleteCollaboratorAccount } from "../../lib/authRoles";
+import { splitFullName, joinFullName } from "../../utils/helpers";
 
 // ─── TODAS LAS PESTAÑAS DISPONIBLES DE SUPERADMIN ────────────────────────────
 export const SUPERADMIN_TABS = [
@@ -178,7 +179,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
 
   // Edición Inline de Colaborador (Al hacer clic en la tarjeta)
   const [editUser, setEditUser]     = useState(null);
-  const [editForm, setEditForm]     = useState({ nombre: "", telefono: "", roleAssigned: "staff_general" });
+  const [editForm, setEditForm]     = useState({ nombres: "", apellidos: "", telefono: "", roleAssigned: "staff_general" });
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [confirmDeleteText, setConfirmDeleteText] = useState("");
 
@@ -186,7 +187,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
   const [showInvite, setShowInvite] = useState(false);
   const [inviteRole, setInviteRole] = useState("staff_general");
   const [saving, setSaving]         = useState(false);
-  const [form, setForm]             = useState({ nombre: "", email: "", telefono: "" });
+  const [form, setForm]             = useState({ nombres: "", apellidos: "", email: "", telefono: "" });
   
   // Interceptor State
   const [conflictUser, setConflictUser] = useState(null);
@@ -558,9 +559,11 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
 
   // Abrir vista completa de edición al interactuar con la tarjeta del colaborador
   const openEdit = (collaborator) => {
+    const { nombres, apellidos } = splitFullName(collaborator.nombre || "", collaborator.apellidos || "");
     setEditUser(collaborator);
     setEditForm({
-      nombre: collaborator.nombre || "",
+      nombres,
+      apellidos,
       telefono: collaborator.telefono || "",
       roleAssigned: collaborator.especialidad || "staff_general"
     });
@@ -588,9 +591,11 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
 
   const invite = async () => {
     const cleanEmail = (form.email || "").trim().toLowerCase();
-    const cleanNombre = (form.nombre || "").trim();
-    if (!cleanEmail || !cleanNombre) {
-      setMsg("⚠️ Nombre y email son obligatorios");
+    const cleanNombres = (form.nombres || "").trim();
+    const cleanApellidos = (form.apellidos || "").trim();
+    const cleanNombre = joinFullName(cleanNombres, cleanApellidos);
+    if (!cleanEmail || !cleanNombres) {
+      setMsg("⚠️ Nombre(s) y email son obligatorios");
       return;
     }
     if (isEstudiante && equipo.length >= 1) {
@@ -606,7 +611,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
           profile: existingProfiles[0], 
           cliente: existingClientes[0], 
           email: cleanEmail,
-          typedData: { nombre: cleanNombre, telefono: form.telefono }
+          typedData: { nombre: cleanNombre, apellidos: cleanApellidos || null, telefono: form.telefono }
         });
         setShowInvite(false);
         setSaving(false);
@@ -623,6 +628,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
       
       const patchData = {
         nombre: cleanNombre,
+        apellidos: cleanApellidos || null,
         telefono: form.telefono || null,
         nutriologo_id: myId,
         role: targetRole
@@ -632,11 +638,11 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
       }
 
       await dbPatch(`profiles?id=eq.${authUser.id}`, patchData);
-      await syncPersonalData(cleanEmail, { nombre: cleanNombre, telefono: form.telefono || null }).catch(() => {});
+      await syncPersonalData(cleanEmail, { nombre: cleanNombre, apellidos: cleanApellidos || null, telefono: form.telefono || null }).catch(() => {});
 
       setMsg(`✅ Invitación enviada — el ${isSuperadmin ? 'colaborador de staff' : 'administrativo'} recibirá un correo para crear su contraseña`);
       setShowInvite(false);
-      setForm({ nombre: "", email: "", telefono: "" });
+      setForm({ nombres: "", apellidos: "", email: "", telefono: "" });
       setTimeout(load, 1000);
     } catch (e) { 
       if (e.message?.includes("already been registered")) {
@@ -712,7 +718,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
 
       setMsg(`✅ Permisos otorgados exitosamente. El colaborador podrá acceder de inmediato.`);
       setConflictUser(null);
-      setForm({ nombre: "", email: "", telefono: "" });
+      setForm({ nombres: "", apellidos: "", email: "", telefono: "" });
       load();
     } catch (e) {
       setMsg("❌ Error al otorgar accesos: " + e.message);
@@ -738,13 +744,21 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
 
   const saveEdit = async () => {
     if (!editUser) return;
+    const cleanNombres = (editForm.nombres || "").trim();
+    if (!cleanNombres) {
+      setMsg("⚠️ El nombre es obligatorio");
+      return;
+    }
+    const cleanApellidos = (editForm.apellidos || "").trim();
+    const nombre = joinFullName(cleanNombres, cleanApellidos);
     setSaving(true);
     const targetId = editUser.id;
-    const { nombre, telefono, roleAssigned } = editForm;
+    const { telefono, roleAssigned } = editForm;
 
     setEquipo(prev => prev.map(item => item.id === targetId ? { 
       ...item, 
-      nombre, 
+      nombre,
+      apellidos: cleanApellidos || null,
       telefono, 
       especialidad: isSuperadmin ? roleAssigned : item.especialidad 
     } : item));
@@ -768,13 +782,13 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
     closeEdit();
 
     try {
-      const patchData = { nombre, telefono };
+      const patchData = { nombre, apellidos: cleanApellidos || null, telefono };
       if (isSuperadmin && roleAssigned) {
         patchData.especialidad = roleAssigned;
       }
       await dbPatch(`profiles?id=eq.${targetId}`, patchData);
       if (editUser.email) {
-        await syncPersonalData(editUser.email, { nombre, telefono }).catch(() => {});
+        await syncPersonalData(editUser.email, { nombre, apellidos: cleanApellidos || null, telefono }).catch(() => {});
       }
       invalidateCache("profiles");
       load({ forceFresh: true });
@@ -943,7 +957,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-lg md:text-xl font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
-                    {editForm.nombre || editUser.nombre || "Colaborador"}
+                    {joinFullName(editForm.nombres, editForm.apellidos) || editUser.nombre || "Colaborador"}
                   </h2>
                   <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold ${editUser.activo !== false ? 'bg-[#F0FDF4] text-[#16A34A] border border-[#DCFCE7]' : 'bg-[#FEF2F2] text-[#DC2626] border border-[#FEE2E2]'}`}>
                     {editUser.activo !== false ? <Circle className="w-2.5 h-2.5 fill-current" /> : <CircleDashed className="w-2.5 h-2.5" />}
@@ -992,12 +1006,23 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Nombre Completo</label>
+                <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Nombre(s)</label>
                 <input
                   type="text"
-                  value={editForm.nombre}
-                  onChange={e => setEditForm(p => ({ ...p, nombre: e.target.value }))}
-                  placeholder="Ej. Sofía López"
+                  value={editForm.nombres}
+                  onChange={e => setEditForm(p => ({ ...p, nombres: e.target.value }))}
+                  placeholder="Ej. Sofía"
+                  className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-sm text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)] focus:ring-1 focus:ring-[var(--brand-primary)] transition-all placeholder-[#94A3B8]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Apellido(s)</label>
+                <input
+                  type="text"
+                  value={editForm.apellidos}
+                  onChange={e => setEditForm(p => ({ ...p, apellidos: e.target.value }))}
+                  placeholder="Ej. López"
                   className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] rounded-xl text-sm text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)] focus:ring-1 focus:ring-[var(--brand-primary)] transition-all placeholder-[#94A3B8]"
                 />
               </div>
@@ -2302,14 +2327,25 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
             </div>
 
             <div className="flex flex-col gap-4">
-              <div>
-                <label className="block text-sm font-medium text-[#475569] mb-1">Nombre completo</label>
-                <input
-                  value={form.nombre}
-                  onChange={e => setForm(p => ({ ...p, nombre: e.target.value }))}
-                  placeholder="Ej. Sofía López"
-                  className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg text-sm text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)] focus:ring-1 focus:ring-[var(--brand-primary)] transition-all placeholder-[#94A3B8]"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-[#475569] mb-1">Nombre(s)</label>
+                  <input
+                    value={form.nombres}
+                    onChange={e => setForm(p => ({ ...p, nombres: e.target.value }))}
+                    placeholder="Ej. Sofía"
+                    className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg text-sm text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)] focus:ring-1 focus:ring-[var(--brand-primary)] transition-all placeholder-[#94A3B8]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-[#475569] mb-1">Apellido(s)</label>
+                  <input
+                    value={form.apellidos}
+                    onChange={e => setForm(p => ({ ...p, apellidos: e.target.value }))}
+                    placeholder="Ej. López"
+                    className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg text-sm text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)] focus:ring-1 focus:ring-[var(--brand-primary)] transition-all placeholder-[#94A3B8]"
+                  />
+                </div>
               </div>
               <div>
                 <label className="block text-sm font-medium text-[#475569] mb-1">Email</label>

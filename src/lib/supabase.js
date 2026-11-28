@@ -937,9 +937,52 @@ export const dbPeek = (p) => {
   const entry = queryCache.get(p);
   return entry && entry.data !== undefined ? entry.data : null;
 };
+const stripApellidosFromPayload = (b) => {
+  if (Array.isArray(b)) {
+    return b.map((item) => {
+      if (!item || typeof item !== "object" || !("apellidos" in item)) return item;
+      const { apellidos: _omit, ...rest } = item;
+      return rest;
+    });
+  }
+  if (b && typeof b === "object" && "apellidos" in b) {
+    const { apellidos: _omit, ...rest } = b;
+    return rest;
+  }
+  return b;
+};
+
+const hasApellidosField = (b) =>
+  Array.isArray(b)
+    ? b.some((item) => item && typeof item === "object" && "apellidos" in item)
+    : Boolean(b && typeof b === "object" && "apellidos" in b);
+
+const isMissingApellidosColError = (err) => {
+  const msg = String(err?.message || "").toLowerCase();
+  return msg.includes("apellidos") && (msg.includes("schema cache") || msg.includes("column") || msg.includes("pgrst204") || msg.includes("42703"));
+};
+
 export const dbGet = (p, onBgUpdate) => q(p, {}, onBgUpdate);
-export const dbPost = (p, b, opts = {}) => q(p, { method: "POST", body: JSON.stringify(normalizeBatchKeys(b)), ...opts });
-export const dbPatch = (p, b, opts = {}) => q(p, { method: "PATCH", body: JSON.stringify(b), ...opts, headers: { Prefer: "return=minimal", ...(opts?.headers || {}) } });
+export const dbPost = async (p, b, opts = {}) => {
+  try {
+    return await q(p, { method: "POST", body: JSON.stringify(normalizeBatchKeys(b)), ...opts });
+  } catch (err) {
+    if (hasApellidosField(b) && isMissingApellidosColError(err)) {
+      return await q(p, { method: "POST", body: JSON.stringify(normalizeBatchKeys(stripApellidosFromPayload(b))), ...opts });
+    }
+    throw err;
+  }
+};
+export const dbPatch = async (p, b, opts = {}) => {
+  try {
+    return await q(p, { method: "PATCH", body: JSON.stringify(b), ...opts, headers: { Prefer: "return=minimal", ...(opts?.headers || {}) } });
+  } catch (err) {
+    if (hasApellidosField(b) && isMissingApellidosColError(err)) {
+      return await q(p, { method: "PATCH", body: JSON.stringify(stripApellidosFromPayload(b)), ...opts, headers: { Prefer: "return=minimal", ...(opts?.headers || {}) } });
+    }
+    throw err;
+  }
+};
 export const dbGetFresh = (p) => q(p, { force: true });
 export const dbDel = (p, opts = {}) => q(p, { method: "DELETE", ...opts, headers: { Prefer: "return=minimal", ...(opts?.headers || {}) } });
 
@@ -1558,7 +1601,7 @@ export const captureAuthHashSynchronously = (isAppMode = false) => {
   return true;
 };
 
-export const dbPostMinimal = (p, b) => q(p, { method: "POST", body: JSON.stringify(normalizeBatchKeys(b)), headers: { Prefer: "return=minimal" } });
+export const dbPostMinimal = (p, b) => dbPost(p, b, { headers: { Prefer: "return=minimal" } });
 
 /** Sincroniza datos personales universales en todas las identidades del usuario */
 export const syncPersonalData = async (email, data) => {
@@ -1566,8 +1609,8 @@ export const syncPersonalData = async (email, data) => {
   if (!cleanEmail) return;
   const encodedEmail = encodeURIComponent(cleanEmail);
 
-  const profileFields = ["nombre", "telefono", "email", "avatar_url", "firma_url", "fecha_nacimiento", "genero", "pais", "estado_provincia"];
-  const clienteFields = ["nombre", "telefono", "email", "avatar_url", "fecha_nacimiento", "genero", "pais", "estado_provincia", "objetivo"];
+  const profileFields = ["nombre", "apellidos", "telefono", "email", "avatar_url", "firma_url", "fecha_nacimiento", "genero", "pais", "estado_provincia"];
+  const clienteFields = ["nombre", "apellidos", "telefono", "email", "avatar_url", "fecha_nacimiento", "genero", "pais", "estado_provincia", "objetivo"];
 
   const dataForProfile = {};
   const dataForCliente = {};
@@ -1594,6 +1637,12 @@ export const syncPersonalData = async (email, data) => {
       p_pais: sanitizedData.pais !== undefined ? sanitizedData.pais : null,
       p_estado_provincia: sanitizedData.estado_provincia !== undefined ? sanitizedData.estado_provincia : null
     });
+    if (sanitizedData.apellidos !== undefined) {
+      await Promise.all([
+        dbPatch(`profiles?email=ilike.${encodedEmail}`, { apellidos: sanitizedData.apellidos }).catch(() => {}),
+        dbPatch(`clientes?email=ilike.${encodedEmail}`, { apellidos: sanitizedData.apellidos }).catch(() => {})
+      ]);
+    }
     invalidateCache("profiles");
     invalidateCache("clientes");
     return;

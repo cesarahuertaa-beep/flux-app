@@ -104,6 +104,7 @@ export default function UserProfile({ session, onLogout, onChangeRole, onRolesUp
           setForm(prev => ({
             ...prev,
             nombre: nom || prev.nombre,
+            apellidos: p.apellidos || prev.apellidos || "",
             telefono: tel || prev.telefono,
             avatar_url: av || prev.avatar_url,
             fecha_nacimiento: p.fecha_nacimiento || prev.fecha_nacimiento || "",

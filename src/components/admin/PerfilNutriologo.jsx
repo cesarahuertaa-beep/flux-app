@@ -35,6 +35,7 @@ export default function PerfilNutriologo({ profileId, onLogout, role, onChangeRo
 
   const [personalForm, setPersonalForm] = useState(() => ({
     nombre: _peekP?.nombre ||"",
+    apellidos: _peekP?.apellidos ||"",
     telefono: _peekP?.telefono ||"",
     email: _peekP?.email ||"",
     avatar_url: _peekP?.avatar_url ||"",
@@ -132,6 +133,7 @@ export default function PerfilNutriologo({ profileId, onLogout, role, onChangeRo
         setPersonalForm(prev => ({
           ...prev,
           nombre: nom || prev.nombre,
+          apellidos: p.apellidos || prev.apellidos || "",
           telefono: tel || prev.telefono,
           email: resolvedEmail || prev.email,
           avatar_url: av || prev.avatar_url,

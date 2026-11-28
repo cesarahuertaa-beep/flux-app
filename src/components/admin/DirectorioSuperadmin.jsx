@@ -14,6 +14,7 @@ import { CachedImage } from "../../lib/mediaCache";
 import { calcEdadFromBirthdate } from "../../lib/bodyComposition";
 import { peekClinicalRecord } from "../../lib/clinicalRecord";
 import { checkAndCleanOrphanedEmail, deleteNutriologoAccount } from "../../lib/authRoles";
+import { splitFullName, joinFullName, formatShortName } from "../../utils/helpers";
 
 const getInitials = (name) => {
   if (!name) return "P";
@@ -173,9 +174,9 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
   const [retentionData, setRetentionData] = useState({ activeCiclos: [], lastActivityMap: {} });
 
   // Forms
-  const [formNutri, setFormNutri] = useState({ nombre: "", email: "", telefono: "", nombre_marca: "", logo_url: "", color_primario: "#1A6FD4", role: "nutriologo", cedula: "" });
-  const [editFormNutri, setEditFormNutri] = useState({ nombre: "", nombre_marca: "", color_primario: "", email: "", telefono: "", logo_url: "", role: "nutriologo", cedula: "", creado_por_nombre: "" });
-  const [formClient, setFormClient] = useState({ nombre: "", email: "", objetivo: "", telefono: "" });
+  const [formNutri, setFormNutri] = useState({ nombres: "", apellidos: "", email: "", telefono: "", nombre_marca: "", logo_url: "", color_primario: "#1A6FD4", role: "nutriologo", cedula: "" });
+  const [editFormNutri, setEditFormNutri] = useState({ nombres: "", apellidos: "", nombre_marca: "", color_primario: "", email: "", telefono: "", logo_url: "", role: "nutriologo", cedula: "", creado_por_nombre: "" });
+  const [formClient, setFormClient] = useState({ nombres: "", apellidos: "", email: "", objetivo: "", telefono: "" });
 
   const [resolvedOwnerId, setResolvedOwnerId] = useState(myId);
   const [myName, setMyName] = useState("");
@@ -287,8 +288,10 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
 
   const inviteNutri = async () => {
     const cleanEmail = (formNutri.email || "").trim().toLowerCase();
-    const cleanNombre = (formNutri.nombre || "").trim();
-    if (!cleanEmail || !cleanNombre) { setMsg("❌ Nombre y email requeridos"); return; }
+    const cleanNombres = (formNutri.nombres || "").trim();
+    const cleanApellidos = (formNutri.apellidos || "").trim();
+    const cleanNombre = joinFullName(cleanNombres, cleanApellidos);
+    if (!cleanEmail || !cleanNombres) { setMsg("❌ Nombre(s) y email requeridos"); return; }
     setSaving(true);
     try {
       const { existingProfiles, existingClientes } = await checkAndCleanOrphanedEmail(cleanEmail);
@@ -329,6 +332,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
       await updateProfile(authUser.id, {
         role: targetRole,
         nombre: cleanNombre,
+        apellidos: cleanApellidos || null,
         telefono: formNutri.telefono,
         nombre_marca: formNutri.nombre_marca,
         logo_url: formNutri.logo_url,
@@ -338,7 +342,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
         activo: true
       });
       setShowInviteNutri(false);
-      setFormNutri({ nombre: "", email: "", telefono: "", nombre_marca: "", logo_url: "", color_primario: "#1A6FD4", role: "nutriologo", cedula: "" });
+      setFormNutri({ nombres: "", apellidos: "", email: "", telefono: "", nombre_marca: "", logo_url: "", color_primario: "#1A6FD4", role: "nutriologo", cedula: "" });
       loadNutriologos();
       setMsg("✅ Invitación enviada al nutriólogo");
     } catch (e) {
@@ -369,9 +373,17 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
   };
 
   const saveEditNutri = async () => {
+    const cleanNombres = (editFormNutri.nombres || "").trim();
+    if (!cleanNombres) { setMsg("❌ El nombre es obligatorio"); return; }
+    const cleanApellidos = (editFormNutri.apellidos || "").trim();
     setSaving(true);
     try {
-      const payload = { ...editFormNutri };
+      const { nombres: _n, ...restForm } = editFormNutri;
+      const payload = {
+        ...restForm,
+        nombre: joinFullName(cleanNombres, cleanApellidos),
+        apellidos: cleanApellidos || null,
+      };
       delete payload.email;
       if (showEditNutri?.isSuperadmin) {
         delete payload.role;
@@ -621,8 +633,10 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
 
   const createClient = async () => {
     const cleanEmail = (formClient.email || "").trim().toLowerCase();
-    const cleanNombre = (formClient.nombre || "").trim();
-    if (!cleanEmail || !cleanNombre) { setMsg("❌ Nombre y email son obligatorios"); return; }
+    const cleanNombres = (formClient.nombres || "").trim();
+    const cleanApellidos = (formClient.apellidos || "").trim();
+    const cleanNombre = joinFullName(cleanNombres, cleanApellidos);
+    if (!cleanEmail || !cleanNombres) { setMsg("❌ Nombre(s) y email son obligatorios"); return; }
     setSaving(true);
     try {
       const { existingProfiles, existingClientes } = await checkAndCleanOrphanedEmail(cleanEmail);
@@ -640,7 +654,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
           setMsg("✅ Este paciente ya está en tu lista. (" + err.message + ")");
         }
         setShowNewClient(false);
-        setFormClient({ nombre: "", email: "", objetivo: "", telefono: "" });
+        setFormClient({ nombres: "", apellidos: "", email: "", objetivo: "", telefono: "" });
         await loadClientes();
         setSaving(false);
         return;
@@ -660,7 +674,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
 
           setMsg("✅ Solicitud de consentimiento enviada. El colega deberá aceptar desde su perfil.");
           setShowNewClient(false);
-          setFormClient({ nombre: "", email: "", objetivo: "", telefono: "" });
+          setFormClient({ nombres: "", apellidos: "", email: "", objetivo: "", telefono: "" });
           setSaving(false);
           return;
         }
@@ -669,7 +683,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
           profile: existingProfiles[0],
           cliente: existingClientes[0],
           email: cleanEmail,
-          typedData: { ...formClient, email: cleanEmail, nombre: cleanNombre }
+          typedData: { ...formClient, email: cleanEmail, nombre: cleanNombre, apellidos: cleanApellidos || null }
         });
         setConflictType("cliente");
         setShowNewClient(false);
@@ -680,6 +694,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
       const authUser = await authInvite(cleanEmail, { role: "cliente", nombre: cleanNombre });
       await dbPost("clientes", {
         nombre: cleanNombre,
+        apellidos: cleanApellidos || null,
         objetivo: formClient.objetivo,
         email: cleanEmail,
         telefono: formClient.telefono,
@@ -688,7 +703,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
         activo: true
       });
       setShowNewClient(false);
-      setFormClient({ nombre: "", email: "", objetivo: "", telefono: "" });
+      setFormClient({ nombres: "", apellidos: "", email: "", objetivo: "", telefono: "" });
       await loadClientes();
       setMsg("✅ Paciente creado y correo de invitación enviado");
     } catch (e) {
@@ -696,7 +711,8 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
         try {
           const cleanEmailFallback = formClient.email.trim().toLowerCase();
           await dbPost("clientes", {
-            nombre: formClient.nombre.trim(),
+            nombre: cleanNombre,
+            apellidos: cleanApellidos || null,
             objetivo: formClient.objetivo,
             email: cleanEmailFallback,
             telefono: formClient.telefono,
@@ -705,7 +721,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
           });
           await authResetPassword(cleanEmailFallback).catch(() => {});
           setShowNewClient(false);
-          setFormClient({ nombre: "", email: "", objetivo: "", telefono: "" });
+          setFormClient({ nombres: "", apellidos: "", email: "", objetivo: "", telefono: "" });
           await loadClientes();
           setMsg("✅ Paciente vinculado y se le envió un enlace para configurar su contraseña.");
         } catch (fallbackErr) {
@@ -931,9 +947,11 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
   const openEditNutriModal = (n, e) => {
     if (e) e.stopPropagation();
     if (!n || n.isAtletas) return;
+    const { nombres, apellidos } = splitFullName(n.nombre || "", n.apellidos || "");
     setShowEditNutri(n);
     setEditFormNutri({ 
-      nombre: n.nombre || "", 
+      nombres,
+      apellidos,
       nombre_marca: n.nombre_marca || "", 
       color_primario: n.color_primario || "#1A6FD4", 
       email: n.email || "", 
@@ -1024,8 +1042,9 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
             {(() => {
               const titleText = (n.nombre_marca || n.nombre || "").trim().toLowerCase();
               const specialistText = (n.nombre || "").trim();
+              const shortSpecialist = formatShortName(n.nombre, n.apellidos);
               const isDuplicateName = specialistText && specialistText.toLowerCase() === titleText;
-              const subLabel = !isDuplicateName && specialistText ? specialistText : "WhatsApp";
+              const subLabel = !isDuplicateName && shortSpecialist ? shortSpecialist : "WhatsApp";
               return (
                 <div className="flex items-center gap-1.5 min-w-0">
                   {n.role === "nutriologo_estudiante" ? (
@@ -1403,7 +1422,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
 
                               <div className="min-w-0">
                                 <h3 className="font-bold text-[#0B1929] text-base leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors" title={c.nombre}>
-                                  {c.nombre}
+                                  {formatShortName(c.nombre, c.apellidos)}
                                 </h3>
                                 <div className="text-xs text-[#6B7A8D] font-medium mt-0.5 truncate">
                                   {demograficos.length > 0 ? demograficos.join(" • ") : (
@@ -1729,9 +1748,14 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
               ]}
             />
           </Field>
-          <Field label="Nombre completo">
-            <input className={InputClass} value={formNutri.nombre} onChange={e => setFormNutri(p=>({...p,nombre:e.target.value}))}/>
-          </Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Nombre(s)">
+              <input className={InputClass} value={formNutri.nombres} onChange={e => setFormNutri(p=>({...p,nombres:e.target.value}))} placeholder="Ej. Ana María"/>
+            </Field>
+            <Field label="Apellido(s)">
+              <input className={InputClass} value={formNutri.apellidos} onChange={e => setFormNutri(p=>({...p,apellidos:e.target.value}))} placeholder="Ej. García López"/>
+            </Field>
+          </div>
           {formNutri.role !== "nutriologo_estudiante" && (
             <Field label="Cédula profesional">
               <input 
@@ -1800,9 +1824,14 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
               />
             </Field>
           )}
-          <Field label="Nombre completo">
-            <input className={InputClass} value={editFormNutri.nombre} onChange={e => setEditFormNutri(p=>({...p,nombre:e.target.value}))}/>
-          </Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Nombre(s)">
+              <input className={InputClass} value={editFormNutri.nombres} onChange={e => setEditFormNutri(p=>({...p,nombres:e.target.value}))}/>
+            </Field>
+            <Field label="Apellido(s)">
+              <input className={InputClass} value={editFormNutri.apellidos} onChange={e => setEditFormNutri(p=>({...p,apellidos:e.target.value}))}/>
+            </Field>
+          </div>
           {!showEditNutri.isSuperadmin && editFormNutri.role !== "nutriologo_estudiante" && (
             <Field label="Cédula profesional">
               <input 
@@ -1996,9 +2025,14 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
             <CheckCircle2 size={16} className="text-[var(--brand-primary)] shrink-0 mt-0.5" />
             <span>Este paciente quedará asignado directamente a tu cuenta (Flux Sports).</span>
           </div>
-          <Field label="Nombre completo">
-            <input className={InputClass} value={formClient.nombre} onChange={e => setFormClient(p=>({...p,nombre:e.target.value}))}/>
-          </Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label="Nombre(s)">
+              <input className={InputClass} value={formClient.nombres} onChange={e => setFormClient(p=>({...p,nombres:e.target.value}))} placeholder="Ej. Ana María"/>
+            </Field>
+            <Field label="Apellido(s)">
+              <input className={InputClass} value={formClient.apellidos} onChange={e => setFormClient(p=>({...p,apellidos:e.target.value}))} placeholder="Ej. García López"/>
+            </Field>
+          </div>
           <Field label="Email">
             <input className={InputClass} type="email" value={formClient.email} onChange={e => setFormClient(p=>({...p,email:e.target.value}))}/>
           </Field>

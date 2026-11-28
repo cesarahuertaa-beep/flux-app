@@ -268,4 +268,52 @@ export const getCycleServices = (cicloActivo, fallbackServicios = null) => {
   };
 };
 
+/**
+ * Separa un nombre completo en { nombres, apellidos }.
+ * Si `apellidosGuardados` ya existe en BD, extrae `nombres` exacto sin adivinar.
+ */
+export const splitFullName = (nombreCompleto, apellidosGuardados = "") => {
+  const full = String(nombreCompleto || "").trim().replace(/\s+/g, " ");
+  const apSaved = String(apellidosGuardados || "").trim().replace(/\s+/g, " ");
+
+  if (apSaved) {
+    if (full.toLowerCase().endsWith(apSaved.toLowerCase()) && full.length > apSaved.length) {
+      return {
+        nombres: full.slice(0, full.length - apSaved.length).trim(),
+        apellidos: apSaved,
+      };
+    }
+    return { nombres: full, apellidos: apSaved };
+  }
+
+  if (!full) return { nombres: "", apellidos: "" };
+  const words = full.split(" ").filter(Boolean);
+  if (words.length === 1) return { nombres: words[0], apellidos: "" };
+  if (words.length === 2) return { nombres: words[0], apellidos: words[1] };
+  if (words.length === 3) return { nombres: words[0], apellidos: `${words[1]} ${words[2]}` };
+  return {
+    nombres: `${words[0]} ${words[1]}`,
+    apellidos: words.slice(2).join(" "),
+  };
+};
+
+/**
+ * Une Nombre(s) y Apellido(s) en un solo string completo para compatibilidad en BD.
+ */
+export const joinFullName = (nombres, apellidos) =>
+  [String(nombres || "").trim(), String(apellidos || "").trim()].filter(Boolean).join(" ").replace(/\s+/g, " ");
+
+/**
+ * Devuelve "PrimerNombre PrimerApellido" para tarjetas, listas y enlaces compactos.
+ */
+export const formatShortName = (nombreCompleto, apellidosGuardados = "") => {
+  const full = String(nombreCompleto || "").trim();
+  if (!full) return "";
+  const { nombres, apellidos } = splitFullName(full, apellidosGuardados);
+  const firstNombre = String(nombres || "").trim().split(/\s+/).filter(Boolean)[0] || "";
+  const firstApellido = String(apellidos || "").trim().split(/\s+/).filter(Boolean)[0] || "";
+  return [firstNombre, firstApellido].filter(Boolean).join(" ") || full;
+};
+
+
 

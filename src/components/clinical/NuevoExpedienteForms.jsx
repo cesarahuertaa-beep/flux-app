@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { splitFullName, joinFullName } from "../../utils/helpers";
 import {
   ClipboardList,
   CheckCircle2,
@@ -181,6 +182,24 @@ export function NuevoExpedienteForms({
   const edadCalc = useMemo(() => calcAge(perfil.fecha_nacimiento), [perfil.fecha_nacimiento]);
 
   const updPerfil = (k, v) => setPerfil((p) => ({ ...p, [k]: v }));
+  const [nameParts, setNameParts] = useState(() => splitFullName(perfil?.nombre, perfil?.apellidos));
+
+  useEffect(() => {
+    const joined = joinFullName(nameParts.nombres, nameParts.apellidos);
+    if ((perfil?.nombre || "").trim() !== joined) {
+      setNameParts(splitFullName(perfil?.nombre, perfil?.apellidos));
+    }
+  }, [perfil?.nombre, perfil?.apellidos]);
+
+  const handleNamePartChange = (field, value) => {
+    const nextParts = { ...nameParts, [field]: value };
+    setNameParts(nextParts);
+    setPerfil((p) => ({
+      ...p,
+      nombre: joinFullName(nextParts.nombres, nextParts.apellidos),
+      apellidos: (nextParts.apellidos || "").trim() || null,
+    }));
+  };
   const updAnam = (k, v) => setAnamnesis((p) => ({ ...p, [k]: v }));
 
   // Scroll arriba al cambiar de paso
@@ -756,14 +775,27 @@ export function NuevoExpedienteForms({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <div>
                 <label className="block text-xs font-bold text-[#0B1929] mb-1">
-                  Nombre completo
+                  Nombre(s)
                 </label>
                 <input
                   type="text"
-                  value={perfil.nombre}
-                  onChange={(e) => updPerfil("nombre", e.target.value)}
+                  value={nameParts.nombres}
+                  onChange={(e) => handleNamePartChange("nombres", e.target.value)}
                   className="w-full px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white text-sm text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)]"
-                  placeholder="Ej. Juan Pérez"
+                  placeholder="Ej. Juan"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#0B1929] mb-1">
+                  Apellido(s)
+                </label>
+                <input
+                  type="text"
+                  value={nameParts.apellidos}
+                  onChange={(e) => handleNamePartChange("apellidos", e.target.value)}
+                  className="w-full px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white text-sm text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)]"
+                  placeholder="Ej. Pérez"
                 />
               </div>
 

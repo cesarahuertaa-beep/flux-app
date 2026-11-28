@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { User } from "lucide-react";
 import { PAISES, ESTADOS_MEXICO } from "../../lib/constants";
 import { storageUpload, storageDelete } from "../../lib/supabase";
@@ -6,9 +6,26 @@ import { cacheMediaUrl } from "../../lib/mediaCache";
 import { CustomSelect } from "../ui/CustomSelect";
 import { showFluxAlert } from "../ui/ConfirmModal";
 import PhotoUploadBox from "../ui/PhotoUploadBox";
+import { splitFullName, joinFullName } from "../../utils/helpers";
 
 export default function DatosPersonalesCard({ form, setForm, loading, onSave, isSaving }) {
   const [uploading, setUploading] = useState(false);
+  const [nameParts, setNameParts] = useState(() => splitFullName(form?.nombre, form?.apellidos));
+
+  useEffect(() => {
+    const joined = joinFullName(nameParts.nombres, nameParts.apellidos);
+    if ((form?.nombre || "").trim() !== joined) {
+      setNameParts(splitFullName(form?.nombre, form?.apellidos));
+    }
+  }, [form?.nombre, form?.apellidos]);
+
+  const handleNamePartChange = (field, value) => {
+    const nextParts = { ...nameParts, [field]: value };
+    setNameParts(nextParts);
+    const fullNombre = joinFullName(nextParts.nombres, nextParts.apellidos);
+    const cleanApellidos = (nextParts.apellidos || "").trim() || null;
+    setForm((prev) => ({ ...prev, nombre: fullNombre, apellidos: cleanApellidos }));
+  };
 
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
@@ -89,12 +106,22 @@ export default function DatosPersonalesCard({ form, setForm, loading, onSave, is
       {/* Fields Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-[#0B1929] mb-1">Nombre Completo</label>
+            <label className="block text-sm font-medium text-[#0B1929] mb-1">Nombre(s)</label>
             <input 
               type="text" 
-              value={form.nombre} 
-              onChange={e => setForm({...form, nombre: e.target.value})}
-              onBlur={() => onSave(form)}
+              value={nameParts.nombres} 
+              onChange={e => handleNamePartChange("nombres", e.target.value)}
+              onBlur={() => onSave({ ...form, nombre: joinFullName(nameParts.nombres, nameParts.apellidos), apellidos: (nameParts.apellidos || "").trim() || null })}
+              className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-[#0B1929] mb-1">Apellido(s)</label>
+            <input 
+              type="text" 
+              value={nameParts.apellidos} 
+              onChange={e => handleNamePartChange("apellidos", e.target.value)}
+              onBlur={() => onSave({ ...form, nombre: joinFullName(nameParts.nombres, nameParts.apellidos), apellidos: (nameParts.apellidos || "").trim() || null })}
               className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all"
             />
           </div>

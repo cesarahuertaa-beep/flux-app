@@ -19,7 +19,7 @@ import { calcEdadFromBirthdate } from "../lib/bodyComposition";
 import { CachedImage } from "../lib/mediaCache";
 import { checkAndCleanOrphanedEmail, deletePatientAccount } from "../lib/authRoles";
 import { getRatesForCutoff } from "../utils/tarifas";
-import { getCycleServices } from "../utils/helpers";
+import { getCycleServices, splitFullName, joinFullName, formatShortName } from "../utils/helpers";
 import { lazyWithRetry as lazyRetry } from "../lib/chunkRecovery";
 
 const Biblioteca = lazyRetry(() => import("../components/admin/Biblioteca").then((m) => ({ default: m.Biblioteca })));
@@ -167,9 +167,9 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
   const [loading, setLoading]               = useState(() => _peekClientes === null);
   const [showNewClient, setShowNewClient]   = useState(false);
-  const [newClient, setNewClient]           = useState({ nombre:"", email:"", objetivo:"", telefono:"" });
+  const [newClient, setNewClient]           = useState({ nombres:"", apellidos:"", email:"", objetivo:"", telefono:"" });
   const [editClient, setEditClient]         = useState(null);
-  const [editClientForm, setEditClientForm] = useState({ nombre:"", telefono:"", objetivo:"" });
+  const [editClientForm, setEditClientForm] = useState({ nombres:"", apellidos:"", telefono:"", objetivo:"" });
   const [saving, setSaving]                 = useState(false);
   const [msg, setMsg]                       = useState("");
 
@@ -806,8 +806,10 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
   const createClient = async () => {
     const cleanEmail = (newClient.email || "").trim().toLowerCase();
-    const cleanNombre = (newClient.nombre || "").trim();
-    if (!cleanEmail || !cleanNombre) { setMsg("❌ Nombre y email son obligatorios"); return; }
+    const cleanNombres = (newClient.nombres || "").trim();
+    const cleanApellidos = (newClient.apellidos || "").trim();
+    const cleanNombre = joinFullName(cleanNombres, cleanApellidos);
+    if (!cleanEmail || !cleanNombres) { setMsg("❌ Nombre(s) y email son obligatorios"); return; }
 
     if (role === "nutriologo_estudiante") {
       try {
@@ -841,7 +843,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
           setMsg("✅ El paciente ya está en tu lista. (" + resetErr.message + ")");
         }
         setShowNewClient(false);
-        setNewClient({ nombre: "", email: "", objetivo: "", telefono: "" });
+        setNewClient({ nombres: "", apellidos: "", email: "", objetivo: "", telefono: "" });
         await loadClientes();
         setSaving(false);
         return;
@@ -864,7 +866,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
           setMsg("✅ Solicitud de consentimiento enviada. El colega deberá aceptar desde su perfil.");
           setShowNewClient(false);
-          setNewClient({ nombre: "", email: "", objetivo: "", telefono: "" });
+          setNewClient({ nombres: "", apellidos: "", email: "", objetivo: "", telefono: "" });
           setSaving(false);
           return;
         }
@@ -874,7 +876,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
           profile: existingProfiles[0],
           cliente: existingClientes[0],
           email: cleanEmail,
-          typedData: { nombre: cleanNombre, telefono: newClient.telefono, objetivo: newClient.objetivo }
+          typedData: { nombre: cleanNombre, apellidos: cleanApellidos || null, telefono: newClient.telefono, objetivo: newClient.objetivo }
         });
         setShowNewClient(false);
         setSaving(false);
@@ -884,6 +886,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       const authUser = await authInvite(cleanEmail, { role: "cliente", nombre: cleanNombre });
       await dbPost("clientes", {
         nombre: cleanNombre,
+        apellidos: cleanApellidos || null,
         objetivo: newClient.objetivo,
         email: cleanEmail,
         telefono: newClient.telefono,
@@ -891,7 +894,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
         activo: true,
         nutriologo_id: clinicOwnerId
       });
-      setShowNewClient(false); setNewClient({ nombre: "", email: "", objetivo: "", telefono: "" });
+      setShowNewClient(false); setNewClient({ nombres: "", apellidos: "", email: "", objetivo: "", telefono: "" });
       await loadClientes(); setMsg("✅ Paciente creado — se le envió correo de invitación para crear su contraseña.");
     } catch (e) {
       if (e.message?.includes("already been registered") || e.message?.includes("already exists")) {
@@ -902,7 +905,8 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
           const fallbackAuthId = existingCli[0]?.auth_id || existingProf[0]?.id || null;
 
           await dbPost("clientes", {
-            nombre: newClient.nombre.trim(),
+            nombre: cleanNombre,
+            apellidos: cleanApellidos || null,
             objetivo: newClient.objetivo,
             email: cleanEmailFallback,
             telefono: newClient.telefono,
@@ -910,7 +914,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
             activo: true,
             nutriologo_id: clinicOwnerId
           });
-          setShowNewClient(false); setNewClient({ nombre: "", email: "", objetivo: "", telefono: "" });
+          setShowNewClient(false); setNewClient({ nombres: "", apellidos: "", email: "", objetivo: "", telefono: "" });
           await loadClientes();
           setMsg("✅ Paciente vinculado con éxito a tu lista. Como ya tiene cuenta, podrá acceder o alternar su perfil directamente.");
         } catch (fallbackErr) {
@@ -930,6 +934,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       const c = conflictClient.cliente;
 
       const finalNombre = useNewData ? conflictClient.typedData.nombre : (c?.nombre || p?.nombre || conflictClient.typedData.nombre);
+      const finalApellidos = useNewData ? conflictClient.typedData.apellidos : (c?.apellidos || p?.apellidos || conflictClient.typedData.apellidos || null);
       const finalTelefono = useNewData ? conflictClient.typedData.telefono : (c?.telefono || p?.telefono || conflictClient.typedData.telefono);
 
       let resolvedAuthId = p?.id || c?.auth_id;
@@ -944,6 +949,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       if (existingCheck.length === 0) {
         await dbPost("clientes", {
           nombre: finalNombre,
+          apellidos: finalApellidos,
           objetivo: conflictClient.typedData.objetivo || "Mejorar salud",
           email: conflictClient.email,
           telefono: finalTelefono,
@@ -960,13 +966,13 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
       // Sincronizar datos si eligió actualizarlos
       if (useNewData) {
-        if (p) await dbPatch(`profiles?id=eq.${p.id}`, { nombre: finalNombre, telefono: finalTelefono });
-        await syncPersonalData(conflictClient.email, { nombre: finalNombre, telefono: finalTelefono }).catch(() => {});
+        if (p) await dbPatch(`profiles?id=eq.${p.id}`, { nombre: finalNombre, apellidos: finalApellidos, telefono: finalTelefono });
+        await syncPersonalData(conflictClient.email, { nombre: finalNombre, apellidos: finalApellidos, telefono: finalTelefono }).catch(() => {});
       }
 
       setMsg(`✅ Paciente vinculado exitosamente a tu lista.`);
       setConflictClient(null);
-      setNewClient({ nombre: "", email: "", objetivo: "", telefono: "" });
+      setNewClient({ nombres: "", apellidos: "", email: "", objetivo: "", telefono: "" });
       loadClientes();
     } catch (e) {
       setMsg("❌ Error al vincular paciente: " + e.message);
@@ -1026,8 +1032,10 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
   useEffect(() => {
     if (editClient) {
+      const { nombres, apellidos } = splitFullName(editClient.nombre || "", editClient.apellidos || "");
       setEditClientForm({
-        nombre: editClient.nombre || "",
+        nombres,
+        apellidos,
         telefono: editClient.telefono || "",
         objetivo: editClient.objetivo || ""
       });
@@ -1037,18 +1045,29 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
   }, [editClient]);
 
   const saveEditClient = async () => {
+    const cleanNombres = (editClientForm.nombres || "").trim();
+    if (!cleanNombres) { setMsg("❌ El nombre es obligatorio"); return; }
+    const cleanApellidos = (editClientForm.apellidos || "").trim();
+    const fullNombre = joinFullName(cleanNombres, cleanApellidos);
+    const payload = {
+      nombre: fullNombre,
+      apellidos: cleanApellidos || null,
+      telefono: editClientForm.telefono,
+      objetivo: editClientForm.objetivo
+    };
     setSaving(true);
     try {
-      await dbPatch(`clientes?id=eq.${editClient.id}`, editClientForm);
+      await dbPatch(`clientes?id=eq.${editClient.id}`, payload);
       if (editClient.email) {
         await syncPersonalData(editClient.email, {
-          nombre: editClientForm.nombre,
+          nombre: fullNombre,
+          apellidos: cleanApellidos || null,
           telefono: editClientForm.telefono
         }).catch(() => {});
       }
       setMsg("✓ Cliente actualizado");
       if (selected?.id === editClient.id) {
-        setSelected(prev => prev ? { ...prev, ...editClientForm } : prev);
+        setSelected(prev => prev ? { ...prev, ...payload } : prev);
       }
       setEditClient(null);
       loadClientes({ forceFresh: true });
@@ -1582,7 +1601,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
                               <div className="min-w-0">
                                 <h3 className="font-bold text-[#0B1929] text-base leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors" title={c.nombre}>
-                                  {c.nombre}
+                                  {formatShortName(c.nombre, c.apellidos)}
                                 </h3>
                                 <div className="text-xs text-[#6B7A8D] font-medium mt-0.5 truncate">
                                   {demograficos.length > 0 ? demograficos.join(" • ") : (
@@ -1605,7 +1624,6 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setEditClient(c);
-                                  setEditClientForm({ nombre: c.nombre || "", telefono: c.telefono || "", objetivo: c.objetivo || "" });
                                 }}
                                 className={`${role !== "administrativo" ? "hidden md:inline-flex" : "inline-flex"} p-1.5 text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:bg-blue-50 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer shrink-0`}
                                 title="Editar datos básicos"
@@ -1808,10 +1826,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
               selected={selected}
               setSelected={setSelected}
               onBackToList={() => { setSelected(null); setTab("clientes"); }}
-              onEditClient={(c) => {
-                setEditClient(c);
-                setEditClientForm({ nombre: c.nombre || "", telefono: c.telefono || "", objetivo: c.objetivo || "" });
-              }}
+              onEditClient={(c) => setEditClient(c)}
               setMsg={setMsg}
               biblioteca={biblioteca}
               profileId={myId}
@@ -1931,9 +1946,15 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
               </button>
             </div>
             <div className="p-4 md:p-6 space-y-4 flex-1 md:max-h-[calc(85vh-130px)] overflow-y-auto">
-              <div>
-                <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Nombre completo</label>
-                <input value={newClient.nombre} onChange={e=>setNewClient(p=>({...p,nombre:e.target.value}))} placeholder="Ej. Ana García" className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Nombre(s)</label>
+                  <input value={newClient.nombres} onChange={e=>setNewClient(p=>({...p,nombres:e.target.value}))} placeholder="Ej. Ana María" className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Apellido(s)</label>
+                  <input value={newClient.apellidos} onChange={e=>setNewClient(p=>({...p,apellidos:e.target.value}))} placeholder="Ej. García López" className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Email</label>
@@ -2009,9 +2030,15 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                   </button>
                 </div>
               )}
-              <div>
-                <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Nombre completo</label>
-                <input value={editClientForm.nombre} onChange={e=>setEditClientForm(p=>({...p,nombre:e.target.value}))} className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Nombre(s)</label>
+                  <input value={editClientForm.nombres} onChange={e=>setEditClientForm(p=>({...p,nombres:e.target.value}))} className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Apellido(s)</label>
+                  <input value={editClientForm.apellidos} onChange={e=>setEditClientForm(p=>({...p,apellidos:e.target.value}))} className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
+                </div>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Teléfono (WhatsApp)</label>
