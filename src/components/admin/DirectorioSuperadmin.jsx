@@ -1148,50 +1148,72 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
             </div>
 
             <div className="flex items-start md:items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-11 h-11 md:w-12 md:h-12 rounded-2xl border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center bg-[#F8FAFC]">
-                  {selectedNutri.isAtletas ? (
-                    <Dumbbell className="text-[var(--brand-primary)]" size={22} />
-                  ) : selectedNutri.logo_url ? (
-                    <CachedImage 
-                      src={selectedNutri.logo_url} 
-                      alt={selectedNutri.nombre || "Logo"} 
-                      className="w-full h-full object-cover" 
-                      fallback={<User className="text-slate-300" size={24}/>} 
-                    />
-                  ) : (
-                    <User className="text-slate-300" size={24}/>
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] leading-tight truncate" style={{ fontFamily: "DM Sans" }}>
-                      {selectedNutri.nombre_marca || selectedNutri.nombre || "Sin nombre"}
-                    </h1>
-                    {!selectedNutri.isAtletas && (
-                      selectedNutri.role === "nutriologo_estudiante" ? (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700">ESTUDIANTE</span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700">TITULAR</span>
-                      )
-                    )}
-                    {!selectedNutri.isAtletas && (() => {
-                      const selStatus = getNutriAccountStatus(selectedNutri);
-                      return (
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${selStatus.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
-                          {selStatus.badgeLabel}
-                        </span>
-                      );
-                    })()}
+              {(() => {
+                const selStatus = !selectedNutri.isAtletas ? getNutriAccountStatus(selectedNutri) : null;
+                return (
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="relative shrink-0">
+                      <div className="w-11 h-11 md:w-12 md:h-12 rounded-2xl border border-slate-200 overflow-hidden flex items-center justify-center bg-[#F8FAFC]">
+                        {selectedNutri.isAtletas ? (
+                          <Dumbbell className="text-[var(--brand-primary)]" size={22} />
+                        ) : selectedNutri.logo_url ? (
+                          <CachedImage 
+                            src={selectedNutri.logo_url} 
+                            alt={selectedNutri.nombre || "Logo"} 
+                            className="w-full h-full object-cover" 
+                            fallback={<User className="text-slate-300" size={24}/>} 
+                          />
+                        ) : (
+                          <User className="text-slate-300" size={24}/>
+                        )}
+                      </div>
+                      {selStatus && (
+                        <span
+                          className={`md:hidden absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
+                            !selStatus.isActive
+                              ? "bg-rose-500"
+                              : selStatus.inGrace
+                              ? "bg-amber-400"
+                              : "bg-emerald-500"
+                          }`}
+                          title={
+                            !selStatus.isActive
+                              ? "Cuenta inactiva"
+                              : selStatus.inGrace
+                              ? "En periodo de gracia (pago pendiente)"
+                              : "Cuenta activa y al corriente"
+                          }
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] leading-tight truncate" style={{ fontFamily: "DM Sans" }}>
+                          {selectedNutri.nombre_marca || selectedNutri.nombre || "Sin nombre"}
+                        </h1>
+                        {!selectedNutri.isAtletas && (
+                          selectedNutri.role === "nutriologo_estudiante" ? (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700">ESTUDIANTE</span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700">TITULAR</span>
+                          )
+                        )}
+                        {selStatus && (
+                          <span className={`hidden md:inline-block px-2 py-0.5 rounded text-[10px] font-bold ${selStatus.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                            {selStatus.badgeLabel}
+                          </span>
+                        )}
+                      </div>
+                      <p className="hidden md:block text-xs md:text-sm text-[#6B7A8D] mt-0.5">
+                        {activeClientsCount} pacientes activos de {currentNutriClients.length} totales
+                        {!selectedNutri.isAtletas && selectedNutri.nombre && selectedNutri.nombre !== selectedNutri.nombre_marca && (
+                          <span className="hidden sm:inline text-slate-400"> · Especialista: <strong className="text-slate-600 font-semibold">{selectedNutri.nombre}</strong></span>
+                        )}
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-xs md:text-sm text-[#6B7A8D] mt-0.5">
-                    {activeClientsCount} pacientes activos de {currentNutriClients.length} totales
-                    {!selectedNutri.isAtletas && selectedNutri.nombre && selectedNutri.nombre !== selectedNutri.nombre_marca && (
-                      <span className="hidden sm:inline text-slate-400"> · Especialista: <strong className="text-slate-600 font-semibold">{selectedNutri.nombre}</strong></span>
-                    )}
-                  </p>
-                </div>
-              </div>
+                );
+              })()}
             </div>
 
             {/* Controles de búsqueda y acción */}
