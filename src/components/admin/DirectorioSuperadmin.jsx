@@ -387,6 +387,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
         payload.cedula = payload.cedula?.trim() || null;
       }
       await updateProfile(showEditNutri.id, payload);
+      setSelectedNutri(prev => prev && prev.id === showEditNutri.id ? { ...prev, ...payload } : prev);
       setShowEditNutri(null);
       loadNutriologos();
       setMsg("✅ Cambios guardados");
@@ -542,6 +543,9 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
       )
     );
     setShowEditNutri((prev) =>
+      prev && prev.id === n.id ? { ...prev, bloqueado: nextBloqueado, activo: true } : prev
+    );
+    setSelectedNutri((prev) =>
       prev && prev.id === n.id ? { ...prev, bloqueado: nextBloqueado, activo: true } : prev
     );
     updateQueryCache("profiles", (list) =>
@@ -924,25 +928,28 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
     });
   }, [currentNutriClients, patientSearch, patientFilter, retentionData]);
 
+  const openEditNutriModal = (n, e) => {
+    if (e) e.stopPropagation();
+    if (!n || n.isAtletas) return;
+    setShowEditNutri(n);
+    setEditFormNutri({ 
+      nombre: n.nombre || "", 
+      nombre_marca: n.nombre_marca || "", 
+      color_primario: n.color_primario || "#1A6FD4", 
+      email: n.email || "", 
+      telefono: n.telefono || "", 
+      logo_url: n.logo_url || "", 
+      role: n.role || "nutriologo", 
+      cedula: n.cedula || "",
+      creado_por_nombre: n.creado_por_nombre || ""
+    });
+  };
+
   const renderNutri = (n) => {
     const nClients = clientes.filter(c => c.nutriologo_id === n.id);
     const accStatus = getNutriAccountStatus(n);
 
-    const handleEditNutri = (e) => {
-      e.stopPropagation();
-      setShowEditNutri(n);
-      setEditFormNutri({ 
-        nombre: n.nombre || "", 
-        nombre_marca: n.nombre_marca || "", 
-        color_primario: n.color_primario || "#1A6FD4", 
-        email: n.email || "", 
-        telefono: n.telefono || "", 
-        logo_url: n.logo_url || "", 
-        role: n.role || "nutriologo", 
-        cedula: n.cedula || "",
-        creado_por_nombre: n.creado_por_nombre || ""
-      });
-    };
+    const handleEditNutri = (e) => openEditNutriModal(n, e);
 
     const whatsAppUrl = n.telefono
       ? `https://wa.me/${n.telefono.replace(/\D/g, '').length === 10 ? '52' + n.telefono.replace(/\D/g, '') : n.telefono.replace(/\D/g, '')}`
@@ -1005,7 +1012,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                 <button 
                   type="button"
                   onClick={handleEditNutri}
-                  className="w-7 h-7 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors shadow-2xs cursor-pointer"
+                  className="hidden md:flex w-7 h-7 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[#6B7A8D] hover:text-[var(--brand-primary)] items-center justify-center transition-colors shadow-2xs cursor-pointer"
                   title="Editar nutriólogo"
                 >
                   <Pencil size={13} />
@@ -1147,11 +1154,11 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
               </button>
             </div>
 
-            <div className="flex items-start md:items-center justify-between gap-4">
+            <div className="flex items-start md:items-center justify-between gap-3">
               {(() => {
                 const selStatus = !selectedNutri.isAtletas ? getNutriAccountStatus(selectedNutri) : null;
                 return (
-                  <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
                     <div className="relative shrink-0">
                       <div className="w-11 h-11 md:w-12 md:h-12 rounded-2xl border border-slate-200 overflow-hidden flex items-center justify-center bg-[#F8FAFC]">
                         {selectedNutri.isAtletas ? (
@@ -1219,6 +1226,17 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                   </div>
                 );
               })()}
+              {!selectedNutri.isAtletas && (
+                <button
+                  type="button"
+                  onClick={(e) => openEditNutriModal(selectedNutri, e)}
+                  className="md:hidden w-9 h-9 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F0F4FA] text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors shadow-2xs shrink-0 cursor-pointer"
+                  title="Editar nutriólogo"
+                  aria-label="Editar nutriólogo"
+                >
+                  <Pencil size={15} />
+                </button>
+              )}
             </div>
 
             {/* Controles de búsqueda y acción */}
@@ -1401,7 +1419,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                                   e.stopPropagation();
                                   setEditClient(c);
                                 }}
-                                className="p-1.5 text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:bg-blue-50 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer shrink-0"
+                                className="hidden md:inline-flex p-1.5 text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:bg-blue-50 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer shrink-0"
                                 title="Editar datos básicos"
                               >
                                 <Edit2 size={13} />

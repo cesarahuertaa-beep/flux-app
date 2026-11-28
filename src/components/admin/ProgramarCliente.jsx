@@ -156,7 +156,7 @@ const parseCycleData = (cycle, fallbackServicios = { nutricion: true, entrenamie
   return { nombreBase, semanas, dias, servicios, enfoque };
 };
 
-export function ProgramarCliente({ clientes, selected, setSelected, onBackToList, setMsg, biblioteca, isMiPlan, profileId, templateWorkspace = null }) {
+export function ProgramarCliente({ clientes, selected, setSelected, onBackToList, onEditClient = null, setMsg, biblioteca, isMiPlan, profileId, templateWorkspace = null }) {
   const brand = useBrand();
   const isTemplateMode = Boolean(templateWorkspace);
   const templateType = templateWorkspace?.type || "nutri";
@@ -5318,9 +5318,20 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
                 </button>
               )}
-              <h2 className="text-base sm:text-lg font-bold text-[#0B1929] truncate" title={selected?.nombre}>
+              <h2 className="text-base sm:text-lg font-bold text-[#0B1929] truncate flex-1 min-w-0" title={selected?.nombre}>
                 {selected?.nombre || (isMiPlan ? "Mi Plan Personal" : "Paciente")}
               </h2>
+              {!isMiPlan && !isTemplateMode && onEditClient && selected && (
+                <button
+                  type="button"
+                  onClick={() => onEditClient(selected)}
+                  className="md:hidden w-9 h-9 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F0F4FA] text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors shadow-2xs shrink-0 cursor-pointer"
+                  title="Editar datos básicos del paciente"
+                  aria-label="Editar datos básicos del paciente"
+                >
+                  <Edit2 className="w-4 h-4" />
+                </button>
+              )}
             </div>
 
             {/* Fila 2: Metadatos demográficos (Edad, Sexo, Peso, Objetivo) */}

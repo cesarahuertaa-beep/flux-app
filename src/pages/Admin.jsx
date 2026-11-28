@@ -1047,6 +1047,9 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
         }).catch(() => {});
       }
       setMsg("✓ Cliente actualizado");
+      if (selected?.id === editClient.id) {
+        setSelected(prev => prev ? { ...prev, ...editClientForm } : prev);
+      }
       setEditClient(null);
       loadClientes({ forceFresh: true });
     } catch (e) { setMsg("❌" + e.message); }
@@ -1604,7 +1607,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                                   setEditClient(c);
                                   setEditClientForm({ nombre: c.nombre || "", telefono: c.telefono || "", objetivo: c.objetivo || "" });
                                 }}
-                                className="p-1.5 text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:bg-blue-50 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer shrink-0"
+                                className={`${role !== "administrativo" ? "hidden md:inline-flex" : "inline-flex"} p-1.5 text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:bg-blue-50 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer shrink-0`}
                                 title="Editar datos básicos"
                               >
                                 <Edit2 size={13} />
@@ -1805,6 +1808,10 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
               selected={selected}
               setSelected={setSelected}
               onBackToList={() => { setSelected(null); setTab("clientes"); }}
+              onEditClient={(c) => {
+                setEditClient(c);
+                setEditClientForm({ nombre: c.nombre || "", telefono: c.telefono || "", objetivo: c.objetivo || "" });
+              }}
               setMsg={setMsg}
               biblioteca={biblioteca}
               profileId={myId}
