@@ -1748,7 +1748,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
               ]}
             />
           </Field>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-3">
             <Field label="Nombre(s)">
               <input className={InputClass} value={formNutri.nombres} onChange={e => setFormNutri(p=>({...p,nombres:e.target.value}))} placeholder="Ej. Ana María"/>
             </Field>
@@ -1824,7 +1824,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
               />
             </Field>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-3">
             <Field label="Nombre(s)">
               <input className={InputClass} value={editFormNutri.nombres} onChange={e => setEditFormNutri(p=>({...p,nombres:e.target.value}))}/>
             </Field>
@@ -2025,7 +2025,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
             <CheckCircle2 size={16} className="text-[var(--brand-primary)] shrink-0 mt-0.5" />
             <span>Este paciente quedará asignado directamente a tu cuenta (Flux Sports).</span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-3">
             <Field label="Nombre(s)">
               <input className={InputClass} value={formClient.nombres} onChange={e => setFormClient(p=>({...p,nombres:e.target.value}))} placeholder="Ej. Ana María"/>
             </Field>

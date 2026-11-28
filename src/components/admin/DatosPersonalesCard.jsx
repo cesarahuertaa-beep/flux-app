@@ -105,7 +105,7 @@ export default function DatosPersonalesCard({ form, setForm, loading, onSave, is
 
       {/* Fields Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
+          <div className="md:col-span-2">
             <label className="block text-sm font-medium text-[#0B1929] mb-1">Nombre(s)</label>
             <input 
               type="text" 
@@ -115,7 +115,7 @@ export default function DatosPersonalesCard({ form, setForm, loading, onSave, is
               className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all"
             />
           </div>
-          <div>
+          <div className="md:col-span-2">
             <label className="block text-sm font-medium text-[#0B1929] mb-1">Apellido(s)</label>
             <input 
               type="text" 

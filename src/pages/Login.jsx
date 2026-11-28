@@ -722,17 +722,18 @@ export default function Login({ onLogin }) {
 
             {/* SIGNUP CIVIL */}
             {mode === "signup_civil" && <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-                <div>
-                  <div className="text-[11px] text-[#6B7A8D] mb-2 font-semibold uppercase tracking-[1px]">Nombre(s)</div>
-                  <div className="relative">
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><User size={18} /></div>
-                    <input value={nombre} onChange={e => setNombre(e.target.value)} onKeyDown={e => e.key === "Enter" && signUpSubmit()} placeholder="Tu(s) nombre(s)" type="text" className="bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl pl-10 pr-4 py-3 w-full outline-none transition-all text-sm" />
-                  </div>
+              <div className="mb-4">
+                <div className="text-[11px] text-[#6B7A8D] mb-2 font-semibold uppercase tracking-[1px]">Nombre(s)</div>
+                <div className="relative">
+                  <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><User size={18} /></div>
+                  <input value={nombre} onChange={e => setNombre(e.target.value)} onKeyDown={e => e.key === "Enter" && signUpSubmit()} placeholder="Tu(s) nombre(s)" type="text" className="bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl pl-10 pr-4 py-3 w-full outline-none transition-all text-sm" />
                 </div>
-                <div>
-                  <div className="text-[11px] text-[#6B7A8D] mb-2 font-semibold uppercase tracking-[1px]">Apellido(s)</div>
-                  <input value={apellidos} onChange={e => setApellidos(e.target.value)} onKeyDown={e => e.key === "Enter" && signUpSubmit()} placeholder="Tus apellidos" type="text" className="bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-3 w-full outline-none transition-all text-sm" />
+              </div>
+              <div className="mb-4">
+                <div className="text-[11px] text-[#6B7A8D] mb-2 font-semibold uppercase tracking-[1px]">Apellido(s)</div>
+                <div className="relative">
+                  <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><User size={18} /></div>
+                  <input value={apellidos} onChange={e => setApellidos(e.target.value)} onKeyDown={e => e.key === "Enter" && signUpSubmit()} placeholder="Tus apellidos" type="text" className="bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl pl-10 pr-4 py-3 w-full outline-none transition-all text-sm" />
                 </div>
               </div>
               <div className="mb-4">
@@ -770,17 +771,18 @@ export default function Login({ onLogin }) {
                 <h3 className="text-base font-bold text-[#0B1929] mb-0.5">{signupType === 'nutriologo' ? 'Solicitud Nutriólogo' : 'Solicitud Estudiante de Nutrición'}</h3>
                 <p className="text-xs text-[#6B7A8D]">Revisaremos tus datos para habilitar tu cuenta.</p>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
-                <div>
-                  <div className="text-[10px] text-[#6B7A8D] mb-1 font-semibold uppercase tracking-[1px]">Nombre(s)</div>
-                  <div className="relative">
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><User size={16} /></div>
-                    <input value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Tu(s) nombre(s)" type="text" className="bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl pl-9 pr-3 py-2 w-full outline-none transition-all text-xs sm:text-sm" />
-                  </div>
+              <div className="mb-2.5">
+                <div className="text-[10px] text-[#6B7A8D] mb-1 font-semibold uppercase tracking-[1px]">Nombre(s)</div>
+                <div className="relative">
+                  <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><User size={16} /></div>
+                  <input value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Tu(s) nombre(s)" type="text" className="bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl pl-9 pr-3 py-2 w-full outline-none transition-all text-xs sm:text-sm" />
                 </div>
-                <div>
-                  <div className="text-[10px] text-[#6B7A8D] mb-1 font-semibold uppercase tracking-[1px]">Apellido(s)</div>
-                  <input value={apellidos} onChange={e => setApellidos(e.target.value)} placeholder="Tus apellidos" type="text" className="bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-3 py-2 w-full outline-none transition-all text-xs sm:text-sm" />
+              </div>
+              <div className="mb-2.5">
+                <div className="text-[10px] text-[#6B7A8D] mb-1 font-semibold uppercase tracking-[1px]">Apellido(s)</div>
+                <div className="relative">
+                  <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><User size={16} /></div>
+                  <input value={apellidos} onChange={e => setApellidos(e.target.value)} placeholder="Tus apellidos" type="text" className="bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl pl-9 pr-3 py-2 w-full outline-none transition-all text-xs sm:text-sm" />
                 </div>
               </div>
               <div className="mb-2.5">

@@ -377,7 +377,7 @@ export default function ExpedienteClinicoModal({
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {/* Nombre(s) */}
-                  <div>
+                  <div className="sm:col-span-2">
                     <label className="block text-xs font-bold text-[#0B1929] mb-1">
                       Nombre(s)
                     </label>
@@ -391,7 +391,7 @@ export default function ExpedienteClinicoModal({
                   </div>
 
                   {/* Apellido(s) */}
-                  <div>
+                  <div className="sm:col-span-2">
                     <label className="block text-xs font-bold text-[#0B1929] mb-1">
                       Apellido(s)
                     </label>

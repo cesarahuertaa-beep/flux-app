@@ -1005,7 +1005,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
               Datos de Identidad y Contacto
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
+              <div className="md:col-span-2">
                 <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Nombre(s)</label>
                 <input
                   type="text"
@@ -1016,7 +1016,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
                 />
               </div>
 
-              <div>
+              <div className="md:col-span-2">
                 <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Apellido(s)</label>
                 <input
                   type="text"
@@ -2327,25 +2327,23 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
             </div>
 
             <div className="flex flex-col gap-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-[#475569] mb-1">Nombre(s)</label>
-                  <input
-                    value={form.nombres}
-                    onChange={e => setForm(p => ({ ...p, nombres: e.target.value }))}
-                    placeholder="Ej. Sofía"
-                    className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg text-sm text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)] focus:ring-1 focus:ring-[var(--brand-primary)] transition-all placeholder-[#94A3B8]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-[#475569] mb-1">Apellido(s)</label>
-                  <input
-                    value={form.apellidos}
-                    onChange={e => setForm(p => ({ ...p, apellidos: e.target.value }))}
-                    placeholder="Ej. López"
-                    className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg text-sm text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)] focus:ring-1 focus:ring-[var(--brand-primary)] transition-all placeholder-[#94A3B8]"
-                  />
-                </div>
+              <div>
+                <label className="block text-sm font-medium text-[#475569] mb-1">Nombre(s)</label>
+                <input
+                  value={form.nombres}
+                  onChange={e => setForm(p => ({ ...p, nombres: e.target.value }))}
+                  placeholder="Ej. Sofía"
+                  className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg text-sm text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)] focus:ring-1 focus:ring-[var(--brand-primary)] transition-all placeholder-[#94A3B8]"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-[#475569] mb-1">Apellido(s)</label>
+                <input
+                  value={form.apellidos}
+                  onChange={e => setForm(p => ({ ...p, apellidos: e.target.value }))}
+                  placeholder="Ej. López"
+                  className="w-full px-3 py-2 bg-white border border-[#E2E8F0] rounded-lg text-sm text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)] focus:ring-1 focus:ring-[var(--brand-primary)] transition-all placeholder-[#94A3B8]"
+                />
               </div>
               <div>
                 <label className="block text-sm font-medium text-[#475569] mb-1">Email</label>

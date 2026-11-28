@@ -773,7 +773,7 @@ export function NuevoExpedienteForms({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-              <div>
+              <div className="sm:col-span-2">
                 <label className="block text-xs font-bold text-[#0B1929] mb-1">
                   Nombre(s)
                 </label>
@@ -786,7 +786,7 @@ export function NuevoExpedienteForms({
                 />
               </div>
 
-              <div>
+              <div className="sm:col-span-2">
                 <label className="block text-xs font-bold text-[#0B1929] mb-1">
                   Apellido(s)
                 </label>

@@ -1946,15 +1946,13 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
               </button>
             </div>
             <div className="p-4 md:p-6 space-y-4 flex-1 md:max-h-[calc(85vh-130px)] overflow-y-auto">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Nombre(s)</label>
-                  <input value={newClient.nombres} onChange={e=>setNewClient(p=>({...p,nombres:e.target.value}))} placeholder="Ej. Ana María" className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Apellido(s)</label>
-                  <input value={newClient.apellidos} onChange={e=>setNewClient(p=>({...p,apellidos:e.target.value}))} placeholder="Ej. García López" className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
-                </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Nombre(s)</label>
+                <input value={newClient.nombres} onChange={e=>setNewClient(p=>({...p,nombres:e.target.value}))} placeholder="Ej. Ana María" className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Apellido(s)</label>
+                <input value={newClient.apellidos} onChange={e=>setNewClient(p=>({...p,apellidos:e.target.value}))} placeholder="Ej. García López" className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Email</label>
@@ -2030,15 +2028,13 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                   </button>
                 </div>
               )}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Nombre(s)</label>
-                  <input value={editClientForm.nombres} onChange={e=>setEditClientForm(p=>({...p,nombres:e.target.value}))} className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Apellido(s)</label>
-                  <input value={editClientForm.apellidos} onChange={e=>setEditClientForm(p=>({...p,apellidos:e.target.value}))} className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
-                </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Nombre(s)</label>
+                <input value={editClientForm.nombres} onChange={e=>setEditClientForm(p=>({...p,nombres:e.target.value}))} className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Apellido(s)</label>
+                <input value={editClientForm.apellidos} onChange={e=>setEditClientForm(p=>({...p,apellidos:e.target.value}))} className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Teléfono (WhatsApp)</label>
