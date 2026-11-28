@@ -3,7 +3,7 @@ import { updateProfile, authInvite, authResetPassword, storageUpload, storageLis
 import { 
   User, UserPlus, MessageCircle, Pencil, X, Plus, Mail, ChevronDown, ChevronUp, 
   Users, Search, Target, CheckCircle2, AlertCircle, Dumbbell, Trash2,
-  ArrowLeft, Clock, Sparkles, UtensilsCrossed, Phone, CalendarDays, Edit2
+  ArrowLeft, Clock, Sparkles, UtensilsCrossed, Phone, CalendarDays, Edit2, Lock
 } from "lucide-react";
 import { ListSkeleton } from "../ui/Skeleton";
 import { CustomSelect } from "../ui/CustomSelect";
@@ -174,21 +174,30 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
 
   // Forms
   const [formNutri, setFormNutri] = useState({ nombre: "", email: "", telefono: "", nombre_marca: "", logo_url: "", color_primario: "#1A6FD4", role: "nutriologo", cedula: "" });
-  const [editFormNutri, setEditFormNutri] = useState({ nombre: "", nombre_marca: "", color_primario: "", email: "", telefono: "", logo_url: "", role: "nutriologo", cedula: "" });
+  const [editFormNutri, setEditFormNutri] = useState({ nombre: "", nombre_marca: "", color_primario: "", email: "", telefono: "", logo_url: "", role: "nutriologo", cedula: "", creado_por_nombre: "" });
   const [formClient, setFormClient] = useState({ nombre: "", email: "", objetivo: "", telefono: "" });
 
   const [resolvedOwnerId, setResolvedOwnerId] = useState(myId);
   const [myName, setMyName] = useState("");
   const [myRole, setMyRole] = useState("superadmin");
+  const [fluxStaffList, setFluxStaffList] = useState([]);
   const deletingNutriIdsRef = useRef(new Set());
 
   const loadNutriologos = async ({ forceFresh = false } = {}) => {
     if (!hasLoadedRef.current) setLoading(true);
     const fetcher = forceFresh ? dbGetFresh : dbGet;
     try {
-      const rawData = await fetcher("profiles?role=in.(nutriologo,nutriologo_estudiante)&order=created_at.desc").catch(() => []);
+      const [rawData, currentUser, rawFluxStaff] = await Promise.all([
+        fetcher("profiles?role=in.(nutriologo,nutriologo_estudiante)&order=created_at.desc").catch(() => []),
+        fetcher(`profiles?id=eq.${myId}`).catch(() => []),
+        fetcher("profiles?role=in.(superadmin,staff)&select=id,nombre,role,activo&order=nombre.asc").catch(() => []),
+      ]);
       const data = (rawData || []).filter(n => !deletingNutriIdsRef.current.has(n.id));
-      const currentUser = await fetcher(`profiles?id=eq.${myId}`).catch(() => []);
+      // Filtrar estrictamente solo al Staff de FLUX y Superadmin (nunca administrativos de nutriólogos)
+      const cleanFluxStaff = (rawFluxStaff || []).filter(
+        s => (s.role === "staff" || s.role === "superadmin") && (s.nombre || "").trim()
+      );
+      setFluxStaffList(cleanFluxStaff);
       
       if (currentUser && currentUser.length > 0) {
         const me = currentUser[0];
@@ -351,7 +360,14 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
     try {
       const payload = { ...editFormNutri };
       delete payload.email;
-      if (showEditNutri?.isSuperadmin) delete payload.role;
+      if (showEditNutri?.isSuperadmin) {
+        delete payload.role;
+        delete payload.creado_por_nombre;
+      } else if (myRole === "superadmin") {
+        payload.creado_por_nombre = payload.creado_por_nombre?.trim() || null;
+      } else {
+        delete payload.creado_por_nombre;
+      }
       if (payload.role === "nutriologo_estudiante") {
         payload.cedula = null;
       } else if (payload.cedula !== undefined) {
@@ -738,7 +754,8 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
         telefono: n.telefono || "", 
         logo_url: n.logo_url || "", 
         role: n.role || "nutriologo", 
-        cedula: n.cedula || "" 
+        cedula: n.cedula || "",
+        creado_por_nombre: n.creado_por_nombre || ""
       });
     };
 
@@ -750,7 +767,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
       <div 
         key={n.id} 
         onClick={() => setSelectedNutri(n)}
-        className="bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all cursor-pointer group"
+        className="bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all cursor-pointer group"
       >
         {/* ── VISTA MÓVIL (Formato estructurado de 5 filas) ── */}
         <div className="p-4 md:hidden flex items-center gap-3.5">
@@ -840,16 +857,6 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                 <span className="text-[#475569] font-medium">{n.nombre || "Sin nombre registrado"}</span>
               )}
             </div>
-
-            {/* Si aplica, quién lo invitó */}
-            {n.creado_por_nombre && !n.isSuperadmin && (
-              <div className="pt-0.5">
-                <span className="inline-flex items-center gap-1 text-slate-400 text-[11px]">
-                  <UserPlus size={11} className="shrink-0" />
-                  <span>Invitado por: <strong className="font-medium text-slate-600">{n.creado_por_nombre}</strong></span>
-                </span>
-              </div>
-            )}
           </div>
         </div>
 
@@ -1329,7 +1336,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
       ) : (
         <div className="flex-1 flex flex-col bg-white md:bg-[#F7F9FC]">
           {/* Header */}
-          <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4">
+          <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4">
             <div className="flex items-start justify-between">
               <div>
                 <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
@@ -1379,7 +1386,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                     <div 
                       key="__atletas__" 
                       onClick={() => setSelectedNutri({ id: "__atletas__", nombre: "Atletas Independientes", nombre_marca: "Atletas Independientes", isAtletas: true })}
-                      className="bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all cursor-pointer group"
+                      className="bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all cursor-pointer group"
                     >
                       {/* Vista Móvil (Estructurada y con contador colapsado en fila 1) */}
                       <div className="p-4 md:hidden flex items-center gap-3.5">
@@ -1609,6 +1616,49 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
           <Field label="Nombre de marca">
             <input className={InputClass} value={editFormNutri.nombre_marca} onChange={e => setEditFormNutri(p=>({...p,nombre_marca:e.target.value}))}/>
           </Field>
+          {!showEditNutri.isSuperadmin && (
+            <Field label="Invitado por (Staff FLUX)">
+              {myRole === "superadmin" ? (
+                <CustomSelect
+                  title="Invitado por (Staff FLUX)"
+                  className={InputClass}
+                  value={editFormNutri.creado_por_nombre || ""}
+                  onChange={(v) => setEditFormNutri((p) => ({ ...p, creado_por_nombre: v }))}
+                  options={(() => {
+                    const namesSet = new Set();
+                    const opts = [{ value: "", label: "Sin invitación (llegada directa)" }];
+                    fluxStaffList.forEach((s) => {
+                      const clean = (s.nombre || "").trim();
+                      if (clean && !namesSet.has(clean)) {
+                        namesSet.add(clean);
+                        opts.push({ value: clean, label: clean });
+                      }
+                    });
+                    const currentCreator = (editFormNutri.creado_por_nombre || "").trim();
+                    if (currentCreator && !namesSet.has(currentCreator)) {
+                      opts.push({ value: currentCreator, label: currentCreator });
+                    }
+                    return opts;
+                  })()}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setMsg("🔒 Solo el Superadmin puede modificar qué staff invitó a este nutriólogo")}
+                  className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 text-sm text-[#6B7A8D] flex items-center justify-between gap-2 cursor-not-allowed"
+                  title="Campo exclusivo para Superadmin"
+                >
+                  <span className="truncate font-medium">
+                    {(editFormNutri.creado_por_nombre || "").trim() || "Sin invitación (llegada directa)"}
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-200/70 text-slate-600 text-[11px] font-bold shrink-0">
+                    <Lock size={12} />
+                    <span>Bloqueado</span>
+                  </span>
+                </button>
+              )}
+            </Field>
+          )}
           <div className="grid grid-cols-2 gap-4 items-start">
             <Field label="Logo de marca">
               <LogoPicker value={editFormNutri.logo_url} onChange={e => handleLogoChange(e, setEditFormNutri)} onRemove={() => setEditFormNutri(p => ({ ...p, logo_url: "" }))} uploading={uploadingLogo}/>
