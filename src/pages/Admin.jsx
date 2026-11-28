@@ -1387,7 +1387,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
   return (
     <AppLayout
       nav={SIDEBAR_ITEMS}
-      active={tab}
+      active={tab === "programar" ? "clientes" : tab}
       setActive={setTab}
       brand={brand}
       onLogout={onLogout}
