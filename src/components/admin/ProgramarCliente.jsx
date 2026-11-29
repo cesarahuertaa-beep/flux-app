@@ -5300,8 +5300,8 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         </div>
       ) : (
       <>
-      <div className="mb-0 md:mb-4 bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] p-3.5 sm:p-5 shadow-none md:shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div className="mb-0 md:mb-4 bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] px-3 pt-2.5 pb-1.5 sm:p-5 shadow-none md:shadow-sm">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-3">
           
           {/* Lado izquierdo: Información del paciente (Móvil) */}
           <div className="flex md:hidden flex-col gap-1.5 sm:gap-2 min-w-0 flex-1">
@@ -5487,8 +5487,8 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
       )}
 
       {/* ── Selector de Ciclos ── */}
-      <div className="mb-3 md:mb-5 bg-white rounded-none md:rounded-xl border-0 md:border border-[#E2E8F0] px-3.5 py-2.5 sm:px-4 sm:py-3.5 md:p-4 shadow-none md:shadow-sm">
-        <div className="flex items-center justify-between gap-2 mb-2 sm:mb-3">
+      <div className="mb-2.5 md:mb-5 bg-white rounded-none md:rounded-xl border-0 md:border border-[#E2E8F0] px-3 py-1.5 sm:px-4 sm:py-3.5 md:p-4 shadow-none md:shadow-sm">
+        <div className="flex items-center justify-between gap-2 mb-1.5 sm:mb-3">
           <span className="text-xs sm:text-[13px] font-bold text-[#0B1929] uppercase tracking-[0.8px]">{isMiPlan ? "Mis Planes" : "Planes del Paciente"}</span>
           <div className="flex items-center gap-1.5 sm:gap-2">
             {ciclos.filter(c => !c.activo).length > 0 && (
@@ -5528,17 +5528,17 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
             <div className="flex flex-wrap gap-2">
             {/* Ciclos Activos */}
             {ciclos.filter(c => c.activo).map(c => (
-              <div key={c.id} className="flex items-stretch flex-shrink-0 group">
+              <div key={c.id} className="flex items-stretch w-full sm:w-auto flex-shrink-0 group">
                 <button 
                   onClick={() => { setCicloSel(c); setShowPastCycles(false); }}
-                  className={`flex items-center gap-1.5 px-4 py-2 text-[13px] transition-colors border ${
+                  className={`flex-1 sm:flex-initial min-w-0 flex items-center gap-1.5 px-4 py-2 text-[13px] transition-colors border ${
                     cicloSel?.id === c.id 
                       ?"bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] font-bold" 
                       :"bg-[#0B1929]/5 border-[#E2E8F0] text-[var(--brand-primary)] hover:bg-[#0B1929]/10 font-medium" 
                   } ${cicloSel?.id === c.id ?"rounded-l-xl border-r-0" :"rounded-xl"}`}
                 >
-                  {c.nombre.split("|")[0]}
-                  <span className={`inline-block w-1.5 h-1.5 rounded-full ${cicloSel?.id===c.id ?"bg-white" :"bg-green-400"}`}/>
+                  <span className="truncate">{c.nombre.split("|")[0]}</span>
+                  <span className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${cicloSel?.id===c.id ?"bg-white" :"bg-green-400"}`}/>
                 </button>
                 {cicloSel?.id === c.id && !isReadOnly && (
                   <button
