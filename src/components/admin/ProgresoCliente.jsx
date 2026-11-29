@@ -3714,7 +3714,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             const numSemanas = Math.max(1, semanas.length);
             const maxVisibleWeekNum = semanas.length > 0 ? semanas[semanas.length - 1].weekNum : 1;
             const metricColPercent = (62 / (numSemanas * 2)).toFixed(2);
-            const tableMinPx = Math.max(460, 168 + 42 + (numSemanas * 2 * 56));
+            const tableMinPx = Math.max(440, 156 + 38 + (numSemanas * 2 * 58));
             const visibleWeekIdxSet = new Set(semanas.map((s) => String(s.idx)));
             const tieneData = (r.ejercicios || []).some(ej =>
               Object.entries(progreso).some(([key, val]) => {
@@ -3757,8 +3757,8 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                       style={{ minWidth: `${tableMinPx}px` }}
                     >
                       <colgroup>
-                        <col className="w-[168px] md:w-[32%]" />
-                        <col className="w-[42px] md:w-[6%]" />
+                        <col className="w-[156px] md:w-[32%]" />
+                        <col className="w-[38px] md:w-[6%]" />
                         {semanas.map((_, i) => (
                           <Fragment key={`col-grp-${i}`}>
                             <col style={{ width: `${metricColPercent}%` }} />
@@ -3770,10 +3770,10 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                         <tr>
                           <th 
                             rowSpan={2} 
-                            className="sticky left-0 z-30 bg-gray-50 text-[#0B1929] px-2 md:px-3 py-1.5 md:py-2 border border-[#E2E8F0] text-left font-bold shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] w-[168px] md:w-[32%]"
+                            className="sticky left-0 z-30 bg-gray-50 text-[#0B1929] px-1.5 md:px-3 py-1.5 md:py-2 border border-[#E2E8F0] text-left font-bold md:shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] w-[156px] md:w-[32%]"
                           >
-                            <div className="flex items-center justify-between gap-1.5">
-                              <span>Ejercicio</span>
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-[11px] md:text-xs">Ejercicio</span>
                               <div className="inline-flex items-center bg-white p-0.5 rounded-lg border border-[#E2E8F0] shrink-0">
                                 <button
                                   type="button"
@@ -3802,7 +3802,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                           </th>
                           <th 
                             rowSpan={2} 
-                            className="bg-gray-50 text-[#0B1929] px-1 md:px-2 py-1.5 md:py-2 border border-[#E2E8F0] text-center font-bold w-[42px] md:w-[6%]"
+                            className="sticky left-[156px] md:static z-30 bg-gray-50 text-[#0B1929] px-1 md:px-2 py-1.5 md:py-2 border border-[#E2E8F0] text-center font-bold w-[38px] md:w-[6%] text-[10px] md:text-[11px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] md:shadow-none"
                           >
                             Serie
                           </th>
@@ -3923,26 +3923,46 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                     return (
                                     <td 
                                       rowSpan={rowSeriesCount} 
-                                      className={`px-2 py-1.5 md:px-3 md:py-2 border border-[#E2E8F0] font-bold align-middle sticky left-0 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] w-[168px] md:w-[32%] ${
+                                      className={`px-1.5 py-1.5 md:px-3 md:py-2 border border-[#E2E8F0] font-bold align-middle sticky left-0 z-20 md:shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] w-[156px] md:w-[32%] ${
                                         ssMeta.isMember ? "border-l-4 border-l-[var(--brand-primary)]" : ""
                                       } ${
                                         !isOriginal ? "bg-[#f0f9ff]" : (eji % 2 === 0 ? "bg-white" : "bg-[#F8FAFC]")
                                       }`}
                                     >
                                       <div className="flex items-center gap-1.5 md:gap-2.5 min-w-0">
-                                        <div 
-                                          onClick={() => exObj.gif_url && setLightbox(exObj.gif_url)}
-                                          className={`w-7 h-7 md:w-9 md:h-9 rounded-lg overflow-hidden shrink-0 bg-slate-100 border border-slate-200 flex items-center justify-center ${exObj.gif_url ? "cursor-pointer hover:opacity-90 transition-opacity" : ""}`}
-                                          title={exObj.gif_url ? "Ver demostración en grande" : ""}
-                                        >
-                                          {exObj.gif_url ? (
-                                            /\.(mp4|webm|mov)($|\?)/i.test(exObj.gif_url) ? (
-                                              <video src={exObj.gif_url} autoPlay loop muted playsInline className="w-full h-full object-cover pointer-events-none" />
+                                        <div className="flex flex-col items-center gap-1 shrink-0">
+                                          <div 
+                                            onClick={() => exObj.gif_url && setLightbox(exObj.gif_url)}
+                                            className={`w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-slate-100 border border-slate-200 flex items-center justify-center ${exObj.gif_url ? "cursor-pointer hover:opacity-90 transition-opacity" : ""}`}
+                                            title={exObj.gif_url ? "Ver demostración en grande" : ""}
+                                          >
+                                            {exObj.gif_url ? (
+                                              /\.(mp4|webm|mov)($|\?)/i.test(exObj.gif_url) ? (
+                                                <video src={exObj.gif_url} autoPlay loop muted playsInline className="w-full h-full object-cover pointer-events-none" />
+                                              ) : (
+                                                <img src={exObj.gif_url} alt="" className="w-full h-full object-cover pointer-events-none" />
+                                              )
                                             ) : (
-                                              <img src={exObj.gif_url} alt="" className="w-full h-full object-cover pointer-events-none" />
-                                            )
-                                          ) : (
-                                            <Dumbbell className="w-3.5 h-3.5 md:w-4 md:h-4 text-slate-400" />
+                                              <Dumbbell className="w-4 h-4 text-slate-400" />
+                                            )}
+                                          </div>
+                                          {exSeriesInfo.hasData && (
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setChartMetricMode("1rm");
+                                                setExerciseChartModal({
+                                                  routineId: r.id,
+                                                  routineNombre: String(r.nombre || "").replace("|", " · "),
+                                                  exId: ej.id,
+                                                  variantId: vid,
+                                                });
+                                              }}
+                                              className="md:hidden w-10 h-5 rounded bg-white border border-[var(--brand-primary)]/35 text-[var(--brand-primary)] hover:bg-[var(--brand-primary)] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                                              title="Ver gráfica de progresión 1RM / Volumen"
+                                            >
+                                              <BarChart2 className="w-3 h-3 shrink-0" />
+                                            </button>
                                           )}
                                         </div>
 
@@ -3952,13 +3972,19 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                               {ssMeta.blockTitle} · {ssMeta.blockCodesJoined}
                                             </div>
                                           )}
-                                          <div className="flex items-center flex-wrap gap-1 min-w-0">
+                                          <div className="flex items-start flex-wrap gap-1 min-w-0">
                                             {ssMeta.isMember && (
                                               <span className="text-[10px] font-mono bg-[var(--brand-secondary)] text-[var(--brand-primary)] border border-[var(--brand-primary)]/30 px-1 py-0.2 rounded font-extrabold shrink-0">
                                                 {ssMeta.codeLabel}
                                               </span>
                                             )}
-                                            <span className="text-[11px] md:text-xs text-[#0B1929] leading-tight break-words line-clamp-2">{exObj.nombre}</span>
+                                            <div className="text-[11px] md:text-xs text-[#0B1929] leading-snug break-words min-w-0">
+                                              <span>{exObj.nombre}</span>
+                                              <span className="md:hidden text-[10px] text-[#6B7A8D] font-normal">
+                                                {" · "}
+                                                {GRUPO_LABELS[normalizeMuscleGroup(exObj.grupo_muscular || ej.grupo_muscular)] || exObj.grupo_muscular || ej.grupo_muscular}
+                                              </span>
+                                            </div>
                                           {!isOriginal && (
                                             <div className="inline-flex items-center gap-1 shrink-0">
                                               <span className="text-[9px] bg-[var(--brand-primary)] text-white px-1 py-0.5 rounded font-bold">ALT</span>
@@ -3986,7 +4012,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                             </div>
                                           )}
                                         </div>
-                                        <div className="text-[10px] text-[#6B7A8D] font-normal mt-0.5 truncate">{GRUPO_LABELS[normalizeMuscleGroup(exObj.grupo_muscular || ej.grupo_muscular)] || exObj.grupo_muscular || ej.grupo_muscular}</div>
+                                        <div className="hidden md:block text-[10px] text-[#6B7A8D] font-normal mt-0.5 truncate">{GRUPO_LABELS[normalizeMuscleGroup(exObj.grupo_muscular || ej.grupo_muscular)] || exObj.grupo_muscular || ej.grupo_muscular}</div>
                                       </div>
 
                                       {exSeriesInfo.hasData && (
@@ -4001,18 +4027,20 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                               variantId: vid,
                                             });
                                           }}
-                                          className="w-7 h-7 md:w-9 md:h-9 rounded-lg shrink-0 bg-white border border-[var(--brand-primary)]/35 text-[var(--brand-primary)] hover:bg-[var(--brand-primary)] hover:text-white flex flex-col items-center justify-center gap-0.5 overflow-hidden transition-colors cursor-pointer"
+                                          className="hidden md:flex w-9 h-9 rounded-lg shrink-0 bg-white border border-[var(--brand-primary)]/35 text-[var(--brand-primary)] hover:bg-[var(--brand-primary)] hover:text-white flex-col items-center justify-center gap-0.5 overflow-hidden transition-colors cursor-pointer"
                                           title="Ver gráfica de progresión 1RM / Volumen"
                                         >
                                           <BarChart2 className="w-3.5 h-3.5 shrink-0" />
-                                          <span className="hidden md:inline text-[7.5px] font-bold leading-none tracking-tight">Gráfica</span>
+                                          <span className="text-[7.5px] font-bold leading-none tracking-tight">Gráfica</span>
                                         </button>
                                       )}
                                     </div>
                                   </td>
                                     );
                                   })()}
-                                <td className="px-1.5 py-1.5 border border-[#E2E8F0] text-center font-bold font-['Rajdhani']" title={sLbl.shortTag || `Serie ${si + 1}`}>
+                                <td className={`sticky left-[156px] md:static z-20 px-1 md:px-1.5 py-1.5 border border-[#E2E8F0] text-center font-bold font-['Rajdhani'] w-[38px] md:w-[6%] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] md:shadow-none ${
+                                  sLbl.isWarmup ? "bg-[#F8FAFC]" : !isOriginal ? "bg-[#f0f9ff]" : (eji % 2 === 0 ? "bg-white" : "bg-[#FAFAFA]")
+                                }`} title={sLbl.shortTag || `Serie ${si + 1}`}>
                                   <span className={sLbl.isWarmup ? "text-[#6B7A8D] text-[10px]" : "text-[var(--brand-primary)]"}>
                                     {sLbl.label}
                                   </span>
