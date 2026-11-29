@@ -4144,13 +4144,13 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             return (
               <>
               {/* Cabecera de KPIs de Nutrición del Ciclo (sin días/semanas futuras) */}
-              <div className="mb-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 shadow-2xs">
+              <div className="mb-3 sm:mb-4 grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
+                <div className="bg-white rounded-xl border border-[#E2E8F0] p-2.5 sm:p-3 shadow-2xs flex flex-col justify-between">
                   <span className="text-[10px] font-bold text-[#6B7A8D] uppercase tracking-wider block">
                     Adherencia Menú
                   </span>
-                  <div className="flex items-baseline gap-1.5 mt-1">
-                    <span className={`text-xl font-extrabold font-mono ${
+                  <div className="flex items-baseline gap-1.5 mt-1 flex-wrap">
+                    <span className={`text-lg sm:text-xl font-extrabold font-mono ${
                       nutriKpis.adherenceMealsPct >= 80 ? "text-emerald-600" : nutriKpis.adherenceMealsPct >= 50 ? "text-[var(--brand-primary)]" : "text-amber-600"
                     }`}>
                       {nutriKpis.adherenceMealsPct}%
@@ -4161,12 +4161,12 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 shadow-2xs">
+                <div className="bg-white rounded-xl border border-[#E2E8F0] p-2.5 sm:p-3 shadow-2xs flex flex-col justify-between">
                   <span className="text-[10px] font-bold text-[#6B7A8D] uppercase tracking-wider block">
                     Días (Hasta Hoy)
                   </span>
                   <div className="flex items-baseline gap-1.5 mt-1 flex-wrap">
-                    <span className="text-xl font-extrabold font-mono text-[#0B1929]">
+                    <span className="text-lg sm:text-xl font-extrabold font-mono text-[#0B1929]">
                       {nutriKpis.activeDaysCount}/{nutriKpis.expectedDays}
                     </span>
                     <span className="text-[11px] font-semibold text-emerald-700">
@@ -4175,47 +4175,54 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                   </div>
                   {nutriKpis.hasActiveCurrentWeek && nutriKpis.currentWeekExpectedDays > 0 && (
                     <div className="text-[10px] text-[#6B7A8D] mt-0.5 font-medium">
-                      Sem. actual: {nutriKpis.currentWeekActiveCount}/{nutriKpis.currentWeekExpectedDays} reg. · {nutriKpis.currentWeekCompleteCount} completo{nutriKpis.currentWeekCompleteCount === 1 ? "" : "s"}
+                      Sem. actual: {nutriKpis.currentWeekActiveCount}/{nutriKpis.currentWeekExpectedDays} reg. · {nutriKpis.currentWeekCompleteCount} compl.
                     </div>
                   )}
                 </div>
 
-                <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 shadow-2xs">
-                  <span className="text-[10px] font-bold text-[#6B7A8D] uppercase tracking-wider block">
-                    Hidratación Promedio
-                  </span>
-                  <div className="flex items-baseline gap-1.5 mt-1 flex-wrap">
-                    <span className="text-lg font-extrabold font-mono text-[#0B1929]">
-                      {nutriKpis.avgWaterL} L/día
+                <div className="col-span-2 sm:col-span-1 bg-white rounded-xl border border-[#E2E8F0] p-2.5 sm:p-3 shadow-2xs flex items-center justify-between gap-2 sm:block">
+                  <div>
+                    <span className="text-[10px] font-bold text-[#6B7A8D] uppercase tracking-wider block">
+                      Hidratación Promedio
                     </span>
-                    <span className={`inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded border ${
-                      nutriKpis.waterPct >= 85
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        : nutriKpis.waterPct >= 50
-                        ? "bg-sky-50 text-sky-700 border-sky-200"
-                        : "bg-slate-50 text-[#6B7A8D] border-[#E2E8F0]"
-                    }`}>
-                      {nutriKpis.waterPct}% meta
-                    </span>
+                    <div className="flex items-baseline gap-1.5 mt-0.5 sm:mt-1 flex-wrap">
+                      <span className="text-base sm:text-lg font-extrabold font-mono text-[#0B1929]">
+                        {nutriKpis.avgWaterL} L/día
+                      </span>
+                      <span className={`inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                        nutriKpis.waterPct >= 85
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : nutriKpis.waterPct >= 50
+                          ? "bg-sky-50 text-sky-700 border-sky-200"
+                          : "bg-slate-50 text-[#6B7A8D] border-[#E2E8F0]"
+                      }`}>
+                        {nutriKpis.waterPct}% meta
+                      </span>
+                    </div>
                   </div>
-                  <div className="text-[10px] text-[#6B7A8D] mt-0.5 font-medium">
+                  <div className="text-[10px] text-[#6B7A8D] sm:mt-0.5 font-medium text-right sm:text-left shrink-0">
                     Meta diaria prom.: {nutriKpis.avgWaterGoalL} L
                   </div>
                 </div>
               </div>
 
               <div className="bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] shadow-none md:shadow-sm overflow-hidden">
-                <div className="px-4 py-3 border-b border-[#E2E8F0] bg-gray-50/60 flex items-center justify-between flex-wrap gap-2">
+                <div className="px-4 py-2.5 sm:py-3 border-b border-[#E2E8F0] bg-gray-50/60 flex items-center justify-between flex-wrap gap-2">
                   <div>
                     <span className="text-xs font-bold text-[#0B1929] uppercase tracking-wider">
                       Historial Comparativo por Semana del Ciclo
                     </span>
+                    {canEditTracking && (
+                      <span className="sm:hidden text-[11px] text-[#6B7A8D] font-medium">
+                        {" "}(Toca cualquier día para editar comidas o agua)
+                      </span>
+                    )}
                     <span className="hidden sm:block text-[11px] text-[#6B7A8D] mt-0.5">
                       Plan de {nutriDias.length} {nutriDias.length === 1 ? "día" : "días"} por semana · Comidas cumplidas · Agua registrada
                     </span>
                   </div>
                   {canEditTracking && (
-                    <span className="text-[11px] text-[#6B7A8D] font-medium flex items-center gap-1">
+                    <span className="hidden sm:flex text-[11px] text-[#6B7A8D] font-medium items-center gap-1">
                       <Edit2 className="w-3 h-3 text-[var(--brand-primary)]" />
                       Toca cualquier día para editar comidas o agua
                     </span>
@@ -4225,7 +4232,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                   <table className="border-collapse text-[11px] min-w-full bg-white">
                     <thead>
                       <tr>
-                        <th className="bg-gray-50 text-[#0B1929] px-3 py-2.5 border-b border-r border-[#E2E8F0] text-left min-w-[130px]">
+                        <th className="sticky left-0 z-10 bg-gray-50 text-[#0B1929] px-3 py-2.5 border-b border-r border-[#E2E8F0] text-left min-w-[84px] sm:min-w-[130px]">
                           Día del Plan
                         </th>
                         {validWeeks.map(s => (
@@ -4254,7 +4261,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                         const totalC = (d.comidas || []).length;
                         return (
                           <tr key={d.id} className={idx % 2 === 0 ? "bg-white" : "bg-gray-50/30"}>
-                            <td className="px-3 py-2.5 border-b border-r border-[#E2E8F0] font-bold text-[#0B1929]">
+                            <td className={`sticky left-0 z-10 px-3 py-2.5 border-b border-r border-[#E2E8F0] font-bold text-[#0B1929] whitespace-nowrap ${idx % 2 === 0 ? "bg-white" : "bg-[#FAFAFA]"}`}>
                               {d.nombre || d.dia_semana || `Día ${idx + 1}`}
                             </td>
                             {validWeeks.map(s => {
