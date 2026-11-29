@@ -3529,52 +3529,24 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
       {/* ── RUTINAS DEL CLIENTE ── */}
       {activeSection === "rutinas" && (
         <div>
-          {/* Barra de opciones de Tracking: selector de ciclo + selector de unidad KG / LB */}
-          <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-            {!cicloActivo && ciclos.length > 0 ? (
-              <div>
-                <div className="text-[11px] text-[#6B7A8D] font-bold uppercase tracking-[0.8px] mb-2">Ciclo</div>
-                <div className="flex gap-1.5 flex-wrap">
-                  {ciclos.map(c => (
-                    <button key={c.id} onClick={async () => { setCicloSel(c); await loadRutinas(c); }} className={`px-3 py-1.5 rounded-lg text-[13px] border transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
-                      cicloSel?.id===c.id 
-                        ? (c.activo ?"bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] font-bold shadow-md" :"bg-gray-100 text-[#0B1929] border-gray-300 font-bold") 
-                        :"bg-transparent text-[#6B7A8D] border-[#E2E8F0] font-medium hover:bg-gray-50"
-                    }`}>
-                      {c.nombre.split("|")[0]}
-                      {c.activo && <span className={`inline-block w-1.5 h-1.5 rounded-full ${cicloSel?.id===c.id ?"bg-white" :"bg-green-400"}`}/>}
-                    </button>
-                  ))}
-                </div>
+          {/* Selector de ciclo (solo cuando no viene fijado desde ProgramarCliente) */}
+          {!cicloActivo && ciclos.length > 0 && (
+            <div className="mb-4 px-3 sm:px-0">
+              <div className="text-[11px] text-[#6B7A8D] font-bold uppercase tracking-[0.8px] mb-2">Ciclo</div>
+              <div className="flex gap-1.5 flex-wrap">
+                {ciclos.map(c => (
+                  <button key={c.id} onClick={async () => { setCicloSel(c); await loadRutinas(c); }} className={`px-3 py-1.5 rounded-lg text-[13px] border transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${
+                    cicloSel?.id===c.id 
+                      ? (c.activo ?"bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] font-bold shadow-md" :"bg-gray-100 text-[#0B1929] border-gray-300 font-bold") 
+                      :"bg-transparent text-[#6B7A8D] border-[#E2E8F0] font-medium hover:bg-gray-50"
+                  }`}>
+                    {c.nombre.split("|")[0]}
+                    {c.activo && <span className={`inline-block w-1.5 h-1.5 rounded-full ${cicloSel?.id===c.id ?"bg-white" :"bg-green-400"}`}/>}
+                  </button>
+                ))}
               </div>
-            ) : <div />}
-
-            <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-[#E2E8F0] shadow-2xs ml-auto">
-              <span className="text-[10px] font-bold text-[#6B7A8D] uppercase tracking-wider px-2">Unidad:</span>
-              <button
-                type="button"
-                onClick={() => handleToggleTrackingUnit("kg")}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  trackingWeightUnit === "kg"
-                    ? "bg-[var(--brand-primary)] text-white shadow-xs"
-                    : "text-[#6B7A8D] hover:text-[#0B1929] hover:bg-gray-50"
-                }`}
-              >
-                KG
-              </button>
-              <button
-                type="button"
-                onClick={() => handleToggleTrackingUnit("lb")}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  trackingWeightUnit === "lb"
-                    ? "bg-[var(--brand-primary)] text-white shadow-xs"
-                    : "text-[#6B7A8D] hover:text-[#0B1929] hover:bg-gray-50"
-                }`}
-              >
-                LB
-              </button>
             </div>
-          </div>
+          )}
           {rutinas.length===0?(
             <div className="text-center py-16 text-[#6B7A8D]">
               <div className="flex justify-center mb-3 text-[#E2E8F0]"><Dumbbell className="w-12 h-12" /></div>
@@ -3742,7 +3714,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             const numSemanas = Math.max(1, semanas.length);
             const maxVisibleWeekNum = semanas.length > 0 ? semanas[semanas.length - 1].weekNum : 1;
             const metricColPercent = (62 / (numSemanas * 2)).toFixed(2);
-            const tableMinPx = Math.max(540, 240 + 50 + (numSemanas * 2 * 64));
+            const tableMinPx = Math.max(460, 168 + 42 + (numSemanas * 2 * 56));
             const visibleWeekIdxSet = new Set(semanas.map((s) => String(s.idx)));
             const tieneData = (r.ejercicios || []).some(ej =>
               Object.entries(progreso).some(([key, val]) => {
@@ -3785,8 +3757,8 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                       style={{ minWidth: `${tableMinPx}px` }}
                     >
                       <colgroup>
-                        <col style={{ width: "32%" }} />
-                        <col style={{ width: "6%" }} />
+                        <col className="w-[168px] md:w-[32%]" />
+                        <col className="w-[42px] md:w-[6%]" />
                         {semanas.map((_, i) => (
                           <Fragment key={`col-grp-${i}`}>
                             <col style={{ width: `${metricColPercent}%` }} />
@@ -3798,15 +3770,39 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                         <tr>
                           <th 
                             rowSpan={2} 
-                            style={{ width: "32%" }}
-                            className="sticky left-0 z-30 bg-gray-50 text-[#0B1929] px-3 py-2 border border-[#E2E8F0] text-left font-bold shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] w-[32%]"
+                            className="sticky left-0 z-30 bg-gray-50 text-[#0B1929] px-2 md:px-3 py-1.5 md:py-2 border border-[#E2E8F0] text-left font-bold shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] w-[168px] md:w-[32%]"
                           >
-                            Ejercicio
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span>Ejercicio</span>
+                              <div className="inline-flex items-center bg-white p-0.5 rounded-lg border border-[#E2E8F0] shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleTrackingUnit("kg")}
+                                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer leading-none ${
+                                    trackingWeightUnit === "kg"
+                                      ? "bg-[var(--brand-primary)] text-white shadow-2xs"
+                                      : "text-[#6B7A8D] hover:text-[#0B1929]"
+                                  }`}
+                                >
+                                  KG
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleTrackingUnit("lb")}
+                                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer leading-none ${
+                                    trackingWeightUnit === "lb"
+                                      ? "bg-[var(--brand-primary)] text-white shadow-2xs"
+                                      : "text-[#6B7A8D] hover:text-[#0B1929]"
+                                  }`}
+                                >
+                                  LB
+                                </button>
+                              </div>
+                            </div>
                           </th>
                           <th 
                             rowSpan={2} 
-                            style={{ width: "6%" }}
-                            className="bg-gray-50 text-[#0B1929] px-2 py-2 border border-[#E2E8F0] text-center font-bold w-[6%]"
+                            className="bg-gray-50 text-[#0B1929] px-1 md:px-2 py-1.5 md:py-2 border border-[#E2E8F0] text-center font-bold w-[42px] md:w-[6%]"
                           >
                             Serie
                           </th>
@@ -3927,17 +3923,16 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                     return (
                                     <td 
                                       rowSpan={rowSeriesCount} 
-                                      style={{ width: "32%" }}
-                                      className={`px-3 py-2 border border-[#E2E8F0] font-bold align-middle sticky left-0 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] w-[32%] ${
+                                      className={`px-2 py-1.5 md:px-3 md:py-2 border border-[#E2E8F0] font-bold align-middle sticky left-0 z-20 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] w-[168px] md:w-[32%] ${
                                         ssMeta.isMember ? "border-l-4 border-l-[var(--brand-primary)]" : ""
                                       } ${
                                         !isOriginal ? "bg-[#f0f9ff]" : (eji % 2 === 0 ? "bg-white" : "bg-[#F8FAFC]")
                                       }`}
                                     >
-                                      <div className="flex items-center gap-2.5 min-w-0">
+                                      <div className="flex items-center gap-1.5 md:gap-2.5 min-w-0">
                                         <div 
                                           onClick={() => exObj.gif_url && setLightbox(exObj.gif_url)}
-                                          className={`w-9 h-9 rounded-lg overflow-hidden shrink-0 bg-slate-100 border border-slate-200 flex items-center justify-center ${exObj.gif_url ? "cursor-pointer hover:opacity-90 transition-opacity" : ""}`}
+                                          className={`w-7 h-7 md:w-9 md:h-9 rounded-lg overflow-hidden shrink-0 bg-slate-100 border border-slate-200 flex items-center justify-center ${exObj.gif_url ? "cursor-pointer hover:opacity-90 transition-opacity" : ""}`}
                                           title={exObj.gif_url ? "Ver demostración en grande" : ""}
                                         >
                                           {exObj.gif_url ? (
@@ -3947,7 +3942,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                               <img src={exObj.gif_url} alt="" className="w-full h-full object-cover pointer-events-none" />
                                             )
                                           ) : (
-                                            <Dumbbell className="w-4 h-4 text-slate-400" />
+                                            <Dumbbell className="w-3.5 h-3.5 md:w-4 md:h-4 text-slate-400" />
                                           )}
                                         </div>
 
@@ -3957,13 +3952,13 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                               {ssMeta.blockTitle} · {ssMeta.blockCodesJoined}
                                             </div>
                                           )}
-                                          <div className="flex items-center flex-wrap gap-1.5 min-w-0">
+                                          <div className="flex items-center flex-wrap gap-1 min-w-0">
                                             {ssMeta.isMember && (
-                                              <span className="text-[10px] font-mono bg-[var(--brand-secondary)] text-[var(--brand-primary)] border border-[var(--brand-primary)]/30 px-1.5 py-0.5 rounded font-extrabold shrink-0">
+                                              <span className="text-[10px] font-mono bg-[var(--brand-secondary)] text-[var(--brand-primary)] border border-[var(--brand-primary)]/30 px-1 py-0.2 rounded font-extrabold shrink-0">
                                                 {ssMeta.codeLabel}
                                               </span>
                                             )}
-                                            <span className="text-[#0B1929] leading-tight break-words">{exObj.nombre}</span>
+                                            <span className="text-[11px] md:text-xs text-[#0B1929] leading-tight break-words line-clamp-2">{exObj.nombre}</span>
                                           {!isOriginal && (
                                             <div className="inline-flex items-center gap-1 shrink-0">
                                               <span className="text-[9px] bg-[var(--brand-primary)] text-white px-1 py-0.5 rounded font-bold">ALT</span>
@@ -4006,11 +4001,11 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                               variantId: vid,
                                             });
                                           }}
-                                          className="w-9 h-9 rounded-lg shrink-0 bg-white border border-[var(--brand-primary)]/35 text-[var(--brand-primary)] hover:bg-[var(--brand-primary)] hover:text-white flex flex-col items-center justify-center gap-0.5 overflow-hidden transition-colors cursor-pointer"
+                                          className="w-7 h-7 md:w-9 md:h-9 rounded-lg shrink-0 bg-white border border-[var(--brand-primary)]/35 text-[var(--brand-primary)] hover:bg-[var(--brand-primary)] hover:text-white flex flex-col items-center justify-center gap-0.5 overflow-hidden transition-colors cursor-pointer"
                                           title="Ver gráfica de progresión 1RM / Volumen"
                                         >
                                           <BarChart2 className="w-3.5 h-3.5 shrink-0" />
-                                          <span className="text-[7.5px] font-bold leading-none tracking-tight">Gráfica</span>
+                                          <span className="hidden md:inline text-[7.5px] font-bold leading-none tracking-tight">Gráfica</span>
                                         </button>
                                       )}
                                     </div>
