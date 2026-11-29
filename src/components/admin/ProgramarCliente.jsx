@@ -6671,7 +6671,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               );
             })()}
 
-            <div className="flex items-center justify-between mb-3 gap-2 px-3.5 md:px-0 flex-nowrap">
+            <div className="flex items-center justify-between mb-1 md:mb-3 gap-2 px-3.5 md:px-0 flex-nowrap">
               <div className="flex items-center gap-1.5 sm:gap-2 shrink min-w-0">
                 <span className="font-bold text-[#0B1929] text-sm sm:text-base whitespace-nowrap">
                   {/* En móvil: Breve y limpio sin saturar la pantalla */}
@@ -6747,12 +6747,12 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               const recRange = parseRecommendedVolumeRange(smartTrainingPrescription);
               if (volSummary.totalEffectiveSets === 0 && volSummary.totalWarmupSets === 0) return null;
               return (
-                <div className="mb-3 bg-white rounded-none md:rounded-xl border-y md:border border-[#E2E8F0] px-4 py-3">
-                  <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B1929]">
+                <div className="mb-0 md:mb-3 bg-white rounded-none md:rounded-xl border-0 md:border border-[#E2E8F0] px-4 pt-1.5 pb-3 md:py-3">
+                  <div className="flex flex-col items-start md:flex-row md:items-center md:justify-between gap-1 md:gap-2 mb-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B1929] flex-wrap sm:flex-nowrap">
                       <BarChart2 className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
-                      <span>Volumen Semanal Efectivo</span>
-                      <span className="text-[11px] font-semibold text-[#6B7A8D]">
+                      <span className="whitespace-nowrap">Volumen Semanal Efectivo</span>
+                      <span className="text-[11px] font-semibold text-[#6B7A8D] whitespace-nowrap">
                         ({volSummary.totalEffectiveSets} series{volSummary.totalWarmupSets > 0 ? ` + ${volSummary.totalWarmupSets} calent.` : ""})
                       </span>
                     </div>
@@ -6761,7 +6761,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                     </span>
                   </div>
                   {volSummary.muscleList.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-nowrap md:flex-wrap gap-1.5 overflow-x-auto scroll-hide -mx-4 px-4 md:mx-0 md:px-0">
                       {volSummary.muscleList.map((m) => {
                         const isAbove = m.sets > recRange.max;
                         const isOptimal = m.sets >= recRange.min && m.sets <= recRange.max;
@@ -6771,7 +6771,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                           ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                           : "bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]";
                         return (
-                          <span key={m.id} className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border text-[11px] font-semibold ${badgeCls}`}>
+                          <span key={m.id} className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border text-[11px] font-semibold shrink-0 whitespace-nowrap ${badgeCls}`}>
                             <span>{m.label}</span>
                             <span className="font-mono font-bold">{m.sets}</span>
                           </span>
@@ -6785,7 +6785,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
 
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEndRutinas}>
               <SortableContext items={rutinas.map(r => String(r.id))} strategy={verticalListSortingStrategy}>
-                {rutinas.map(r => {
+                {rutinas.map((r, idx) => {
                   const parts = (r.nombre || "").split('|');
                   const tab = parts.length > 1 ? parts[0] : 'S/D';
                   const title = parts.length > 1 ? parts.slice(1).join('|') : parts[0];
@@ -6793,7 +6793,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   return (
                     <SortableItem key={r.id} id={r.id}>
                       {({ dragHandle, isDragging }) => (
-                        <div className={`bg-white rounded-none md:rounded-xl border-y md:border border-[#E2E8F0] px-4 py-3 mb-2 flex justify-between items-center gap-2 ${isReadOnly ? 'opacity-75' : ''}`}>
+                        <div className={`bg-white rounded-none md:rounded-xl border-y md:border border-[#E2E8F0] ${idx > 0 ? "border-t-0 md:border-t" : ""} px-4 py-3 mb-0 md:mb-2 flex justify-between items-center gap-2 ${isReadOnly ? 'opacity-75' : ''}`}>
                           <div className="flex items-center gap-2.5 flex-1 min-w-0">
                             {!isReadOnly && <div className="shrink-0">{dragHandle}</div>}
                             <div className="flex flex-col min-w-0">
