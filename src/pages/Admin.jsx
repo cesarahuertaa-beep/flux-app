@@ -1660,7 +1660,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                         </div>
 
                         <div className="flex-1 min-w-0 flex flex-col gap-1">
-                          {/* Fila 1: Nombre + Nuevo / Editar (solo administrativo) */}
+                          {/* Fila 1: Nombre + Nuevo / WhatsApp / Editar (solo administrativo) */}
                           <div className="flex items-center justify-between gap-2 min-w-0">
                             <h3 className="font-semibold text-[#0B1929] text-[15px] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors" title={c.nombre}>
                               {formatShortName(c.nombre, c.apellidos)}
@@ -1672,6 +1672,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                                   Nuevo
                                 </span>
                               )}
+                              {whatsappControl}
                               {role === "administrativo" && (
                                 <button 
                                   type="button"
@@ -1688,13 +1689,12 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                             </div>
                           </div>
 
-                          {/* Fila 2: Banners de retención + WhatsApp */}
-                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          {/* Fila 2: Banners de retención con todo el ancho disponible */}
+                          {(c.activo && (ret.isVenciendo || ret.isInactivo || ret.isAlDia) || isIntakePending) && (
                             <div className="flex flex-wrap items-center gap-1 min-w-0">
                               {retentionBadges}
                             </div>
-                            {whatsappControl}
-                          </div>
+                          )}
                         </div>
                       </div>
 

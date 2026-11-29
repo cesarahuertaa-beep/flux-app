@@ -1463,26 +1463,28 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                         </div>
 
                         <div className="flex-1 min-w-0 flex flex-col gap-1">
-                          {/* Fila 1: Nombre + Nuevo */}
+                          {/* Fila 1: Nombre + Nuevo / WhatsApp */}
                           <div className="flex items-center justify-between gap-2 min-w-0">
                             <h3 className="font-semibold text-[#0B1929] text-[15px] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors" title={c.nombre}>
                               {formatShortName(c.nombre, c.apellidos)}
                             </h3>
-                            {c.activo && ret.isNuevo && (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap shrink-0">
-                                <Sparkles size={10} />
-                                Nuevo
-                              </span>
-                            )}
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {c.activo && ret.isNuevo && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap shrink-0">
+                                  <Sparkles size={10} />
+                                  Nuevo
+                                </span>
+                              )}
+                              {whatsappControl}
+                            </div>
                           </div>
 
-                          {/* Fila 2: Banners de retención + WhatsApp */}
-                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          {/* Fila 2: Banners de retención con todo el ancho disponible */}
+                          {((c.activo && (ret.isVenciendo || ret.isInactivo || ret.isAlDia)) || isIntakePending) && (
                             <div className="flex flex-wrap items-center gap-1 min-w-0">
                               {retentionBadges}
                             </div>
-                            {whatsappControl}
-                          </div>
+                          )}
                         </div>
                       </div>
 
