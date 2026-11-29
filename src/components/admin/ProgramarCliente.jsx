@@ -6259,7 +6259,6 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               const activeSmaeGroups = SMAE_GROUPS.filter((g) => (avgSmaeMap[g.id] || 0) > 0);
               if (activeSmaeGroups.length === 0) return null;
 
-              const avgTotalEq = Math.round(activeSmaeGroups.reduce((s, g) => s + (avgSmaeMap[g.id] || 0), 0) * 10) / 10;
               const avgKcal = Math.round(totalKcalPlan / dias.length);
 
               const evalMetricaForSmae = cycleMetrica || latestMetrica || null;
@@ -6287,13 +6286,15 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
 
               return (
                 <div className="mb-3 bg-white rounded-none md:rounded-xl border-y md:border border-[#E2E8F0] px-4 py-3">
-                  <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B1929]">
+                  <div className="flex flex-col items-start md:flex-row md:items-center md:justify-between gap-1 md:gap-2 mb-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B1929] flex-wrap sm:flex-nowrap">
                       <BarChart2 className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
-                      <span>Equivalentes SMAE Promedio</span>
-                      <span className="text-[11px] font-semibold text-[#6B7A8D]">
-                        ({avgTotalEq} eq/día{avgKcal > 0 ? ` · ~${avgKcal} kcal/día` : ""})
-                      </span>
+                      <span className="whitespace-nowrap">Equivalentes SMAE Promedio</span>
+                      {avgKcal > 0 && (
+                        <span className="text-[11px] font-semibold text-[#6B7A8D] whitespace-nowrap">
+                          (~{avgKcal} kcal/día)
+                        </span>
+                      )}
                     </div>
                     {targetSmaeTotals && targetSmaeTotals.totalEquivalentes > 0 && (
                       <span className="text-[10px] font-semibold text-[#6B7A8D] bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 rounded-full">
