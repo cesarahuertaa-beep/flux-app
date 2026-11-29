@@ -20,7 +20,7 @@ import {
   fetchClinicalRecord,
   saveClinicalRecord,
 } from "../../lib/clinicalRecord";
-import { splitFullName, joinFullName } from "../../utils/helpers";
+import { splitFullName, joinFullName, formatShortName } from "../../utils/helpers";
 import { dbPeek, dbPatch, dbPost, syncPersonalData } from "../../lib/supabase";
 import { ConfirmModal } from "../ui/ConfirmModal";
 import { CustomSelect } from "../ui/CustomSelect";
@@ -311,14 +311,14 @@ export default function ExpedienteClinicoModal({
     <div className="fixed inset-0 z-[110] bg-[#0B1929]/45 backdrop-blur-sm flex items-center justify-center p-0 md:p-4 animate-in fade-in duration-150">
       <div className="bg-white rounded-none md:rounded-2xl w-full md:max-w-2xl h-full max-h-full md:h-auto md:max-h-[90vh] flex flex-col shadow-xl border-0 md:border md:border-[#E2E8F0] overflow-hidden">
         {/* Header */}
-        <div className="px-4 py-3.5 md:px-5 md:py-4 border-b border-[#E2E8F0] flex items-center justify-between gap-3 bg-white modal-safe-header">
+        <div className="px-4 pt-3.5 pb-2.5 md:px-5 md:py-4 border-b-0 md:border-b md:border-[#E2E8F0] flex items-center justify-between gap-3 bg-white modal-safe-header">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <div className="w-9 h-9 rounded-xl bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] flex items-center justify-center shrink-0">
               <ClipboardList className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
               <h2 className="text-base sm:text-lg font-bold text-[#0B1929] truncate">
-                {mode === "paciente" ? "Ficha Clínica Permanente" : `Expediente · ${perfil.nombre || cliente.nombre}`}
+                {mode === "paciente" ? "Ficha Clínica Permanente" : `Expediente · ${formatShortName(perfil.nombre || cliente.nombre, cliente.apellidos)}`}
               </h2>
               {anamnesis.updated_at && (
                 <p className="text-[11px] text-[#6B7A8D] truncate">
@@ -338,7 +338,7 @@ export default function ExpedienteClinicoModal({
         </div>
 
         {/* Sub-tabs de navegación de las 2 áreas del Expediente Clínico */}
-        <div className="px-4 py-2.5 md:px-5 md:py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between gap-2 flex-wrap">
+        <div className="px-4 pt-1 pb-2.5 md:px-5 md:py-3 bg-white md:bg-[#F8FAFC] border-b-0 md:border-b md:border-[#E2E8F0] flex items-center justify-between gap-2 flex-wrap">
           <div className="flex gap-1.5 w-full sm:w-auto">
             {[
               { id: "perfil", label: "1. Ficha de Identificación", icon: User },
@@ -366,7 +366,7 @@ export default function ExpedienteClinicoModal({
         </div>
 
         {/* Body del Expediente */}
-        <div className="p-4 md:p-5 overflow-y-auto flex-1 space-y-4">
+        <div className="px-4 pt-2 pb-4 md:p-5 overflow-y-auto flex-1 space-y-4 bg-white">
           {/* SECCIÓN 1: IDENTIFICACIÓN PERMANENTE */}
           {historiaStep === "perfil" && (
             <div className="space-y-4">
