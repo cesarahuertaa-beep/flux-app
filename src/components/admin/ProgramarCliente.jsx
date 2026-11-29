@@ -45,6 +45,7 @@ import {
   computeSupersetMetadata,
   formatRestLabel,
 } from "../../utils/routineHelpers";
+import { formatShortName } from "../../utils/helpers";
 import { useBrand } from "../BrandContext";
 import { useBackButton } from "../../lib/backButtonHandler";
 import { CachedImage } from "../../lib/mediaCache";
@@ -5328,13 +5329,13 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                     title="Abrir chat de WhatsApp con el paciente"
                   >
                     <span className="text-base sm:text-lg font-bold text-[#0B1929] group-hover:text-emerald-700 truncate leading-tight transition-colors">
-                      {selected?.nombre || "Paciente"}
+                      {formatShortName(selected?.nombre, selected?.apellidos) || "Paciente"}
                     </span>
                     <MessageCircle className="w-4 h-4 text-[#25D366] shrink-0" />
                   </a>
                 ) : (
                   <h2 className="text-base sm:text-lg font-bold text-[#0B1929] truncate leading-tight" title={selected?.nombre}>
-                    {selected?.nombre || (isMiPlan ? "Mi Plan Personal" : "Paciente")}
+                    {formatShortName(selected?.nombre, selected?.apellidos) || (isMiPlan ? "Mi Plan Personal" : "Paciente")}
                   </h2>
                 )}
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -5391,7 +5392,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               {/* Línea 1: Nombre + Correo y WhatsApp justo a la derecha */}
               <div className="flex items-baseline gap-2.5 flex-wrap min-w-0">
                 <h2 className="text-lg font-bold text-[#0B1929] truncate leading-tight" title={selected?.nombre}>
-                  {selected?.nombre || (isMiPlan ? "Mi Plan Personal" : "Paciente")}
+                  {formatShortName(selected?.nombre, selected?.apellidos) || (isMiPlan ? "Mi Plan Personal" : "Paciente")}
                 </h2>
                 <div className="text-xs text-[#6B7A8D] flex items-center gap-2 flex-wrap min-w-0">
                   {selected?.email && (
