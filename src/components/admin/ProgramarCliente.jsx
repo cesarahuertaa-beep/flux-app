@@ -6285,7 +6285,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               const targetSmaeTotals = targetSmaeMap ? calculateSmaeTotals(targetSmaeMap) : null;
 
               return (
-                <div className="mb-3 bg-white rounded-none md:rounded-xl border-y md:border border-[#E2E8F0] px-4 py-3">
+                <div className="mb-0 md:mb-3 bg-white rounded-none md:rounded-xl border-t border-b-0 md:border border-[#E2E8F0] px-4 py-3">
                   <div className="flex flex-col items-start md:flex-row md:items-center md:justify-between gap-1 md:gap-2 mb-2">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B1929] flex-wrap sm:flex-nowrap">
                       <BarChart2 className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
