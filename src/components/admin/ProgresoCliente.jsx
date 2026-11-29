@@ -3609,14 +3609,14 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             return (
               <>
                 {/* Cabecera de KPIs de Entrenamiento del Ciclo */}
-                <div className="mb-5 space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 shadow-2xs">
+                <div className="mb-4 sm:mb-5 space-y-2.5 sm:space-y-3">
+                  <div className="px-3 sm:px-0 grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
+                    <div className="bg-white rounded-xl border border-[#E2E8F0] p-2.5 sm:p-3 shadow-2xs flex flex-col justify-between">
                       <span className="text-[10px] font-bold text-[#6B7A8D] uppercase tracking-wider block">
                         Adherencia Efectiva
                       </span>
-                      <div className="flex items-baseline gap-1.5 mt-1">
-                        <span className={`text-xl font-extrabold font-mono ${
+                      <div className="flex items-baseline gap-1.5 mt-1 flex-wrap">
+                        <span className={`text-lg sm:text-xl font-extrabold font-mono ${
                           kpis.adherenceSetsPct >= 80 ? "text-emerald-600" : kpis.adherenceSetsPct >= 50 ? "text-[var(--brand-primary)]" : "text-amber-600"
                         }`}>
                           {kpis.adherenceSetsPct}%
@@ -3627,12 +3627,12 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                       </div>
                     </div>
 
-                    <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 shadow-2xs">
+                    <div className="bg-white rounded-xl border border-[#E2E8F0] p-2.5 sm:p-3 shadow-2xs flex flex-col justify-between">
                       <span className="text-[10px] font-bold text-[#6B7A8D] uppercase tracking-wider block">
                         Sesiones (Hasta Hoy)
                       </span>
                       <div className="flex items-baseline gap-1.5 mt-1 flex-wrap">
-                        <span className="text-xl font-extrabold font-mono text-[#0B1929]">
+                        <span className="text-lg sm:text-xl font-extrabold font-mono text-[#0B1929]">
                           {kpis.activeSessionsCount}/{kpis.expectedSessions}
                         </span>
                         <span className="text-[11px] font-semibold text-emerald-700">
@@ -3646,25 +3646,27 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                       )}
                     </div>
 
-                    <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 shadow-2xs">
-                      <span className="text-[10px] font-bold text-[#6B7A8D] uppercase tracking-wider block">
-                        Carga &amp; Progreso 1RM
-                      </span>
-                      <div className="flex items-baseline gap-1.5 mt-1 flex-wrap">
-                        <span className="text-lg font-extrabold font-mono text-[#0B1929]">
-                          {displayMovedVol.toLocaleString()} {trackingWeightUnit}
+                    <div className="col-span-2 sm:col-span-1 bg-white rounded-xl border border-[#E2E8F0] p-2.5 sm:p-3 shadow-2xs flex items-center justify-between gap-2 sm:block">
+                      <div>
+                        <span className="text-[10px] font-bold text-[#6B7A8D] uppercase tracking-wider block">
+                          Carga &amp; Progreso 1RM
                         </span>
-                        {kpis.prsCount > 0 && (
-                          <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
-                            <Trophy className="w-2.5 h-2.5" /> {kpis.prsCount} mej.
+                        <div className="flex items-baseline gap-1.5 mt-0.5 sm:mt-1 flex-wrap">
+                          <span className="text-base sm:text-lg font-extrabold font-mono text-[#0B1929]">
+                            {displayMovedVol.toLocaleString()} {trackingWeightUnit}
                           </span>
-                        )}
+                        </div>
                       </div>
+                      {kpis.prsCount > 0 && (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 shrink-0 sm:mt-1">
+                          <Trophy className="w-2.5 h-2.5" /> {kpis.prsCount} mej.
+                        </span>
+                      )}
                     </div>
                   </div>
 
                   {rutinas.length > 1 && (
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scroll-hide">
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 px-3 sm:px-0 scroll-hide">
                       <button
                         type="button"
                         onClick={() => setSelectedTrackingRoutineId("all")}
@@ -3752,10 +3754,10 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             const showTable = tieneData || (canEditTracking && (r.ejercicios || []).length > 0);
             const rSummary = kpis.routineSummaries[r.id];
             return (
-              <div key={r.id} className="mb-6">
-                <div className="font-bold text-[15px] mb-2.5 text-[var(--brand-primary)] flex items-center justify-between flex-wrap gap-2">
+              <div key={r.id} className="mb-5 sm:mb-6">
+                <div className="px-3 sm:px-0 font-bold text-[15px] mb-2 sm:mb-2.5 text-[var(--brand-primary)] flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <Dumbbell className="w-4 h-4" />
+                    <Dumbbell className="w-4 h-4 shrink-0" />
                     <span>{r.nombre}</span>
                     {rSummary && rSummary.expectedSets > 0 && (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--brand-secondary)] text-[var(--brand-primary)] border border-[var(--brand-primary)]/25">
@@ -3763,16 +3765,21 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                       </span>
                     )}
                     {!tieneData && <span className="text-[11px] text-[#6B7A8D] font-normal">Sin registros aún</span>}
+                    {canEditTracking && (r.ejercicios || []).length > 0 && (
+                      <span className="sm:hidden text-[11px] text-[#6B7A8D] font-medium">
+                        (Toca cualquier celda de Peso o Reps para editar)
+                      </span>
+                    )}
                   </div>
                   {canEditTracking && (r.ejercicios || []).length > 0 && (
-                    <span className="text-[11px] text-[#6B7A8D] font-medium flex items-center gap-1">
+                    <span className="hidden sm:flex text-[11px] text-[#6B7A8D] font-medium items-center gap-1">
                       <Edit2 className="w-3 h-3 text-[var(--brand-primary)]" />
                       Toca cualquier celda de Peso o Reps para editar
                     </span>
                   )}
                 </div>
                 {showTable && (
-                  <div className="overflow-x-auto rounded-xl border border-[#E2E8F0] shadow-sm">
+                  <div className="overflow-x-auto rounded-none md:rounded-xl border-y border-x-0 md:border border-[#E2E8F0] shadow-none md:shadow-sm">
                     <table 
                       className="border-collapse text-[11px] w-full min-w-full bg-white table-fixed" 
                       style={{ minWidth: `${tableMinPx}px` }}
