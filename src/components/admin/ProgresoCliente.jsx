@@ -4144,7 +4144,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             return (
               <>
               {/* Cabecera de KPIs de Nutrición del Ciclo (sin días/semanas futuras) */}
-              <div className="mb-3 sm:mb-4 grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
+              <div className="mb-3 sm:mb-4 px-3 sm:px-0 grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5">
                 <div className="bg-white rounded-xl border border-[#E2E8F0] p-2.5 sm:p-3 shadow-2xs flex flex-col justify-between">
                   <span className="text-[10px] font-bold text-[#6B7A8D] uppercase tracking-wider block">
                     Adherencia Menú
@@ -4298,7 +4298,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                     </tbody>
                     <tfoot>
                       <tr className="bg-gray-50 font-bold">
-                        <td className="px-3 py-2.5 border-t-2 border-b border-r border-[#E2E8F0] text-[#0B1929]">
+                        <td className="sticky left-0 z-10 bg-gray-50 px-3 py-2.5 border-t-2 border-b border-r border-[#E2E8F0] text-[#0B1929]">
                           Total Semanal
                         </td>
                         {validWeeks.map(s => {
