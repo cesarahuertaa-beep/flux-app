@@ -3932,39 +3932,19 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                       }`}
                                     >
                                       <div className="flex items-center gap-1.5 md:gap-2.5 min-w-0">
-                                        <div className="flex flex-col items-center gap-1 shrink-0">
-                                          <div 
-                                            onClick={() => exObj.gif_url && setLightbox(exObj.gif_url)}
-                                            className={`w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-slate-100 border border-slate-200 flex items-center justify-center ${exObj.gif_url ? "cursor-pointer hover:opacity-90 transition-opacity" : ""}`}
-                                            title={exObj.gif_url ? "Ver demostración en grande" : ""}
-                                          >
-                                            {exObj.gif_url ? (
-                                              /\.(mp4|webm|mov)($|\?)/i.test(exObj.gif_url) ? (
-                                                <video src={exObj.gif_url} autoPlay loop muted playsInline className="w-full h-full object-cover pointer-events-none" />
-                                              ) : (
-                                                <img src={exObj.gif_url} alt="" className="w-full h-full object-cover pointer-events-none" />
-                                              )
+                                        <div 
+                                          onClick={() => exObj.gif_url && setLightbox(exObj.gif_url)}
+                                          className={`w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-slate-100 border border-slate-200 flex items-center justify-center ${exObj.gif_url ? "cursor-pointer hover:opacity-90 transition-opacity" : ""}`}
+                                          title={exObj.gif_url ? "Ver demostración en grande" : ""}
+                                        >
+                                          {exObj.gif_url ? (
+                                            /\.(mp4|webm|mov)($|\?)/i.test(exObj.gif_url) ? (
+                                              <video src={exObj.gif_url} autoPlay loop muted playsInline className="w-full h-full object-cover pointer-events-none" />
                                             ) : (
-                                              <Dumbbell className="w-4 h-4 text-slate-400" />
-                                            )}
-                                          </div>
-                                          {exSeriesInfo.hasData && (
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                setChartMetricMode("1rm");
-                                                setExerciseChartModal({
-                                                  routineId: r.id,
-                                                  routineNombre: String(r.nombre || "").replace("|", " · "),
-                                                  exId: ej.id,
-                                                  variantId: vid,
-                                                });
-                                              }}
-                                              className="md:hidden w-10 h-5 rounded bg-white border border-[var(--brand-primary)]/35 text-[var(--brand-primary)] hover:bg-[var(--brand-primary)] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-                                              title="Ver gráfica de progresión 1RM / Volumen"
-                                            >
-                                              <BarChart2 className="w-3 h-3 shrink-0" />
-                                            </button>
+                                              <img src={exObj.gif_url} alt="" className="w-full h-full object-cover pointer-events-none" />
+                                            )
+                                          ) : (
+                                            <Dumbbell className="w-4 h-4 text-slate-400" />
                                           )}
                                         </div>
 
