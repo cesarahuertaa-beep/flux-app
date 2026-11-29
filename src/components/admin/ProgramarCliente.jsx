@@ -6302,7 +6302,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                       </span>
                     )}
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-nowrap md:flex-wrap gap-1.5 overflow-x-auto scroll-hide -mx-4 px-4 md:mx-0 md:px-0">
                     {activeSmaeGroups.map((g) => {
                       const avgVal = avgSmaeMap[g.id] || 0;
                       const targetVal = targetSmaeMap ? (Number(targetSmaeMap[g.id]) || 0) : 0;
@@ -6314,7 +6314,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                         ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                         : "bg-[#F8FAFC] text-[#475569] border-[#E2E8F0]";
                       return (
-                        <span key={g.id} className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border text-[11px] font-semibold ${badgeCls}`}>
+                        <span key={g.id} className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border text-[11px] font-semibold shrink-0 whitespace-nowrap ${badgeCls}`}>
                           <span>{g.corto}</span>
                           <span className="font-mono font-bold">{avgVal}</span>
                         </span>
@@ -6327,7 +6327,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
 
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEndDias}>
               <SortableContext items={dias.map(d => String(d.id))} strategy={verticalListSortingStrategy}>
-                {dias.map((d) => {
+                {dias.map((d, idx) => {
                   const meta = parseDiaMetadata(d.dia || "");
                   const dayCode = meta.dayCode || "S/D";
                   const titulo = meta.titulo || "";
@@ -6340,7 +6340,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   return (
                     <SortableItem key={d.id} id={d.id}>
                       {({ dragHandle, isDragging }) => (
-                        <div className="bg-white rounded-none md:rounded-xl border-y md:border border-[#E2E8F0] px-4 py-3 mb-2 flex justify-between items-center gap-3 shadow-none md:shadow-2xs hover:border-gray-300 transition-all">
+                        <div className={`bg-white rounded-none md:rounded-xl border-y md:border border-[#E2E8F0] ${idx > 0 ? "border-t-0 md:border-t" : ""} px-4 py-3 mb-0 md:mb-2 flex justify-between items-center gap-3 shadow-none md:shadow-2xs hover:border-gray-300 transition-all`}>
                           <div className="flex items-center gap-3 flex-1 min-w-0">
                             {!isReadOnly && <div className="shrink-0 text-slate-400 hover:text-slate-600">{dragHandle}</div>}
                             <div className="flex flex-col min-w-0">
