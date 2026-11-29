@@ -5303,9 +5303,9 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
       <div className="mb-0 md:mb-4 bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] p-3.5 sm:p-5 shadow-none md:shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           
-          {/* Lado izquierdo: Información del paciente (Móvil intacto) */}
+          {/* Lado izquierdo: Información del paciente (Móvil) */}
           <div className="flex md:hidden flex-col gap-1.5 sm:gap-2 min-w-0 flex-1">
-            {/* Fila 1: Botón Volver + Nombre del Paciente (espacio completo, sin truncar) */}
+            {/* Fila 1: Botón Volver + (Nombre arriba + Banners demográficos debajo) + Botón Editar */}
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               {!isMiPlan && (
                 <button
@@ -5318,9 +5318,33 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
                 </button>
               )}
-              <h2 className="text-base sm:text-lg font-bold text-[#0B1929] truncate flex-1 min-w-0" title={selected?.nombre}>
-                {selected?.nombre || (isMiPlan ? "Mi Plan Personal" : "Paciente")}
-              </h2>
+              <div className="flex flex-col gap-1 min-w-0 flex-1">
+                <h2 className="text-base sm:text-lg font-bold text-[#0B1929] truncate leading-tight" title={selected?.nombre}>
+                  {selected?.nombre || (isMiPlan ? "Mi Plan Personal" : "Paciente")}
+                </h2>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {edadStr && (
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
+                      {edadStr}
+                    </span>
+                  )}
+                  {sexoStr && (
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
+                      {sexoStr}
+                    </span>
+                  )}
+                  {pesoStr && (
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                      {pesoStr}
+                    </span>
+                  )}
+                  {selected?.objetivo && (
+                    <span className="hidden sm:inline-block text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-50/70 text-[var(--brand-primary)] truncate max-w-[200px]" title={selected.objetivo}>
+                      {selected.objetivo}
+                    </span>
+                  )}
+                </div>
+              </div>
               {!isMiPlan && !isTemplateMode && onEditClient && selected && (
                 <button
                   type="button"
@@ -5334,31 +5358,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               )}
             </div>
 
-            {/* Fila 2: Metadatos demográficos (Edad, Sexo, Peso, Objetivo) */}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {edadStr && (
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
-                  {edadStr}
-                </span>
-              )}
-              {sexoStr && (
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
-                  {sexoStr}
-                </span>
-              )}
-              {pesoStr && (
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                  {pesoStr}
-                </span>
-              )}
-              {selected?.objetivo && (
-                <span className="hidden sm:inline-block text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-50/70 text-[var(--brand-primary)] truncate max-w-[200px]" title={selected.objetivo}>
-                  {selected.objetivo}
-                </span>
-              )}
-            </div>
-
-            {/* Fila 3: Contacto (Email, WhatsApp) */}
+            {/* Fila 2: Contacto (Email, WhatsApp) */}
             <div className="text-xs text-[#6B7A8D] truncate flex items-center gap-2 flex-wrap">
               {selected?.email && (
                 <span className="truncate max-w-[200px] sm:max-w-none text-[#9BA5B0]" title={selected.email}>
