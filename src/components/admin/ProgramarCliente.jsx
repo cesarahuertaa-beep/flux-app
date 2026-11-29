@@ -6159,7 +6159,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   );
                 })()}
 
-            <div className="flex items-center justify-between mb-3 gap-2 px-3.5 md:px-0 flex-nowrap">
+            <div className="flex items-center justify-between mb-1 md:mb-3 gap-2 px-3.5 md:px-0 flex-nowrap">
               <div className="flex items-center gap-1.5 sm:gap-2 shrink min-w-0">
                 <span className="font-bold text-[#0B1929] text-sm sm:text-base whitespace-nowrap">
                   {/* En móvil: Breve y limpio sin saturar la pantalla */}
@@ -6285,7 +6285,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               const targetSmaeTotals = targetSmaeMap ? calculateSmaeTotals(targetSmaeMap) : null;
 
               return (
-                <div className="mb-0 md:mb-3 bg-white rounded-none md:rounded-xl border-t border-b-0 md:border border-[#E2E8F0] px-4 py-3">
+                <div className="mb-0 md:mb-3 bg-white rounded-none md:rounded-xl border-0 md:border border-[#E2E8F0] px-4 pt-1.5 pb-3 md:py-3">
                   <div className="flex flex-col items-start md:flex-row md:items-center md:justify-between gap-1 md:gap-2 mb-2">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B1929] flex-wrap sm:flex-nowrap">
                       <BarChart2 className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
