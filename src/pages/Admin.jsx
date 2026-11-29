@@ -1433,7 +1433,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       ) : (tab === "clientes" || visitedTabs.has("clientes")) && (
         <div className={tab === "clientes" ? "flex-1 flex flex-col bg-white md:bg-[#F7F9FC]" : "hidden"}>
           {/* Header */}
-          <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4">
+          <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4">
             {/* Cabecera superior: Título */}
             <div className="flex items-start justify-between">
               <div>
@@ -1532,6 +1532,89 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                   const cleanCycleName = activeCycle?.nombre ? activeCycle.nombre.split("|")[0].trim() : null;
                   const isIntakePending = clinRec?.solicitud_activa === "historia_inicial" && !clinRec?.anamnesis_completada;
 
+                  const retentionBadges = (
+                    <>
+                      {c.activo && ret.isVenciendo && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
+                          <Clock size={10} />
+                          {ret.isVencido 
+                            ? `Vencido (${Math.abs(ret.daysToExpire)}d)` 
+                            : (ret.daysToExpire === 0 ? "Vence hoy" : `Vence en ${ret.daysToExpire}d`)}
+                        </span>
+                      )}
+
+                      {c.activo && ret.isInactivo && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 whitespace-nowrap">
+                          <AlertCircle size={10} />
+                          {ret.daysInactive ? `Inactivo (${ret.daysInactive}d)` : "Inactivo"}
+                        </span>
+                      )}
+
+                      {c.activo && ret.isAlDia && !ret.isVenciendo && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                          <CheckCircle2 size={10} />
+                          Al día
+                        </span>
+                      )}
+
+                      {isIntakePending && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
+                          <Clock size={10} />
+                          Expediente solicitado
+                        </span>
+                      )}
+                    </>
+                  );
+
+                  const whatsappControl = c.telefono ? (
+                    <div className="inline-flex items-stretch h-6 md:h-7 rounded-lg overflow-hidden shadow-2xs border border-emerald-500/20 shrink-0 ml-auto" onClick={e => e.stopPropagation()}>
+                      <a 
+                        href={getWhatsAppUrl(
+                          c.telefono,
+                          buildWhatsAppMessage(
+                            c, 
+                            isIntakePending ? "cuestionario" : (ret.isVenciendo ? "renovacion" : (ret.isInactivo ? "inactividad" : (ret.isNuevo ? "bienvenida" : "seguimiento")))
+                          )
+                        )} 
+                        target="_blank" 
+                        rel="noreferrer" 
+                        className={`inline-flex items-center gap-1 text-[11px] font-bold text-white px-2 md:px-2.5 transition-colors ${
+                          isIntakePending
+                            ? 'bg-blue-600 hover:bg-blue-700'
+                            : ret.isVenciendo 
+                            ? 'bg-amber-600 hover:bg-amber-700' 
+                            : ret.isInactivo 
+                            ? 'bg-rose-600 hover:bg-rose-700' 
+                            : 'bg-[#25D366] hover:bg-[#20bd5a]'
+                        }`}
+                        title="Enviar mensaje por WhatsApp a 1 clic"
+                      >
+                        <MessageCircle size={11} className="fill-white shrink-0" />
+                        <span>
+                          {isIntakePending ? "Cuestionario" : ret.isVenciendo ? "Renovación" : ret.isInactivo ? "Check-in" : "WhatsApp"}
+                        </span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedWaClient(c)}
+                        className={`w-5 md:w-6 flex items-center justify-center border-l border-white/20 transition-colors text-white shrink-0 ${
+                          ret.isVenciendo 
+                            ? 'bg-amber-700 hover:bg-amber-800' 
+                            : ret.isInactivo 
+                            ? 'bg-rose-700 hover:bg-rose-800' 
+                            : 'bg-[#20bd5a] hover:bg-[#1caa50]'
+                        }`}
+                        title="Ver todas las plantillas de mensaje"
+                      >
+                        <ChevronDown size={11} />
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-[11px] text-[#9BA5B0] italic flex items-center gap-1 shrink-0 ml-auto">
+                      <Phone size={11} className="text-slate-300" /> Sin tel
+                    </span>
+                  );
+
                   return (
                     <div 
                       key={c.id} 
@@ -1541,9 +1624,82 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                           setTab("programar");
                         }
                       }}
-                      className={`bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all flex flex-col shadow-none md:shadow-xs overflow-hidden ${role !== "administrativo" ? "cursor-pointer group" : ""}`}
+                      className={`bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all flex flex-col shadow-none md:shadow-xs overflow-hidden ${role !== "administrativo" ? "cursor-pointer group" : ""}`}
                     >
-                      <div className="p-4 flex-1 flex flex-col justify-between">
+                      {/* ── VISTA MÓVIL (Compacta 2 filas: sin edad/sexo, sin cuadro gris, sin líneas divisorias) ── */}
+                      <div className="px-4 py-2.5 md:hidden flex items-center gap-3">
+                        <div className="relative shrink-0">
+                          {c.avatar_url || c.foto_url ? (
+                            <CachedImage
+                              src={c.avatar_url || c.foto_url}
+                              alt={c.nombre}
+                              className="w-12 h-12 rounded-2xl object-cover border border-slate-200/80 shadow-2xs bg-[#F7F9FC]"
+                              fallback={
+                                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] font-black text-sm tracking-wide shadow-2xs">
+                                  {getInitials(c.nombre)}
+                                </div>
+                              }
+                            />
+                          ) : (
+                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] font-black text-sm tracking-wide shadow-2xs">
+                              {getInitials(c.nombre)}
+                            </div>
+                          )}
+                          <span 
+                            className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
+                              !c.activo 
+                                ? 'bg-slate-400' 
+                                : ret.isInactivo 
+                                ? 'bg-rose-500' 
+                                : ret.isVenciendo 
+                                ? 'bg-amber-400' 
+                                : 'bg-emerald-500'
+                            }`} 
+                            title={!c.activo ? "Inactivo" : ret.isInactivo ? "Requiere atención / Inactivo" : ret.isVenciendo ? "Por vencer" : "Activo y al día"}
+                          />
+                        </div>
+
+                        <div className="flex-1 min-w-0 flex flex-col gap-1">
+                          {/* Fila 1: Nombre + Nuevo / Editar (solo administrativo) */}
+                          <div className="flex items-center justify-between gap-2 min-w-0">
+                            <h3 className="font-semibold text-[#0B1929] text-[15px] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors" title={c.nombre}>
+                              {formatShortName(c.nombre, c.apellidos)}
+                            </h3>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {c.activo && ret.isNuevo && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
+                                  <Sparkles size={10} />
+                                  Nuevo
+                                </span>
+                              )}
+                              {role === "administrativo" && (
+                                <button 
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setEditClient(c);
+                                  }}
+                                  className="p-1.5 text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:bg-blue-50 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer shrink-0"
+                                  title="Editar datos básicos"
+                                >
+                                  <Edit2 size={13} />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Fila 2: Banners de retención + WhatsApp */}
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1 min-w-0">
+                              {retentionBadges}
+                            </div>
+                            {whatsappControl}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* ── VISTA ESCRITORIO (md:flex) ── */}
+                      <div className="hidden md:flex p-4 flex-1 flex-col justify-between">
                         <div>
                           {/* Cabecera con Avatar e Información Principal */}
                           <div className="flex items-start justify-between gap-2.5 mb-2.5">
@@ -1605,7 +1761,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                                   e.stopPropagation();
                                   setEditClient(c);
                                 }}
-                                className={`${role !== "administrativo" ? "hidden md:inline-flex" : "inline-flex"} p-1.5 text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:bg-blue-50 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer shrink-0`}
+                                className="inline-flex p-1.5 text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:bg-blue-50 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer shrink-0"
                                 title="Editar datos básicos"
                               >
                                 <Edit2 size={13} />
@@ -1616,85 +1772,9 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                           {/* Fila de Badges de Retención y WhatsApp */}
                           <div className="flex flex-wrap items-center justify-between gap-1.5 mb-3">
                             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                              {c.activo && ret.isVenciendo && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
-                                  <Clock size={10} />
-                                  {ret.isVencido 
-                                    ? `Vencido (${Math.abs(ret.daysToExpire)}d)` 
-                                    : (ret.daysToExpire === 0 ? "Vence hoy" : `Vence en ${ret.daysToExpire}d`)}
-                                </span>
-                              )}
-
-                              {c.activo && ret.isInactivo && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 whitespace-nowrap">
-                                  <AlertCircle size={10} />
-                                  {ret.daysInactive ? `Inactivo (${ret.daysInactive}d)` : "Inactivo"}
-                                </span>
-                              )}
-
-                              {c.activo && ret.isAlDia && !ret.isVenciendo && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                                  <CheckCircle2 size={10} />
-                                  Al día
-                                </span>
-                              )}
-
-                              {isIntakePending && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
-                                  <Clock size={10} />
-                                  Expediente solicitado
-                                </span>
-                              )}
+                              {retentionBadges}
                             </div>
-
-                            {c.telefono ? (
-                              <div className="inline-flex items-stretch h-7 rounded-lg overflow-hidden shadow-2xs border border-emerald-500/20 shrink-0 ml-auto" onClick={e => e.stopPropagation()}>
-                                <a 
-                                  href={getWhatsAppUrl(
-                                    c.telefono,
-                                    buildWhatsAppMessage(
-                                      c, 
-                                      isIntakePending ? "cuestionario" : (ret.isVenciendo ? "renovacion" : (ret.isInactivo ? "inactividad" : (ret.isNuevo ? "bienvenida" : "seguimiento")))
-                                    )
-                                  )} 
-                                  target="_blank" 
-                                  rel="noreferrer" 
-                                  className={`inline-flex items-center gap-1 text-[11px] font-bold text-white px-2.5 transition-colors ${
-                                    isIntakePending
-                                      ? 'bg-blue-600 hover:bg-blue-700'
-                                      : ret.isVenciendo 
-                                      ? 'bg-amber-600 hover:bg-amber-700' 
-                                      : ret.isInactivo 
-                                      ? 'bg-rose-600 hover:bg-rose-700' 
-                                      : 'bg-[#25D366] hover:bg-[#20bd5a]'
-                                  }`}
-                                  title="Enviar mensaje por WhatsApp a 1 clic"
-                                >
-                                  <MessageCircle size={12} className="fill-white shrink-0" />
-                                  <span>
-                                    {isIntakePending ? "Cuestionario" : ret.isVenciendo ? "Renovación" : ret.isInactivo ? "Check-in" : "WhatsApp"}
-                                  </span>
-                                </a>
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedWaClient(c)}
-                                  className={`w-6 flex items-center justify-center border-l border-white/20 transition-colors text-white shrink-0 ${
-                                    ret.isVenciendo 
-                                      ? 'bg-amber-700 hover:bg-amber-800' 
-                                      : ret.isInactivo 
-                                      ? 'bg-rose-700 hover:bg-rose-800' 
-                                      : 'bg-[#20bd5a] hover:bg-[#1caa50]'
-                                  }`}
-                                  title="Ver todas las plantillas de mensaje"
-                                >
-                                  <ChevronDown size={12} />
-                                </button>
-                              </div>
-                            ) : (
-                              <span className="text-[11px] text-[#9BA5B0] italic flex items-center gap-1 shrink-0 ml-auto">
-                                <Phone size={11} className="text-slate-300" /> Sin tel
-                              </span>
-                            )}
+                            {whatsappControl}
                           </div>
 
                           {/* Recuadro de Tratamiento Clínico y Plan Actual */}
