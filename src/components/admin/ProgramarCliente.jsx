@@ -5300,7 +5300,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         </div>
       ) : (
       <>
-      <div className="mb-0 md:mb-4 bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] p-3.5 sm:p-5 shadow-none md:shadow-sm">
+      <div className="mb-0 md:mb-4 bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] p-3.5 sm:p-5 shadow-none md:shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           
           {/* Lado izquierdo: Información del paciente (Móvil) */}
@@ -5487,7 +5487,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
       )}
 
       {/* ── Selector de Ciclos ── */}
-      <div className="mb-3 md:mb-5 bg-white rounded-none md:rounded-xl border-b md:border border-[#E2E8F0] px-3.5 py-2.5 sm:px-4 sm:py-3.5 md:p-4 shadow-none md:shadow-sm">
+      <div className="mb-3 md:mb-5 bg-white rounded-none md:rounded-xl border-0 md:border border-[#E2E8F0] px-3.5 py-2.5 sm:px-4 sm:py-3.5 md:p-4 shadow-none md:shadow-sm">
         <div className="flex items-center justify-between gap-2 mb-2 sm:mb-3">
           <span className="text-xs sm:text-[13px] font-bold text-[#0B1929] uppercase tracking-[0.8px]">{isMiPlan ? "Mis Planes" : "Planes del Paciente"}</span>
           <div className="flex items-center gap-1.5 sm:gap-2">
@@ -6423,7 +6423,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
       <div>
         {/* Sub-pestañas: Programar vs Tracking */}
         {!isTemplateMode && (
-        <div className="flex gap-1 mb-4 bg-[#F0F4FA] rounded-xl p-1 w-full sm:w-max">
+        <div className="flex gap-1 mb-3.5 md:mb-4 mx-3 md:mx-0 bg-[#F0F4FA] rounded-xl p-1 w-[calc(100%-1.5rem)] sm:w-max">
           <button
             type="button"
             onClick={() => setEntrenoView("programar")}
