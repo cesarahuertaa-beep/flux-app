@@ -5303,8 +5303,8 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
       <div className="mb-0 md:mb-4 bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] p-3.5 sm:p-5 shadow-none md:shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           
-          {/* Lado izquierdo: Información del paciente */}
-          <div className="flex flex-col gap-1.5 sm:gap-2 min-w-0 flex-1">
+          {/* Lado izquierdo: Información del paciente (Móvil intacto) */}
+          <div className="flex md:hidden flex-col gap-1.5 sm:gap-2 min-w-0 flex-1">
             {/* Fila 1: Botón Volver + Nombre del Paciente (espacio completo, sin truncar) */}
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               {!isMiPlan && (
@@ -5380,9 +5380,78 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   </a>
                 </span>
               )}
-              {isMiPlan && (
-                <span className="hidden md:inline text-[#9BA5B0] font-medium">Gestión de objetivos y planificación personal</span>
-              )}
+            </div>
+          </div>
+
+          {/* Lado izquierdo: Información del paciente (Escritorio compacto alineado al botón volver) */}
+          <div className="hidden md:flex items-center gap-3.5 min-w-0 flex-1">
+            {!isMiPlan && (
+              <button
+                type="button"
+                onClick={() => (onBackToList ? onBackToList() : setSelected(null))}
+                className="w-10 h-10 rounded-xl bg-[#F0F4FA] hover:bg-[#E2E8F0] text-[#0B1929] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                title="Volver a la lista de pacientes"
+                aria-label="Volver a la lista de pacientes"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+            )}
+            <div className="flex flex-col gap-1 min-w-0 flex-1">
+              {/* Línea 1: Nombre + Correo y WhatsApp justo a la derecha */}
+              <div className="flex items-baseline gap-2.5 flex-wrap min-w-0">
+                <h2 className="text-lg font-bold text-[#0B1929] truncate leading-tight" title={selected?.nombre}>
+                  {selected?.nombre || (isMiPlan ? "Mi Plan Personal" : "Paciente")}
+                </h2>
+                <div className="text-xs text-[#6B7A8D] flex items-center gap-2 flex-wrap min-w-0">
+                  {selected?.email && (
+                    <span className="truncate text-[#9BA5B0]" title={selected.email}>
+                      {selected.email}
+                    </span>
+                  )}
+                  {!isMiPlan && selected?.telefono && (
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      {selected?.email && <span className="text-slate-300">•</span>}
+                      <a
+                        href={`https://wa.me/${sanitizeWhatsAppPhone(selected.telefono)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-emerald-600 hover:text-emerald-700 font-semibold transition-colors"
+                        title="Abrir chat de WhatsApp con el paciente"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" />
+                        <span>{selected.telefono}</span>
+                      </a>
+                    </span>
+                  )}
+                  {isMiPlan && (
+                    <span className="text-[#9BA5B0] font-medium">Gestión de objetivos y planificación personal</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Línea 2: Banners demográficos justo debajo del nombre */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {edadStr && (
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
+                    {edadStr}
+                  </span>
+                )}
+                {sexoStr && (
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
+                    {sexoStr}
+                  </span>
+                )}
+                {pesoStr && (
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                    {pesoStr}
+                  </span>
+                )}
+                {selected?.objetivo && (
+                  <span className="inline-block text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-50/70 text-[var(--brand-primary)] truncate max-w-[240px]" title={selected.objetivo}>
+                    {selected.objetivo}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
