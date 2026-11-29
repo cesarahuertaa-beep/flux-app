@@ -1962,36 +1962,27 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
       {editClient && (
         <div className="fixed inset-0 bg-[#0B1929]/40 backdrop-blur-sm z-[100] flex items-center justify-center p-0 md:p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-none md:rounded-2xl shadow-xl border-0 md:border border-[#E2E8F0] w-full md:max-w-md h-full max-h-full md:h-auto md:max-h-[85vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
-            {/* Header con botón colapsado Guardar y X */}
-            <div className="px-5 sm:px-6 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between gap-3 shrink-0 bg-white modal-safe-header">
-              <h2 className="text-base sm:text-lg font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>Editar Paciente</h2>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={saveEditClient}
-                  disabled={saving}
-                  className="flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white h-9 px-3.5 rounded-xl text-xs font-bold shadow-2xs hover:opacity-90 active:scale-95 disabled:opacity-50 transition-all cursor-pointer"
-                  title="Guardar cambios"
-                >
-                  <Check size={16} strokeWidth={2.5} className="shrink-0" />
-                  <span>{saving ? "Guardando..." : "Guardar"}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setEditClient(null); setShowConfirmDelete(false); setConfirmDeleteText(""); }}
-                  className="w-9 h-9 flex items-center justify-center rounded-xl text-[#6B7A8D] hover:text-[#0B1929] hover:bg-[#F0F4FA] transition-colors cursor-pointer"
-                  title="Cerrar"
-                  aria-label="Cerrar modal"
-                >
-                  <X size={20} />
-                </button>
-              </div>
+          <div className="bg-white rounded-none md:rounded-2xl shadow-xl border-0 md:border border-[#E2E8F0] w-full md:max-w-md h-full max-h-full md:h-auto overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
+            {/* Header igual al de Editar Nutriólogo */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0] shrink-0 bg-white modal-safe-header">
+              <h3 className="text-lg font-bold text-[#0B1929] flex items-center gap-2 min-w-0 truncate">
+                <Edit2 size={18} className="text-[var(--brand-primary)] shrink-0" />
+                <span className="truncate">Editar {formatShortName(editClient.nombre, editClient.apellidos) || "Paciente"}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => { setEditClient(null); setShowConfirmDelete(false); setConfirmDeleteText(""); }}
+                className="p-1 rounded-md text-[#6B7A8D] hover:text-[#0B1929] hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                title="Cerrar"
+                aria-label="Cerrar modal"
+              >
+                <X size={20} />
+              </button>
             </div>
-            <div className="p-4 md:p-6 space-y-4 flex-1 md:max-h-[calc(85vh-60px)] overflow-y-auto">
+            <div className="p-5 md:p-6 space-y-4 flex-1 md:max-h-[80vh] overflow-y-auto">
               {editClient.email && (
                 <div>
-                  <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Correo de acceso</label>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">Correo de acceso</label>
                   <input
                     type="email"
                     value={editClient.email}
@@ -2008,38 +1999,40 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                   </button>
                 </div>
               )}
-              <div>
-                <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Nombre(s)</label>
-                <input value={editClientForm.nombres} onChange={e=>setEditClientForm(p=>({...p,nombres:e.target.value}))} className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">Nombre(s)</label>
+                  <input value={editClientForm.nombres} onChange={e=>setEditClientForm(p=>({...p,nombres:e.target.value}))} className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">Apellido(s)</label>
+                  <input value={editClientForm.apellidos} onChange={e=>setEditClientForm(p=>({...p,apellidos:e.target.value}))} className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
+                </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Apellido(s)</label>
-                <input value={editClientForm.apellidos} onChange={e=>setEditClientForm(p=>({...p,apellidos:e.target.value}))} className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Teléfono (WhatsApp)</label>
+                <label className="block text-sm font-semibold text-slate-700 mb-1.5">Teléfono (WhatsApp)</label>
                 <input type="tel" value={editClientForm.telefono} onChange={e=>setEditClientForm(p=>({...p,telefono:e.target.value}))} placeholder="Ej. +525512345678" className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Objetivo</label>
+                <label className="block text-sm font-semibold text-slate-700 mb-1.5">Objetivo</label>
                 <input value={editClientForm.objetivo} onChange={e=>setEditClientForm(p=>({...p,objetivo:e.target.value}))} className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none transition-colors" />
               </div>
 
-              {/* Estado del paciente: Suspender / Activar */}
-              <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <div className="text-xs font-bold text-[#0B1929] flex items-center gap-2">
-                    <span>Estado de la cuenta:</span>
+              {/* Estado del paciente: mismo diseño visual en 3 líneas */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-[#0B1929]">Estado de la cuenta:</span>
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${editClient.activo ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
                       {editClient.activo ? "Activo" : "Suspendido"}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#6B7A8D] leading-relaxed">
-                    {editClient.activo 
-                      ? "El paciente puede ingresar a su app y registrar avances." 
-                      : "El acceso del paciente se encuentra suspendido temporalmente."}
-                  </p>
                 </div>
+                <p className="text-[11px] text-[#6B7A8D] leading-snug">
+                  {editClient.activo 
+                    ? "El paciente puede ingresar a su app y registrar avances." 
+                    : "El acceso del paciente se encuentra suspendido temporalmente."}
+                </p>
                 <button
                   type="button"
                   onClick={async () => {
@@ -2047,7 +2040,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                     setEditClient(prev => prev ? { ...prev, activo: !prev.activo } : null);
                   }}
                   disabled={saving}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors shrink-0 cursor-pointer ${
+                  className={`w-full px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                     editClient.activo
                       ? "border-red-200 bg-white text-red-600 hover:bg-red-50"
                       : "border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50"
@@ -2057,10 +2050,10 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                 </button>
               </div>
 
-              {/* Botón de eliminar paciente abajo del objetivo con el diseño de la pestaña perfil */}
-              <div className="pt-2">
+              {/* Footer igual al de Editar Nutriólogo: Borrar a la izq, Cancelar y Guardar cambios a la der */}
+              <div className="pt-4 border-t border-slate-100 mt-4">
                 {showConfirmDelete ? (
-                  <div className="bg-red-50/90 border border-red-200 p-4 rounded-2xl animate-in fade-in">
+                  <div className="bg-red-50 border border-red-100 p-3 rounded-xl animate-in fade-in">
                     <p className="text-red-700 text-xs font-bold mb-2">
                       Esta acción es irreversible. Se borrarán todas las fotos, planes, progreso y cuenta del paciente.
                       Escribe la palabra <strong>ELIMINAR</strong> para confirmar.
@@ -2069,13 +2062,13 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                       value={confirmDeleteText}
                       onChange={e => setConfirmDeleteText(e.target.value)}
                       placeholder="ELIMINAR"
-                      className="w-full bg-white border border-red-200 text-red-900 rounded-xl px-3.5 py-2 text-sm outline-none focus:border-red-500 mb-2.5"
+                      className="w-full bg-white border border-red-200 text-red-900 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-red-500 mb-2"
                     />
                     <div className="flex justify-end gap-2">
                       <button 
                         type="button"
                         onClick={() => { setShowConfirmDelete(false); setConfirmDeleteText(""); }} 
-                        className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#6B7A8D] hover:bg-white transition-colors cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:bg-white transition-colors cursor-pointer"
                       >
                         Cancelar
                       </button>
@@ -2083,31 +2076,38 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                         type="button"
                         onClick={deleteClient} 
                         disabled={confirmDeleteText !== "ELIMINAR" || saving} 
-                        className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition-colors cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition-colors cursor-pointer"
                       >
                         {saving ? "Eliminando..." : "Eliminar Definitivamente"}
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <div className="bg-white rounded-2xl border border-red-100 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-0.5">
-                      <h4 className="text-xs font-bold text-[#0B1929] flex items-center gap-1.5">
-                        <Trash2 size={14} className="text-red-500 shrink-0" />
-                        Eliminar paciente y datos clínicos
-                      </h4>
-                      <p className="text-[11px] text-[#6B7A8D] leading-relaxed">
-                        Elimina el expediente, registros y cuenta de acceso de forma permanente.
-                      </p>
-                    </div>
+                  <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => setShowConfirmDelete(true)}
-                      className="px-4 py-2.5 rounded-xl text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors shrink-0 cursor-pointer flex items-center justify-center gap-1.5"
+                      className="text-xs font-bold text-red-500 hover:text-red-700 transition-colors flex items-center gap-1 cursor-pointer"
                     >
-                      <Trash2 size={13} />
-                      Eliminar paciente
+                      <Trash2 size={14} /> Borrar Paciente
                     </button>
+                    <div className="flex gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => { setEditClient(null); setShowConfirmDelete(false); setConfirmDeleteText(""); }}
+                        className="px-4 py-2 rounded-xl text-sm font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={saveEditClient}
+                        disabled={saving}
+                        className="px-4 py-2 rounded-xl text-sm font-semibold bg-[var(--brand-primary)] text-white hover:opacity-90 disabled:opacity-50 transition-opacity shadow-sm cursor-pointer"
+                      >
+                        {saving ? "Guardando..." : "Guardar cambios"}
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
