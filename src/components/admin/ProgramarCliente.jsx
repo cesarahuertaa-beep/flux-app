@@ -5494,14 +5494,14 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
             {ciclos.filter(c => !c.activo).length > 0 && (
               <button
                 onClick={() => setShowPastCycles(p => !p)}
-                className="flex items-center justify-center p-1.5 sm:px-3 sm:py-1.5 border border-[#E2E8F0] rounded-lg text-[#6B7A8D] hover:bg-gray-50 transition-colors"
+                className="w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 flex items-center justify-center border border-[#E2E8F0] rounded-xl text-[#6B7A8D] hover:bg-gray-50 transition-colors cursor-pointer"
                 title="Ver planes anteriores"
               >
                 <ChevronDown className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform ${showPastCycles ?"rotate-180" :""}`} />
               </button>
             )}
-            <button className="text-xs flex items-center justify-center gap-1 px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-lg border border-[var(--brand-primary)] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/5 transition-colors font-semibold cursor-pointer" onClick={openCreatePlan}>
-              <Plus className="w-3.5 h-3.5" /> <span className="hidden sm:inline">{ciclos.length === 0 ?"Crear Primer Plan" :"Siguiente Plan"}</span>
+            <button className="w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 text-xs flex items-center justify-center sm:gap-1 rounded-xl border border-[var(--brand-primary)] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/5 transition-colors font-semibold cursor-pointer" onClick={openCreatePlan}>
+              <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" /> <span className="hidden sm:inline">{ciclos.length === 0 ?"Crear Primer Plan" :"Siguiente Plan"}</span>
             </button>
           </div>
         </div>
