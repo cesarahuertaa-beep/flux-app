@@ -84,6 +84,34 @@ h1, h2, h3, h4, h5, h6 {
   height: 0 !important;
 }
 
+/* Tabla de Tracking de Rutinas: ancho fijo exacto en móvil para que Ejercicio, Serie y 1ra semana sean visibles sin solapamiento */
+.tracking-rutina-table {
+  min-width: var(--tracking-min-w-mobile, 300px);
+}
+.tracking-col-ex {
+  width: 152px;
+}
+.tracking-col-serie {
+  width: 38px;
+}
+.tracking-col-metric {
+  width: auto;
+}
+@media (min-width: 768px) {
+  .tracking-rutina-table {
+    min-width: var(--tracking-min-w-desktop, 540px);
+  }
+  .tracking-col-ex {
+    width: 32%;
+  }
+  .tracking-col-serie {
+    width: 6%;
+  }
+  .tracking-col-metric {
+    width: var(--metric-col-w, auto);
+  }
+}
+
 /* Desactivar pull-to-refresh en móvil — comportamiento de app nativa.
    NOTA: No usar -webkit-overflow-scrolling: touch en html/body porque en WebKit iOS moderno
    encapsula los contenedores overflow-y-auto y rompe el anclaje de hijos position: fixed. */

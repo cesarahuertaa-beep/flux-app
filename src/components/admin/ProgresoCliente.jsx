@@ -3714,7 +3714,8 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             const numSemanas = Math.max(1, semanas.length);
             const maxVisibleWeekNum = semanas.length > 0 ? semanas[semanas.length - 1].weekNum : 1;
             const metricColPercent = (62 / (numSemanas * 2)).toFixed(2);
-            const tableMinPx = Math.max(440, 156 + 38 + (numSemanas * 2 * 58));
+            const mobileTableMinPx = 152 + 38 + (numSemanas * 2 * 56);
+            const desktopTableMinPx = Math.max(540, 240 + 50 + (numSemanas * 2 * 64));
             const visibleWeekIdxSet = new Set(semanas.map((s) => String(s.idx)));
             const tieneData = (r.ejercicios || []).some(ej =>
               Object.entries(progreso).some(([key, val]) => {
@@ -3753,16 +3754,20 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                 {showTable && (
                   <div className="overflow-x-auto rounded-none md:rounded-xl border-y border-x-0 md:border border-[#E2E8F0] shadow-none md:shadow-sm">
                     <table 
-                      className="border-collapse text-[11px] w-full min-w-full bg-white table-fixed" 
-                      style={{ minWidth: `${tableMinPx}px` }}
+                      className="tracking-rutina-table border-collapse text-[11px] w-full bg-white table-fixed" 
+                      style={{
+                        "--tracking-min-w-mobile": `${mobileTableMinPx}px`,
+                        "--tracking-min-w-desktop": `${desktopTableMinPx}px`,
+                        "--metric-col-w": `${metricColPercent}%`,
+                      }}
                     >
                       <colgroup>
-                        <col className="w-[156px] md:w-[32%]" />
-                        <col className="w-[38px] md:w-[6%]" />
+                        <col className="tracking-col-ex" />
+                        <col className="tracking-col-serie" />
                         {semanas.map((_, i) => (
                           <Fragment key={`col-grp-${i}`}>
-                            <col style={{ width: `${metricColPercent}%` }} />
-                            <col style={{ width: `${metricColPercent}%` }} />
+                            <col className="tracking-col-metric" />
+                            <col className="tracking-col-metric" />
                           </Fragment>
                         ))}
                       </colgroup>
@@ -3770,7 +3775,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                         <tr>
                           <th 
                             rowSpan={2} 
-                            className="sticky left-0 z-30 bg-gray-50 text-[#0B1929] px-1.5 md:px-3 py-1.5 md:py-2 border border-[#E2E8F0] text-left font-bold md:shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] w-[156px] md:w-[32%]"
+                            className="sticky left-0 z-[35] bg-gray-50 text-[#0B1929] px-1.5 md:px-3 py-1 md:py-2 border border-[#E2E8F0] text-left font-bold md:shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]"
                           >
                             <div className="flex items-center justify-between gap-1">
                               <span className="text-[11px] md:text-xs">Ejercicio</span>
@@ -3802,7 +3807,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                           </th>
                           <th 
                             rowSpan={2} 
-                            className="sticky left-[156px] md:static z-30 bg-gray-50 text-[#0B1929] px-1 md:px-2 py-1.5 md:py-2 border border-[#E2E8F0] text-center font-bold w-[38px] md:w-[6%] text-[10px] md:text-[11px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] md:shadow-none"
+                            className="sticky left-[152px] md:static z-30 bg-gray-50 text-[#0B1929] px-0.5 md:px-2 py-1 md:py-2 border border-[#E2E8F0] text-center font-bold text-[10px] md:text-[11px] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] md:shadow-none"
                           >
                             Serie
                           </th>
@@ -3812,8 +3817,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                             <th 
                               key={i} 
                               colSpan={2} 
-                              style={{ width: `${(parseFloat(metricColPercent) * 2).toFixed(2)}%` }}
-                              className={`px-1 py-1.5 border border-[#E2E8F0] text-center text-[10px] font-bold whitespace-nowrap ${
+                              className={`px-1 py-1 md:py-1.5 border border-[#E2E8F0] text-center text-[10px] font-bold whitespace-nowrap ${
                                 s.isCurrent
                                   ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]"
                                   : isWeekSealed
@@ -3848,15 +3852,13 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                             <Fragment key={`h${i}`}>
                               <th 
                                 key={`p${i}`} 
-                                style={{ width: `${metricColPercent}%` }}
-                                className="bg-gray-50/70 text-[#6B7A8D] px-1.5 py-1 border border-[#E2E8F0] text-center text-[10px] font-semibold"
+                                className="bg-gray-50/70 text-[#6B7A8D] px-0.5 md:px-1.5 py-0.5 md:py-1 border border-[#E2E8F0] text-center text-[10px] font-semibold whitespace-nowrap"
                               >
                                 Peso ({trackingWeightUnit})
                               </th>
                               <th 
                                 key={`r${i}`} 
-                                style={{ width: `${metricColPercent}%` }}
-                                className="bg-gray-50/70 text-[#6B7A8D] px-1.5 py-1 border border-[#E2E8F0] text-center text-[10px] font-semibold"
+                                className="bg-gray-50/70 text-[#6B7A8D] px-0.5 md:px-1.5 py-0.5 md:py-1 border border-[#E2E8F0] text-center text-[10px] font-semibold whitespace-nowrap"
                               >
                                 Reps
                               </th>
@@ -3923,7 +3925,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                     return (
                                     <td 
                                       rowSpan={rowSeriesCount} 
-                                      className={`px-1.5 py-1.5 md:px-3 md:py-2 border border-[#E2E8F0] font-bold align-middle sticky left-0 z-20 md:shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] w-[156px] md:w-[32%] ${
+                                      className={`px-1.5 py-1 md:px-3 md:py-2 border border-[#E2E8F0] font-bold align-middle sticky left-0 z-[25] md:shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] ${
                                         ssMeta.isMember ? "border-l-4 border-l-[var(--brand-primary)]" : ""
                                       } ${
                                         !isOriginal ? "bg-[#f0f9ff]" : (eji % 2 === 0 ? "bg-white" : "bg-[#F8FAFC]")
@@ -3972,21 +3974,20 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                               {ssMeta.blockTitle} · {ssMeta.blockCodesJoined}
                                             </div>
                                           )}
-                                          <div className="flex items-start flex-wrap gap-1 min-w-0">
+                                          <div className="text-[11px] md:text-xs text-[#0B1929] leading-snug break-words min-w-0">
                                             {ssMeta.isMember && (
-                                              <span className="text-[10px] font-mono bg-[var(--brand-secondary)] text-[var(--brand-primary)] border border-[var(--brand-primary)]/30 px-1 py-0.2 rounded font-extrabold shrink-0">
+                                              <span className="inline-block text-[9px] md:text-[10px] font-mono bg-[var(--brand-secondary)] text-[var(--brand-primary)] border border-[var(--brand-primary)]/30 px-1 py-0 rounded font-extrabold mr-1 align-middle">
                                                 {ssMeta.codeLabel}
                                               </span>
                                             )}
-                                            <div className="text-[11px] md:text-xs text-[#0B1929] leading-snug break-words min-w-0">
-                                              <span>{exObj.nombre}</span>
-                                              <span className="md:hidden text-[10px] text-[#6B7A8D] font-normal">
-                                                {" · "}
-                                                {GRUPO_LABELS[normalizeMuscleGroup(exObj.grupo_muscular || ej.grupo_muscular)] || exObj.grupo_muscular || ej.grupo_muscular}
-                                              </span>
-                                            </div>
+                                            <span>{exObj.nombre}</span>
+                                            <span className="md:hidden text-[10px] text-[#6B7A8D] font-normal">
+                                              {" · "}
+                                              {GRUPO_LABELS[normalizeMuscleGroup(exObj.grupo_muscular || ej.grupo_muscular)] || exObj.grupo_muscular || ej.grupo_muscular}
+                                            </span>
+                                          </div>
                                           {!isOriginal && (
-                                            <div className="inline-flex items-center gap-1 shrink-0">
+                                            <div className="inline-flex items-center gap-1 mt-0.5 flex-wrap shrink-0">
                                               <span className="text-[9px] bg-[var(--brand-primary)] text-white px-1 py-0.5 rounded font-bold">ALT</span>
                                               {!isReadOnly && altIdx >= 0 && (
                                                 <button
@@ -4011,7 +4012,6 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                               )}
                                             </div>
                                           )}
-                                        </div>
                                         <div className="hidden md:block text-[10px] text-[#6B7A8D] font-normal mt-0.5 truncate">{GRUPO_LABELS[normalizeMuscleGroup(exObj.grupo_muscular || ej.grupo_muscular)] || exObj.grupo_muscular || ej.grupo_muscular}</div>
                                       </div>
 
@@ -4038,7 +4038,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                   </td>
                                     );
                                   })()}
-                                <td className={`sticky left-[156px] md:static z-20 px-1 md:px-1.5 py-1.5 border border-[#E2E8F0] text-center font-bold font-['Rajdhani'] w-[38px] md:w-[6%] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] md:shadow-none ${
+                                <td className={`sticky left-[152px] md:static z-20 px-0.5 md:px-1.5 py-1 md:py-1.5 border border-[#E2E8F0] text-center font-bold font-['Rajdhani'] shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)] md:shadow-none ${
                                   sLbl.isWarmup ? "bg-[#F8FAFC]" : !isOriginal ? "bg-[#f0f9ff]" : (eji % 2 === 0 ? "bg-white" : "bg-[#FAFAFA]")
                                 }`} title={sLbl.shortTag || `Serie ${si + 1}`}>
                                   <span className={sLbl.isWarmup ? "text-[#6B7A8D] text-[10px]" : "text-[var(--brand-primary)]"}>
@@ -4081,7 +4081,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                         key={`p${wi}`}
                                         onClick={() => canEditTracking && openRutinaEditCell({ rutina: r, ej, exObj, vid, si, wi, semanaLabel: s.label, focusField: "peso" })}
                                         title={canEditTracking ? `Editar serie ${si + 1} (${s.label})` : ""}
-                                        className={`px-1 py-1.5 border border-[#E2E8F0] text-center ${
+                                        className={`px-1 py-1 md:py-1.5 border border-[#E2E8F0] text-center ${
                                           isFaltaCell ? "bg-red-50/50" : (pVal ? "bg-[var(--brand-primary)]/10" : "")
                                         } ${canEditTracking ? "cursor-pointer hover:bg-[var(--brand-primary)]/15 transition-colors" : ""}`}
                                       >
@@ -4097,7 +4097,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                         key={`r${wi}`}
                                         onClick={() => canEditTracking && openRutinaEditCell({ rutina: r, ej, exObj, vid, si, wi, semanaLabel: s.label, focusField: "reps" })}
                                         title={canEditTracking ? `Editar serie ${si + 1} (${s.label})` : ""}
-                                        className={`px-1 py-1.5 border border-[#E2E8F0] text-center ${
+                                        className={`px-1 py-1 md:py-1.5 border border-[#E2E8F0] text-center ${
                                           isFaltaCell ? "bg-red-50/50" : (rVal ? "bg-[var(--brand-primary)]/5" : "")
                                         } ${canEditTracking ? "cursor-pointer hover:bg-blue-50 transition-colors" : ""}`}
                                       >
