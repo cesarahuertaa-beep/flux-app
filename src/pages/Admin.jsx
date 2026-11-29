@@ -1591,7 +1591,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                       >
                         <MessageCircle size={11} className="fill-white shrink-0" />
                         <span>
-                          {isIntakePending ? "Cuestionario" : ret.isVenciendo ? "Renovación" : ret.isInactivo ? "Check-in" : "WhatsApp"}
+                          {isIntakePending ? "Quest" : ret.isVenciendo ? "Renovar" : ret.isInactivo ? "Check-in" : "WhatsApp"}
                         </span>
                       </a>
                       <button
