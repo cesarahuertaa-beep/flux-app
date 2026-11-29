@@ -5319,9 +5319,24 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                 </button>
               )}
               <div className="flex flex-col gap-1 min-w-0 flex-1">
-                <h2 className="text-base sm:text-lg font-bold text-[#0B1929] truncate leading-tight" title={selected?.nombre}>
-                  {selected?.nombre || (isMiPlan ? "Mi Plan Personal" : "Paciente")}
-                </h2>
+                {!isMiPlan && selected?.telefono ? (
+                  <a
+                    href={`https://wa.me/${sanitizeWhatsAppPhone(selected.telefono)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 min-w-0 max-w-full group"
+                    title="Abrir chat de WhatsApp con el paciente"
+                  >
+                    <span className="text-base sm:text-lg font-bold text-[#0B1929] group-hover:text-emerald-700 truncate leading-tight transition-colors">
+                      {selected?.nombre || "Paciente"}
+                    </span>
+                    <MessageCircle className="w-4 h-4 text-[#25D366] shrink-0" />
+                  </a>
+                ) : (
+                  <h2 className="text-base sm:text-lg font-bold text-[#0B1929] truncate leading-tight" title={selected?.nombre}>
+                    {selected?.nombre || (isMiPlan ? "Mi Plan Personal" : "Paciente")}
+                  </h2>
+                )}
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {edadStr && (
                     <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
@@ -5355,30 +5370,6 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                 >
                   <Edit2 className="w-4 h-4" />
                 </button>
-              )}
-            </div>
-
-            {/* Fila 2: Contacto (Email, WhatsApp) */}
-            <div className="text-xs text-[#6B7A8D] truncate flex items-center gap-2 flex-wrap">
-              {selected?.email && (
-                <span className="truncate max-w-[200px] sm:max-w-none text-[#9BA5B0]" title={selected.email}>
-                  {selected.email}
-                </span>
-              )}
-              {!isMiPlan && selected?.telefono && (
-                <span className="flex items-center gap-1.5 shrink-0">
-                  <span className="text-slate-300">•</span>
-                  <a
-                    href={`https://wa.me/${sanitizeWhatsAppPhone(selected.telefono)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-emerald-600 hover:text-emerald-700 font-semibold transition-colors"
-                    title="Abrir chat de WhatsApp con el paciente"
-                  >
-                    <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" />
-                    <span>{selected.telefono}</span>
-                  </a>
-                </span>
               )}
             </div>
           </div>
