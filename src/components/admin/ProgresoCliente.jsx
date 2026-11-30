@@ -3922,6 +3922,15 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                           totalSemanas: maxVisibleWeekNum,
                                           weightUnit: trackingWeightUnit,
                                         });
+                                    const openExerciseChart = () => {
+                                      setChartMetricMode("1rm");
+                                      setExerciseChartModal({
+                                        routineId: r.id,
+                                        routineNombre: String(r.nombre || "").replace("|", " · "),
+                                        exId: ej.id,
+                                        variantId: vid,
+                                      });
+                                    };
                                     return (
                                     <td 
                                       rowSpan={rowSeriesCount} 
@@ -3960,7 +3969,18 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                                 {ssMeta.codeLabel}
                                               </span>
                                             )}
-                                            <span>{exObj.nombre}</span>
+                                            {exSeriesInfo.hasData ? (
+                                              <button
+                                                type="button"
+                                                onClick={openExerciseChart}
+                                                className="inline text-left font-bold cursor-pointer text-[#0B1929] hover:text-[var(--brand-primary)] active:opacity-75 underline decoration-dotted decoration-[var(--brand-primary)]/60 underline-offset-2 md:no-underline transition-colors"
+                                                title="Ver gráfica de progresión 1RM / Volumen"
+                                              >
+                                                {exObj.nombre}
+                                              </button>
+                                            ) : (
+                                              <span>{exObj.nombre}</span>
+                                            )}
                                             <span className="md:hidden text-[10px] text-[#6B7A8D] font-normal">
                                               {" · "}
                                               {GRUPO_LABELS[normalizeMuscleGroup(exObj.grupo_muscular || ej.grupo_muscular)] || exObj.grupo_muscular || ej.grupo_muscular}
@@ -3998,15 +4018,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                       {exSeriesInfo.hasData && (
                                         <button
                                           type="button"
-                                          onClick={() => {
-                                            setChartMetricMode("1rm");
-                                            setExerciseChartModal({
-                                              routineId: r.id,
-                                              routineNombre: String(r.nombre || "").replace("|", " · "),
-                                              exId: ej.id,
-                                              variantId: vid,
-                                            });
-                                          }}
+                                          onClick={openExerciseChart}
                                           className="hidden md:flex w-9 h-9 rounded-lg shrink-0 bg-white border border-[var(--brand-primary)]/35 text-[var(--brand-primary)] hover:bg-[var(--brand-primary)] hover:text-white flex-col items-center justify-center gap-0.5 overflow-hidden transition-colors cursor-pointer"
                                           title="Ver gráfica de progresión 1RM / Volumen"
                                         >
