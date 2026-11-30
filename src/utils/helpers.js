@@ -315,5 +315,15 @@ export const formatShortName = (nombreCompleto, apellidosGuardados = "") => {
   return [firstNombre, firstApellido].filter(Boolean).join(" ") || full;
 };
 
+/**
+ * Obtiene iniciales de 1 o 2 letras a partir del nombre del paciente.
+ */
+export const getInitials = (name) => {
+  if (!name) return "P";
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+};
+
 
 

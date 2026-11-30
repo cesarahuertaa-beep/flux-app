@@ -19,7 +19,7 @@ import { calcEdadFromBirthdate } from "../lib/bodyComposition";
 import { CachedImage } from "../lib/mediaCache";
 import { checkAndCleanOrphanedEmail, deletePatientAccount } from "../lib/authRoles";
 import { getRatesForCutoff } from "../utils/tarifas";
-import { getCycleServices, splitFullName, joinFullName, formatShortName } from "../utils/helpers";
+import { getCycleServices, splitFullName, joinFullName, formatShortName, getInitials } from "../utils/helpers";
 import { lazyWithRetry as lazyRetry } from "../lib/chunkRecovery";
 
 const Biblioteca = lazyRetry(() => import("../components/admin/Biblioteca").then((m) => ({ default: m.Biblioteca })));
@@ -47,13 +47,6 @@ const DEFAULT_STAFF_ROLES = [
   { id: "staff_soporte", modulos: ["clientes", "aprobaciones"] },
 ];
 
-const getInitials = (name) => {
-  if (!name) return "P";
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-};
-
 const sanitizeWhatsAppPhone = (phone) => {
   if (!phone) return "";
   let clean = String(phone).replace(/\D/g, "");
@@ -62,7 +55,7 @@ const sanitizeWhatsAppPhone = (phone) => {
 };
 
 const SubComponentWrapper = ({ children, title, subtitle, eyebrow = "Panel de Administración", action }) => (
-  <div className="flex-1 flex flex-col w-full min-w-0 max-w-full text-[#0B1929] bg-white md:bg-[#F7F9FC]">
+  <div className="flex-1 min-h-full flex flex-col w-full min-w-0 max-w-full text-[#0B1929] bg-white md:bg-[#F7F9FC]">
     {title && (
       <div className="px-4 md:px-8 py-3 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex items-center justify-between gap-2 md:gap-4 shrink-0 min-w-0 max-w-full">
         <div className="min-w-0">
@@ -1904,7 +1897,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       )}
 
       {!isCivil && (role !== "staff" || staffModules.includes("agenda")) && (tab === "agenda" || visitedTabs.has("agenda")) && (
-        <div className={tab === "agenda" ? "flex-1 flex flex-col bg-white md:bg-[#F7F9FC]" : "hidden"}>
+        <div className={tab === "agenda" ? "flex-1 min-h-full flex flex-col bg-white md:bg-[#F7F9FC]" : "hidden"}>
           <SubComponentWrapper title="Agenda y Disponibilidad" subtitle="Gestiona tus citas programadas y horarios de atención">
             <AgendaAdmin setMsg={setMsg} profileId={clinicOwnerId} clientes={clientes}/>
           </SubComponentWrapper>

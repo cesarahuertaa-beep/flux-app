@@ -6,6 +6,8 @@ import { ListSkeleton } from "../ui/Skeleton";
 import { useBackButton } from"../../lib/backButtonHandler";
 import { ConfirmModal } from "../ui/ConfirmModal";
 import { CustomSelect } from "../ui/CustomSelect";
+import { CachedImage } from "../../lib/mediaCache";
+import { formatShortName, getInitials } from "../../utils/helpers";
 import {
   Calendar,
   Clock,
@@ -28,7 +30,7 @@ import {
 
 // ── UI Components (Tailwind Light Theme) ──────────────────────────────────────
 const Tag = ({ children, className ="" }) => (
-  <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md border ${className}`}>
+  <span className={`inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[11px] sm:text-xs font-semibold rounded-md border ${className}`}>
     {children}
   </span>
 );
@@ -275,7 +277,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   const myId = profileId || getProfileId();
   const _peekCitas = myId ? dbPeek(`citas?nutriologo_id=eq.${myId}&order=fecha_hora.desc&select=id,cliente_id,fecha_hora,modalidad,estado,motivo_rechazo,created_at`) : null;
   const _peekDisp = myId ? dbPeek(`disponibilidad?nutriologo_id=eq.${myId}&order=dia_semana.asc,hora_inicio.asc`) : null;
-  const _peekClis = myId ? (dbPeek(`clientes?nutriologo_id=eq.${myId}&select=id,auth_id,nombre,email,telefono,objetivo&order=nombre.asc`) || dbPeek(`clientes?nutriologo_id=eq.${myId}&order=created_at.asc`)) : null;
+  const _peekClis = myId ? dbPeek(`clientes?nutriologo_id=eq.${myId}&order=created_at.asc`) : null;
 
   const [citas, setCitas]                   = useState(() => {
     if (!Array.isArray(_peekCitas)) return [];
@@ -406,13 +408,14 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   }, [myId]);
 
   const loadClientes = useCallback(async () => {
+    if (Array.isArray(clientesProp) && clientesProp.length > 0) return;
     try {
-      const rows = await dbGet(`clientes?nutriologo_id=eq.${myId}&select=id,auth_id,nombre,email,telefono,objetivo&order=nombre.asc`);
+      const rows = await dbGet(`clientes?nutriologo_id=eq.${myId}&order=nombre.asc`);
       if (Array.isArray(rows)) {
         setClientes(rows);
       }
     } catch { }
-  }, [myId]);
+  }, [myId, clientesProp]);
 
   const load = useCallback(async () => {
     if (!hasLoadedRef.current) setLoading(true);
@@ -737,8 +740,48 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   };
 
   // ── Helpers de render ──
-  const clienteNombre = (id) => clientes.find(c => c.id === id)?.nombre || "Cliente";
-  const clienteTelefono = (id) => clientes.find(c => c.id === id)?.telefono;
+  const clienteInfo = (id) => clientes.find(c => c.id === id) || null;
+  const clienteNombre = (id) => clienteInfo(id)?.nombre || "Cliente";
+  const clienteNombreCorto = (id) => {
+    const c = clienteInfo(id);
+    if (!c) return "Cliente";
+    return formatShortName(c.nombre, c.apellidos) || c.nombre || "Cliente";
+  };
+  const clienteTelefono = (id) => clienteInfo(id)?.telefono;
+
+  const getCitaWhatsAppMeta = (cita) => {
+    if (cita.estado === "pendiente") {
+      return { tipo: "confirmacion", label: "Confirmar WhatsApp", mobileLabel: "Confirmar", isActive: true };
+    }
+    if (cita.estado === "confirmada") {
+      return { tipo: "recordatorio", label: "Recordatorio WhatsApp", mobileLabel: "Recordar", isActive: true };
+    }
+    return { tipo: "seguimiento", label: "Contactar WhatsApp", mobileLabel: "WhatsApp", isActive: false };
+  };
+
+  const renderClienteAvatar = (cli, displayName, sizeCls = "w-11 h-11 rounded-2xl") => {
+    const avatarSrc = cli?.avatar_url || cli?.foto_url;
+    const initials = getInitials(cli?.nombre || displayName);
+    if (avatarSrc) {
+      return (
+        <CachedImage
+          src={avatarSrc}
+          alt={displayName}
+          className={`${sizeCls} object-cover border border-slate-200/80 shadow-2xs bg-[#F7F9FC] shrink-0`}
+          fallback={
+            <div className={`${sizeCls} bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] font-black text-xs tracking-wide shadow-2xs shrink-0`}>
+              {initials}
+            </div>
+          }
+        />
+      );
+    }
+    return (
+      <div className={`${sizeCls} bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] font-black text-xs tracking-wide shadow-2xs shrink-0`}>
+        {initials}
+      </div>
+    );
+  };
 
   const pacientesList = useMemo(() => {
     const list = Array.isArray(clientes) ? clientes : [];
@@ -780,19 +823,19 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
       const modTexto = isVirtual ? "Virtual" : "Presencial";
       const mapaUrl = !isVirtual ? myProfile?.mapa_url : null;
 
-      return `¡Hola ${primerNombre}! 👋 Te recordamos tu cita de nutrición ${diaTexto} a las ${hora} (${modTexto}).\n${mapaUrl ? `📍 Ubicación: ${mapaUrl}\n` : ''}Por favor confírmanos respondiendo a este mensaje si todo sigue en pie. ¡Saludos!`;
+      return `¡Hola ${primerNombre}! 👋 Te recordamos tu cita ${diaTexto} a las ${hora} (${modTexto}).\n${mapaUrl ? `📍 Ubicación: ${mapaUrl}\n` : ''}Por favor confírmanos respondiendo a este mensaje si todo sigue en pie. ¡Saludos!`;
     }
 
-    return `¡Hola ${primerNombre}! 👋 Te saluda ${remitente}. Paso a saludarte respecto a tu cita del ${dia} a las ${hora}. Quedo atento a tus comentarios.`;
+    return `¡Hola ${primerNombre}! 👋 Te saluda ${remitente}. Respecto a tu cita del ${dia} a las ${hora}, quedo atento por si gustas reagendar o revisar cualquier detalle.`;
   }, [clientes, myProfile]);
 
   const citasFiltradas = filtro === "todos" ? citas : citas.filter(c => c.estado === filtro);
 
   // ── Render ──
   return (
-    <div className="w-full pb-28 md:pb-8">
+    <div className="w-full flex-1 flex flex-col pb-28 md:pb-8 bg-white md:bg-transparent">
       {/* Top bar: Sub-tabs + Botón de acción */}
-      <div className="flex items-center gap-2 overflow-x-auto scroll-hide mb-3 md:mb-5 px-4 pt-1 md:px-0 md:pt-0 pb-0.5">
+      <div className="flex items-center justify-between gap-2 mb-3 md:mb-5 px-4 pt-1 md:px-0 md:pt-0 pb-0.5">
         <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl shrink-0">
           {[["citas","Citas"], ["horarios","Horarios"]].map(([k, lb]) => (
             <button key={k} onClick={() => setSubTab(k)} className={`
@@ -804,12 +847,21 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
           ))}
         </div>
 
+        <button
+          type="button"
+          onClick={() => (subTab === "citas" ? setShowNuevaCita(true) : abrirNuevoHorario())}
+          className="sm:hidden w-9 h-9 rounded-xl bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 flex items-center justify-center shrink-0 cursor-pointer transition-all"
+          title={subTab === "citas" ? "Agendar cita" : "Agregar horario"}
+        >
+          <Plus className="w-5 h-5 stroke-[2.5]" />
+        </button>
+
         {subTab === "citas" ? (
-          <Btn small grad onClick={() => setShowNuevaCita(true)} className="shrink-0 whitespace-nowrap">
+          <Btn small grad onClick={() => setShowNuevaCita(true)} className="hidden sm:inline-flex shrink-0 whitespace-nowrap">
             <Plus className="w-4 h-4" /> Agendar cita
           </Btn>
         ) : (
-          <Btn small grad onClick={abrirNuevoHorario} className="shrink-0 whitespace-nowrap">
+          <Btn small grad onClick={abrirNuevoHorario} className="hidden sm:inline-flex shrink-0 whitespace-nowrap">
             <Plus className="w-4 h-4" /> Agregar horario
           </Btn>
         )}
@@ -821,8 +873,8 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
         // ── Vista de Citas ──────────────────────────────────────────────────
         <div>
           {/* Barra de filtros horizontales con scroll de borde a borde en pantalla móvil */}
-          <div className="mb-4">
-            <div className="flex gap-2 overflow-x-auto scroll-hide pb-1 px-4 md:px-0">
+          <div className="mb-2 md:mb-4">
+            <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scroll-hide pb-1 px-4 md:px-0">
               {[
                 ["todos", `Todas (${citas.length})`],
                 ["pendiente", `Pendientes (${citas.filter(c => c.estado === "pendiente").length})`],
@@ -834,7 +886,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
                 <button
                   key={k}
                   onClick={() => setFiltro(k)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                  className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
                     filtro === k
                       ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
                       : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
@@ -855,87 +907,162 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
               {citasFiltradas.map((cita, i) => {
                 const estado = ESTADO_COLOR[cita.estado] || ESTADO_COLOR.cancelada;
                 const StateIcon = estado.Icon;
-                const tel = clienteTelefono(cita.cliente_id);
+                const cli = clienteInfo(cita.cliente_id);
+                const fullName = cli?.nombre || "Cliente";
+                const shortName = clienteNombreCorto(cita.cliente_id);
+                const tel = cli?.telefono;
+                const waMeta = getCitaWhatsAppMeta(cita);
+
+                const renderWaButton = (isMobile = false) => {
+                  if (!tel) return null;
+                  const waHref = `https://wa.me/${sanitizeWhatsAppPhone(tel)}?text=${encodeURIComponent(
+                    buildCitaWhatsAppMessage(cita, waMeta.tipo)
+                  )}`;
+                  const primaryTone =
+                    cita.estado === "pendiente"
+                      ? "bg-[#25D366] hover:bg-[#20bd5a] text-white border-transparent"
+                      : "bg-emerald-600 hover:bg-emerald-700 text-white border-transparent";
+                  const chevronTone =
+                    cita.estado === "pendiente"
+                      ? "bg-[#20bd5a] hover:bg-[#1caa50] text-white border-l border-white/20"
+                      : "bg-emerald-700 hover:bg-emerald-800 text-white border-l border-white/20";
+
+                  return (
+                    <div
+                      className={`inline-flex items-stretch overflow-hidden shrink-0 ${
+                        isMobile ? "h-6 rounded-lg shadow-2xs" : "h-8 rounded-xl shadow-xs"
+                      } ${waMeta.isActive ? "" : "border border-emerald-200 bg-emerald-50/80"}`}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <a
+                        href={waHref}
+                        target="_blank"
+                        rel="noreferrer"
+                        className={`inline-flex items-center gap-1 font-bold transition-colors whitespace-nowrap ${
+                          isMobile ? "text-[11px] px-2" : "text-xs px-3 gap-1.5"
+                        } ${
+                          waMeta.isActive
+                            ? primaryTone
+                            : "text-emerald-700 hover:bg-emerald-100/80"
+                        }`}
+                        title="Enviar mensaje por WhatsApp"
+                      >
+                        <MessageCircle className={isMobile ? "w-3 h-3 shrink-0" : "w-3.5 h-3.5 shrink-0"} />
+                        <span>{isMobile ? waMeta.mobileLabel : waMeta.label}</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedWaCita(cita)}
+                        className={`flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                          isMobile ? "w-5" : "w-8"
+                        } ${
+                          waMeta.isActive
+                            ? chevronTone
+                            : "text-emerald-700 hover:bg-emerald-100/80 border-l border-emerald-200"
+                        }`}
+                        title="Opciones de plantilla WhatsApp"
+                      >
+                        <ChevronDown className="w-3 h-3" />
+                      </button>
+                    </div>
+                  );
+                };
+
+                const actionButtons =
+                  cita.estado === "pendiente" ? (
+                    <>
+                      <Btn small grad onClick={() => confirmar(cita)} disabled={saving}>
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Confirmar
+                      </Btn>
+                      <Btn small outline danger onClick={() => { setModalRechazo(cita); setMotivoRechazo(""); }}>
+                        <XCircle className="w-3.5 h-3.5" /> Rechazar
+                      </Btn>
+                    </>
+                  ) : cita.estado === "confirmada" ? (
+                    <>
+                      <button onClick={() => marcarCompletada(cita)} disabled={saving} className="text-[11px] font-bold bg-slate-50 text-[var(--brand-primary)] border border-slate-200 hover:bg-slate-100 px-2.5 py-1 rounded-lg flex items-center gap-1 transition-colors cursor-pointer">
+                        <CheckCircle2 size={12} /> Completada
+                      </button>
+                      <button onClick={() => cancelar(cita)} disabled={saving} className="text-[11px] font-bold bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 px-2.5 py-1 rounded-lg flex items-center gap-1 transition-colors cursor-pointer">
+                        <Ban size={12} /> Cancelar
+                      </button>
+                    </>
+                  ) : null;
+
                 return (
-                  <div key={cita.id} className="animate-in bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] p-4 relative overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all" style={{ animationDelay: `${i * 0.04}s` }}>
-                    <div className="flex justify-between items-start flex-wrap gap-4">
-                      {/* Info izquierda */}
-                      <div>
-                        <div className="font-bold text-[15px] text-[#0B1929] mb-1">
-                          {clienteNombre(cita.cliente_id)}
+                  <div key={cita.id} className="animate-in bg-white rounded-none md:rounded-2xl border-b border-[#F1F5F9] last:border-b-0 md:border md:border-[#E2E8F0] px-4 py-2.5 md:p-4 relative overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all" style={{ animationDelay: `${i * 0.04}s` }}>
+                    {/* ── VISTA MÓVIL (Compacta homologada con Directorio) ── */}
+                    <div className="md:hidden flex items-start gap-3">
+                      {renderClienteAvatar(cli, shortName, "w-11 h-11 rounded-2xl")}
+
+                      <div className="flex-1 min-w-0 flex flex-col gap-1">
+                        <div className="flex items-center justify-between gap-2 min-w-0">
+                          <div className="font-semibold text-[15px] text-[#0B1929] leading-tight truncate" title={fullName}>
+                            {shortName}
+                          </div>
+                          {renderWaButton(true)}
                         </div>
-                        <div className="text-sm text-[#6B7A8D] mb-2 flex items-center gap-1.5">
-                          <Clock3 className="w-4 h-4" /> {fmtFechaHora(cita.fecha_hora)}
-                        </div>
-                        <div className="flex gap-2 flex-wrap items-center">
-                          <Tag className={`${estado.bg} ${estado.border} ${estado.text}`}>
-                            <StateIcon className="w-3.5 h-3.5" />
+
+                        <div className="flex items-center flex-wrap gap-1.5 text-[11px] text-[#6B7A8D]">
+                          <span className="inline-flex items-center gap-1 font-medium">
+                            <Clock3 className="w-3 h-3 shrink-0" /> {fmtFechaHora(cita.fecha_hora)}
+                          </span>
+                          <Tag className={`${estado.bg} ${estado.border} ${estado.text} !px-1.5 !py-0.2 !text-[10px] rounded-full`}>
+                            <StateIcon className="w-3 h-3" />
                             {estado.label}
                           </Tag>
-                          <Tag className="bg-slate-100 border-slate-200 text-slate-700">
-                            {cita.modalidad ==="virtual" ? <><Monitor className="w-3.5 h-3.5" /> Virtual</> : <><Building className="w-3.5 h-3.5" /> Presencial</>}
+                          <Tag className="bg-slate-50 border-slate-200 text-slate-600 !px-1.5 !py-0.2 !text-[10px] rounded-full">
+                            {cita.modalidad === "virtual" ? <><Monitor className="w-3 h-3" /> Virtual</> : <><Building className="w-3 h-3" /> Presencial</>}
                           </Tag>
-                          {tel && (
-                            <div className="inline-flex items-stretch h-9 rounded-xl overflow-hidden shadow-sm" onClick={e => e.stopPropagation()}>
-                              <a
-                                href={`https://wa.me/${sanitizeWhatsAppPhone(tel)}?text=${encodeURIComponent(
-                                  buildCitaWhatsAppMessage(cita, cita.estado === "pendiente" ? "confirmacion" : "recordatorio")
-                                )}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className={`inline-flex items-center gap-1.5 text-xs font-bold text-white px-3 transition-colors ${
-                                  cita.estado === "pendiente"
-                                    ? "bg-[#25D366] hover:bg-[#20bd5a]"
-                                    : "bg-emerald-600 hover:bg-emerald-700"
-                                }`}
-                                title="Enviar mensaje por WhatsApp a 1 clic"
-                              >
-                                <MessageCircle className="w-3.5 h-3.5 fill-white shrink-0" />
-                                <span>{cita.estado === "pendiente" ? "Confirmar WhatsApp" : "Recordatorio WhatsApp"}</span>
-                              </a>
-                              <button
-                                type="button"
-                                onClick={() => setSelectedWaCita(cita)}
-                                className={`w-9 flex items-center justify-center border-l border-white/20 transition-colors text-white shrink-0 ${
-                                  cita.estado === "pendiente" ? "bg-[#20bd5a] hover:bg-[#1caa50]" : "bg-emerald-700 hover:bg-emerald-800"
-                                }`}
-                                title="Opciones de plantilla WhatsApp"
-                              >
-                                <ChevronDown className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          )}
                         </div>
+
+                        {actionButtons && (
+                          <div className="flex gap-2 flex-wrap pt-1">
+                            {actionButtons}
+                          </div>
+                        )}
                         {cita.motivo_rechazo && (
-                          <div className="mt-3 text-xs text-red-700 bg-red-50 rounded-lg p-2.5 border border-red-100 font-medium">
+                          <div className="mt-1 text-[11px] text-red-700 bg-red-50 rounded-lg px-2.5 py-1.5 border border-red-100 font-medium">
                             Motivo: {cita.motivo_rechazo}
                           </div>
                         )}
                       </div>
+                    </div>
 
-                      {/* Acciones derecha */}
-                      <div className="flex gap-2 flex-wrap">
-                        {cita.estado ==="pendiente" && (
-                          <>
-                            <Btn small grad onClick={() => confirmar(cita)} disabled={saving}>
-                              <CheckCircle2 className="w-4 h-4" /> Confirmar
-                            </Btn>
-                            <Btn small outline danger onClick={() => { setModalRechazo(cita); setMotivoRechazo(""); }}>
-                              <XCircle className="w-4 h-4" /> Rechazar
-                            </Btn>
-                          </>
-                        )}
-                        {cita.estado ==="confirmada" && (
-                          <>
-                            <button onClick={() => marcarCompletada(cita)} disabled={saving} className="text-[11px] font-bold bg-slate-50 text-[var(--brand-primary)] border border-slate-200 hover:bg-slate-100 px-3 py-1.5 rounded-lg flex items-center gap-1 transition-colors">
-                              <CheckCircle2 size={12} /> Completada
-                            </button>
-                            <button onClick={() => cancelar(cita)} disabled={saving} className="text-[11px] font-bold bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 px-3 py-1.5 rounded-lg flex items-center gap-1 transition-colors">
-                              <Ban size={12} /> Cancelar
-                            </button>
-                          </>
-                        )}
+                    {/* ── VISTA ESCRITORIO ── */}
+                    <div className="hidden md:flex justify-between items-start gap-4">
+                      <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                        {renderClienteAvatar(cli, shortName, "w-11 h-11 rounded-2xl")}
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-[15px] text-[#0B1929] mb-1 truncate" title={fullName}>
+                            {shortName}
+                          </div>
+                          <div className="text-sm text-[#6B7A8D] mb-2 flex items-center gap-1.5">
+                            <Clock3 className="w-4 h-4 shrink-0" /> {fmtFechaHora(cita.fecha_hora)}
+                          </div>
+                          <div className="flex gap-2 flex-wrap items-center">
+                            <Tag className={`${estado.bg} ${estado.border} ${estado.text}`}>
+                              <StateIcon className="w-3.5 h-3.5" />
+                              {estado.label}
+                            </Tag>
+                            <Tag className="bg-slate-100 border-slate-200 text-slate-700">
+                              {cita.modalidad ==="virtual" ? <><Monitor className="w-3.5 h-3.5" /> Virtual</> : <><Building className="w-3.5 h-3.5" /> Presencial</>}
+                            </Tag>
+                            {renderWaButton(false)}
+                          </div>
+                          {cita.motivo_rechazo && (
+                            <div className="mt-2.5 text-xs text-red-700 bg-red-50 rounded-lg p-2.5 border border-red-100 font-medium">
+                              Motivo: {cita.motivo_rechazo}
+                            </div>
+                          )}
+                        </div>
                       </div>
+
+                      {actionButtons && (
+                        <div className="flex gap-2 flex-wrap shrink-0">
+                          {actionButtons}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -946,8 +1073,8 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
       ) : (
         // ── Vista de Horarios ───────────────────────────────────────────────
         <div>
-          <div className="mb-4 md:mb-5 px-4 md:px-0">
-            <h4 className="font-bold text-base text-[#0B1929]">Días y Bloques de Atención</h4>
+          <div className="mb-3 md:mb-5 px-4 md:px-0">
+            <h4 className="font-bold text-sm sm:text-base text-[#0B1929]">Días y Bloques de Atención</h4>
             <div className="text-xs text-[#6B7A8D]">
               Define los días y horas en que los clientes pueden solicitar una cita.
             </div>
@@ -964,7 +1091,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-0 md:gap-3">
               {disponibilidad.map(h => (
-                <div key={h.id} className="bg-white rounded-none md:rounded-xl border-b first:border-t md:first:border-t-0 md:border border-[#E2E8F0] p-4 flex items-center justify-between gap-3 shadow-none md:shadow-sm hover:shadow-md transition-shadow">
+                <div key={h.id} className="bg-white rounded-none md:rounded-xl border-b border-[#F1F5F9] last:border-b-0 md:border md:border-[#E2E8F0] px-4 py-3 md:p-4 flex items-center justify-between gap-3 shadow-none md:shadow-sm hover:shadow-md transition-shadow">
                   <div>
                     <div className="font-bold text-sm text-[#0B1929] mb-1 flex items-center gap-2">
                       <span>{DIAS_FULL[h.dia_semana]}</span>
@@ -995,7 +1122,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
       {modalRechazo && (
         <Modal title="Rechazar cita" onClose={() => setModalRechazo(null)}>
           <div className="text-sm text-[#6B7A8D] leading-relaxed">
-            Rechazando la cita de <strong className="text-[#0B1929]">{clienteNombre(modalRechazo.cliente_id)}</strong> el{" "}
+            Rechazando la cita de <strong className="text-[#0B1929]">{clienteNombreCorto(modalRechazo.cliente_id)}</strong> el{" "}
             <strong className="text-[#0B1929]">{fmtFechaHora(modalRechazo.fecha_hora)}</strong>.
             <br/>El cliente verá el motivo en su aplicación.
           </div>
@@ -1120,7 +1247,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
               onChange={val => setNuevaCitaForm(p => ({ ...p, cliente_id: val }))}
               options={pacientesList.map(c => ({
                 value: c.id,
-                label: `${c.nombre} (${c.email || c.telefono || "Sin contacto"})`
+                label: `${formatShortName(c.nombre, c.apellidos)} (${c.telefono || c.email || "Sin contacto"})`
               }))}
               placeholder="Seleccionar paciente..."
             />
@@ -1130,7 +1257,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
               <input
                 type="date"
                 value={nuevaCitaForm.fecha}
-                min={new Date().toISOString().split("T")[0]}
+                min={new Date().toLocaleDateString("en-CA")}
                 onChange={e => setNuevaCitaForm(p => ({ ...p, fecha: e.target.value }))}
                 className="w-full bg-white border border-[#E2E8F0] rounded-xl px-3.5 py-2 text-[13px] font-medium text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)]"
               />
@@ -1186,7 +1313,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
               <div>
                 <h3 className="font-bold text-lg text-[#0B1929] flex items-center gap-2" style={{ fontFamily: "DM Sans" }}>
                   <MessageCircle className="w-5 h-5 text-[#25D366] fill-[#25D366]" />
-                  Mensajes de Cita — {clienteNombre(selectedWaCita.cliente_id)?.split(" ")[0]}
+                  Mensajes de Cita — {clienteNombreCorto(selectedWaCita.cliente_id)}
                 </h3>
                 <p className="text-xs text-[#6B7A8D] mt-0.5">
                   {fmtFechaHora(selectedWaCita.fecha_hora)} • {selectedWaCita.modalidad === "virtual" ? "Virtual" : "Presencial"} • {clienteTelefono(selectedWaCita.cliente_id) ? `WhatsApp: ${clienteTelefono(selectedWaCita.cliente_id)}` : "Sin teléfono"}
