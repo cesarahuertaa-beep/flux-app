@@ -1211,7 +1211,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
   useEffect(() => {
     const onExpUpdated = () => {
-      setClientes(prev => [...prev]);
+      loadClientes({ silent: true, forceFresh: true });
     };
     window.addEventListener("flux:expediente-updated", onExpUpdated);
 
@@ -1225,7 +1225,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       window.removeEventListener("flux:expediente-updated", onExpUpdated);
       window.removeEventListener("flux:profile-updated", onProfileUpd);
     };
-  }, []);
+  }, [loadClientes]);
 
   const activeCount = clientes.filter(c => c.activo).length;
   const inactivosCount = clientes.filter(c => c.activo && getPatientRetention(c).isInactivo).length;

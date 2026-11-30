@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { dbPeek, dbGet, dbPost, dbPatch, dbDel, getProfileId } from"../../lib/supabase";
+import { dbPeek, dbGet, dbGetFresh, dbPost, dbPatch, dbDel, getProfileId } from"../../lib/supabase";
 import { useBrand } from"../BrandContext";
 import { ListSkeleton } from "../ui/Skeleton";
 import { useBackButton } from"../../lib/backButtonHandler";
@@ -298,7 +298,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   });
 
   useEffect(() => {
-    if (Array.isArray(clientesProp) && clientesProp.length > 0) {
+    if (Array.isArray(clientesProp)) {
       setClientes(clientesProp);
     }
   }, [clientesProp]);
@@ -408,12 +408,25 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
     } catch { }
   }, [myId]);
 
-  const loadClientes = useCallback(async () => {
-    if (Array.isArray(clientesProp) && clientesProp.length > 0) return;
+  const loadClientes = useCallback(async ({ forceFresh = false } = {}) => {
+    if (!myId) return;
+    if (!forceFresh && Array.isArray(clientesProp) && clientesProp.length > 0) return;
     try {
-      const rows = await dbGet(`clientes?nutriologo_id=eq.${myId}&order=nombre.asc`);
+      const fetcher = forceFresh ? dbGetFresh : dbGet;
+      const rows = await fetcher(`clientes?nutriologo_id=eq.${myId}&order=nombre.asc`);
       if (Array.isArray(rows)) {
-        setClientes(rows);
+        setClientes((prev) => {
+          if (!Array.isArray(clientesProp) || clientesProp.length === 0) return rows;
+          const byId = new Map(rows.map((r) => [r.id, r]));
+          const merged = prev
+            .filter((p) => p.nutriologo_id !== myId || byId.has(p.id))
+            .map((p) => (byId.has(p.id) ? { ...p, ...byId.get(p.id) } : p));
+          const existingIds = new Set(merged.map((p) => p.id));
+          rows.forEach((r) => {
+            if (!existingIds.has(r.id)) merged.push(r);
+          });
+          return merged;
+        });
       }
     } catch { }
   }, [myId, clientesProp]);
@@ -426,6 +439,12 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   }, [loadCitas, loadDisponibilidad, loadClientes, loadProfile]);
 
   useEffect(() => {
+    if (showNuevaCita) {
+      loadClientes({ forceFresh: true });
+    }
+  }, [showNuevaCita, loadClientes]);
+
+  useEffect(() => {
     load();
     let timer = null;
     const onCacheUpdated = (ev) => {
@@ -436,20 +455,23 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
         if (!table || table === "*") {
           loadCitas();
           loadDisponibilidad();
-          loadClientes();
+          loadClientes({ forceFresh: true });
           loadProfile();
         } else if (table === "citas") loadCitas();
         else if (table === "disponibilidad") loadDisponibilidad();
-        else if (table === "clientes") loadClientes();
+        else if (table === "clientes") loadClientes({ forceFresh: true });
         else if (table === "profiles") loadProfile();
       }, 250);
     };
+    const onExpedienteUpdated = () => loadClientes({ forceFresh: true });
     window.addEventListener("flux:cache-updated", onCacheUpdated);
     window.addEventListener("flux:synced", onCacheUpdated);
+    window.addEventListener("flux:expediente-updated", onExpedienteUpdated);
     return () => {
       if (timer) clearTimeout(timer);
       window.removeEventListener("flux:cache-updated", onCacheUpdated);
       window.removeEventListener("flux:synced", onCacheUpdated);
+      window.removeEventListener("flux:expediente-updated", onExpedienteUpdated);
     };
   }, [load, loadCitas, loadDisponibilidad, loadClientes, loadProfile]);
 
@@ -787,15 +809,24 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   const pacientesList = useMemo(() => {
     const list = Array.isArray(clientes) ? clientes : [];
     const myEmailNorm = (myProfile?.email || getJwtEmail()).trim().toLowerCase();
-    return list.filter(c => {
-      if (!c) return false;
-      // Excluir al propio especialista / nutriólogo (atleta sombra o cuenta personal)
-      if (c.auth_id && c.auth_id === myId) return false;
-      if (c.id === myId) return false;
-      if (c.objetivo === "Mi entrenamiento personal") return false;
-      if (myEmailNorm && (c.email || "").trim().toLowerCase() === myEmailNorm) return false;
-      return true;
-    });
+    return list
+      .filter(c => {
+        if (!c) return false;
+        // Mostrar estrictamente solo pacientes asignados a este especialista / clínica
+        if (myId && c.nutriologo_id !== myId) return false;
+        // Excluir al propio especialista / nutriólogo (atleta sombra o cuenta personal)
+        if (c.auth_id && c.auth_id === myId) return false;
+        if (c.id === myId) return false;
+        if (c.objetivo === "Mi entrenamiento personal") return false;
+        if (myEmailNorm && (c.email || "").trim().toLowerCase() === myEmailNorm) return false;
+        return true;
+      })
+      .sort((a, b) =>
+        formatShortName(a.nombre, a.apellidos).localeCompare(
+          formatShortName(b.nombre, b.apellidos),
+          "es"
+        )
+      );
   }, [clientes, myId, myProfile?.email]);
 
   const buildCitaWhatsAppMessage = useCallback((cita, tipo = "confirmacion") => {
