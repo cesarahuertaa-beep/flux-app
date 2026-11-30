@@ -933,7 +933,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
                   return (
                     <div
                       className={`inline-flex items-stretch overflow-hidden shrink-0 ${
-                        isMobile ? "h-6 rounded-lg shadow-2xs" : "h-8 rounded-xl shadow-xs"
+                        isMobile ? "h-6 rounded-lg shadow-2xs" : "h-7 rounded-lg shadow-2xs"
                       } ${waMeta.isActive ? "" : "border border-emerald-200 bg-emerald-50/80"}`}
                       onClick={(e) => e.stopPropagation()}
                     >
@@ -942,7 +942,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
                         target="_blank"
                         rel="noreferrer"
                         className={`inline-flex items-center gap-1 font-bold transition-colors whitespace-nowrap ${
-                          isMobile ? "text-[11px] px-2" : "text-xs px-3 gap-1.5"
+                          isMobile ? "text-[11px] px-2" : "text-xs px-2.5 gap-1.5"
                         } ${
                           waMeta.isActive
                             ? primaryTone
@@ -957,7 +957,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
                         type="button"
                         onClick={() => setSelectedWaCita(cita)}
                         className={`flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
-                          isMobile ? "w-5" : "w-8"
+                          isMobile ? "w-5" : "w-7"
                         } ${
                           waMeta.isActive
                             ? chevronTone
@@ -1033,36 +1033,43 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
                     </div>
 
                     {/* ── VISTA ESCRITORIO ── */}
-                    <div className="hidden md:flex justify-between items-start gap-4">
-                      <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                        {renderClienteAvatar(cli, shortName, "w-11 h-11 rounded-2xl")}
-                        <div className="min-w-0 flex-1">
-                          <div className="font-bold text-[15px] text-[#0B1929] mb-1 truncate" title={fullName}>
-                            {shortName}
-                          </div>
-                          <div className="text-sm text-[#6B7A8D] mb-2 flex items-center gap-1.5">
-                            <Clock3 className="w-4 h-4 shrink-0" /> {fmtFechaHora(cita.fecha_hora)}
-                          </div>
-                          <div className="flex gap-2 flex-wrap items-center">
-                            <Tag className={`${estado.bg} ${estado.border} ${estado.text}`}>
-                              <StateIcon className="w-3.5 h-3.5" />
-                              {estado.label}
-                            </Tag>
-                            <Tag className="bg-slate-100 border-slate-200 text-slate-700">
-                              {cita.modalidad ==="virtual" ? <><Monitor className="w-3.5 h-3.5" /> Virtual</> : <><Building className="w-3.5 h-3.5" /> Presencial</>}
-                            </Tag>
-                            {renderWaButton(false)}
-                          </div>
-                          {cita.motivo_rechazo && (
-                            <div className="mt-2.5 text-xs text-red-700 bg-red-50 rounded-lg p-2.5 border border-red-100 font-medium">
-                              Motivo: {cita.motivo_rechazo}
+                    <div className="hidden md:flex items-center justify-between gap-4">
+                      <div className="flex items-stretch gap-4 min-w-0 flex-1">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          {renderClienteAvatar(cli, shortName, "w-12 h-12 rounded-2xl")}
+                          <div className="flex flex-col gap-1.5 min-w-0">
+                            <div className="flex items-center gap-2.5 flex-wrap">
+                              <span className="font-bold text-[15px] text-[#0B1929] leading-tight truncate" title={fullName}>
+                                {shortName}
+                              </span>
+                              {renderWaButton(false)}
+                              <Tag className={`${estado.bg} ${estado.border} ${estado.text}`}>
+                                <StateIcon className="w-3.5 h-3.5" />
+                                {estado.label}
+                              </Tag>
                             </div>
-                          )}
+                            <div className="flex items-center gap-2.5 flex-wrap text-sm text-[#6B7A8D]">
+                              <span className="inline-flex items-center gap-1.5">
+                                <Clock3 className="w-4 h-4 shrink-0" /> {fmtFechaHora(cita.fecha_hora)}
+                              </span>
+                              <Tag className="bg-slate-100 border-slate-200 text-slate-700">
+                                {cita.modalidad === "virtual" ? <><Monitor className="w-3.5 h-3.5" /> Virtual</> : <><Building className="w-3.5 h-3.5" /> Presencial</>}
+                              </Tag>
+                            </div>
+                          </div>
                         </div>
+
+                        {cita.motivo_rechazo && (
+                          <div className="self-stretch flex items-center text-xs text-red-700 bg-red-50 rounded-xl px-3.5 py-2 border border-red-100 font-medium max-w-xs">
+                            <span className="line-clamp-2" title={`Motivo: ${cita.motivo_rechazo}`}>
+                              Motivo: {cita.motivo_rechazo}
+                            </span>
+                          </div>
+                        )}
                       </div>
 
                       {actionButtons && (
-                        <div className="flex gap-2 flex-wrap shrink-0">
+                        <div className="flex gap-2 flex-wrap shrink-0 items-center">
                           {actionButtons}
                         </div>
                       )}
