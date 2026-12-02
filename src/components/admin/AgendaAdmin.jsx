@@ -1020,12 +1020,12 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   // ── Render ──
   return (
     <div className="w-full flex-1 flex flex-col pb-28 md:pb-8 bg-white md:bg-transparent">
-      {/* Top bar: Sub-tabs + Botón de acción */}
+      {/* Top bar: Sub-tabs + Botón de acción (altura estandarizada 42px con Directorio y Mis Plantillas) */}
       <div className="flex items-center justify-between gap-2 mb-3 md:mb-5 px-4 pt-1 md:px-0 md:pt-0 pb-0.5">
-        <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl shrink-0">
+        <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl shrink-0 h-[42px] items-stretch">
           {[["citas","Citas"], ["horarios","Horarios"]].map(([k, lb]) => (
             <button key={k} onClick={() => setSubTab(k)} className={`
-              px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap
+              px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center
               ${subTab === k ? "bg-white text-[var(--brand-primary)] shadow-sm" : "text-[#6B7A8D] hover:text-[#0B1929]"}
             `}>
               {lb}
@@ -1036,10 +1036,11 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
         <button
           type="button"
           onClick={() => (subTab === "citas" ? abrirNuevaCita() : abrirNuevoHorario())}
-          className="sm:hidden w-9 h-9 rounded-xl bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 flex items-center justify-center shrink-0 cursor-pointer transition-all"
+          className="sm:hidden w-[42px] h-[42px] rounded-xl bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 active:scale-95 flex items-center justify-center shrink-0 cursor-pointer transition-all"
           title={subTab === "citas" ? "Agendar cita" : "Agregar horario"}
+          aria-label={subTab === "citas" ? "Agendar cita" : "Agregar horario"}
         >
-          <Plus className="w-5 h-5 stroke-[2.5]" />
+          <Plus size={18} strokeWidth={2.5} />
         </button>
 
         <div className="hidden sm:block shrink-0">
