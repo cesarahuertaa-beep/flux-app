@@ -6,7 +6,7 @@ import {
   Plus,
   Search,
   X,
-  Edit3,
+  Pencil,
   Copy,
   Trash2,
   CheckCircle2,
@@ -25,13 +25,6 @@ import {
   generateTemplateId,
   summarizeTemplate,
 } from "../../lib/plantillasStore";
-
-const formatShortDate = (iso) => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
-};
 
 export function MisPlantillas({ biblioteca, profileId, setMsg }) {
   const creatorId = resolvePlantillasCreatorId(profileId);
@@ -112,30 +105,7 @@ export function MisPlantillas({ biblioteca, profileId, setMsg }) {
     setEditingState({ type: activeType, template: draft });
   };
 
-  const handleOpenOrEdit = async (tpl) => {
-    const isCustom = tpl?.isDefault !== true && !String(tpl?.id || "").startsWith("base_");
-    if (!isCustom) {
-      const cloned = {
-        ...createEmptyTemplateDraft({ type: activeType, creatorId }),
-        ...tpl,
-        id: generateTemplateId(activeType),
-        nombre: `${tpl.nombre || "Plantilla"} (Personal)`,
-        creatorId,
-        isDefault: false,
-        isCustom: true,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-      const nextList = await upsertUserTemplate({
-        type: activeType,
-        creatorId,
-        profileId,
-        template: cloned,
-      });
-      setTemplatesByType((prev) => ({ ...prev, [activeType]: nextList }));
-      setEditingState({ type: activeType, template: cloned });
-      return;
-    }
+  const handleOpenOrEdit = (tpl) => {
     setEditingState({ type: activeType, template: tpl });
   };
 
@@ -342,8 +312,6 @@ export function MisPlantillas({ biblioteca, profileId, setMsg }) {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-0 md:gap-4">
             {filteredList.map((tpl) => {
               const summary = summarizeTemplate(tpl, activeType);
-              const isCustom = tpl?.isDefault !== true && !String(tpl?.id || "").startsWith("base_");
-              const dateLabel = formatShortDate(tpl.updated_at || tpl.updatedAt || tpl.created_at || tpl.createdAt);
 
               const mobileSummaryParts = [
                 `${summary.totalItems} ${summary.unitLabel}`,
@@ -361,24 +329,13 @@ export function MisPlantillas({ biblioteca, profileId, setMsg }) {
                   onClick={() => handleOpenOrEdit(tpl)}
                   className="group bg-white rounded-none md:rounded-2xl border-b border-[#F1F5F9] last:border-b-0 md:border md:border-[#E2E8F0] hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all flex flex-col justify-between shadow-none md:shadow-xs cursor-pointer relative overflow-hidden"
                 >
-                  {/* ── VISTA MÓVIL (Compacta 2 filas, ancho completo sin ícono redundante) ── */}
+                  {/* ── VISTA MÓVIL (Compacta 2 filas, ancho completo sin badges redundantes) ── */}
                   <div className="md:hidden px-4 py-2.5 flex items-center gap-2">
                     <div className="flex-1 min-w-0 flex flex-col gap-1">
                       <div className="flex items-center justify-between gap-2 min-w-0">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <h3 className="font-semibold text-[15px] text-[#0B1929] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors">
-                            {tpl.nombre}
-                          </h3>
-                          {isCustom ? (
-                            <span className="text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200/60 px-1.5 py-0.2 rounded-full shrink-0">
-                              Personal
-                            </span>
-                          ) : (
-                            <span className="text-[10px] font-bold bg-[#F0F4FA] text-[#6B7A8D] border border-[#E2E8F0] px-1.5 py-0.2 rounded-full shrink-0">
-                              Base
-                            </span>
-                          )}
-                        </div>
+                        <h3 className="font-semibold text-[15px] text-[#0B1929] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors min-w-0">
+                          {tpl.nombre}
+                        </h3>
                         <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
@@ -389,17 +346,15 @@ export function MisPlantillas({ biblioteca, profileId, setMsg }) {
                           >
                             <Copy className="w-3.5 h-3.5" />
                           </button>
-                          {isCustom && (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteTpl(tpl)}
-                              className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors cursor-pointer"
-                              title="Eliminar plantilla"
-                              aria-label="Eliminar plantilla"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteTpl(tpl)}
+                            className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors cursor-pointer"
+                            title="Eliminar plantilla"
+                            aria-label="Eliminar plantilla"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
 
@@ -411,7 +366,7 @@ export function MisPlantillas({ biblioteca, profileId, setMsg }) {
 
                   {/* ── VISTA ESCRITORIO ── */}
                   <div className="hidden md:flex p-5 flex-1 flex-col justify-between gap-3">
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <h3 className="font-bold text-[15px] sm:text-base text-[#0B1929] group-hover:text-[var(--brand-primary)] transition-colors line-clamp-1">
@@ -425,15 +380,38 @@ export function MisPlantillas({ biblioteca, profileId, setMsg }) {
                             </p>
                           )}
                         </div>
-                        {isCustom ? (
-                          <span className="text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200/60 px-2 py-0.5 rounded-full shrink-0">
-                            Personal
-                          </span>
-                        ) : (
-                          <span className="text-[10px] font-bold bg-[#F0F4FA] text-[#6B7A8D] border border-[#E2E8F0] px-2 py-0.5 rounded-full shrink-0">
-                            Base FLUX
-                          </span>
-                        )}
+                        <div
+                          className="flex items-center gap-1 shrink-0"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={(e) => handleDuplicate(tpl, e)}
+                            className="w-8 h-8 rounded-full text-[#6B7A8D] hover:text-[#0B1929] hover:bg-[#F0F4FA] flex items-center justify-center transition-colors cursor-pointer"
+                            title="Duplicar plantilla"
+                            aria-label="Duplicar plantilla"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteTpl(tpl)}
+                            className="w-8 h-8 rounded-full text-[#94A3B8] hover:text-red-500 hover:bg-red-50 flex items-center justify-center transition-colors cursor-pointer"
+                            title="Eliminar plantilla"
+                            aria-label="Eliminar plantilla"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenOrEdit(tpl)}
+                            className="w-9 h-9 rounded-full bg-white border border-[#E2E8F0] text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:border-[var(--brand-primary)]/40 hover:bg-blue-50/50 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                            title="Editar plantilla"
+                            aria-label="Editar plantilla"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
 
                       {/* Badges de Información / Macros / Series */}
@@ -471,46 +449,6 @@ export function MisPlantillas({ biblioteca, profileId, setMsg }) {
                             ))}
                           </>
                         )}
-                      </div>
-                    </div>
-
-                    {/* Footer de la tarjeta */}
-                    <div
-                      className="pt-3 border-t border-[#F0F4FA] flex items-center justify-between gap-2"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <span className="text-[11px] text-[#9BA5B0] truncate">
-                        {dateLabel ? `Act. ${dateLabel}` : "Lista para usar"}
-                      </span>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => handleDuplicate(tpl, e)}
-                          className="p-2 rounded-xl text-[#6B7A8D] hover:text-[#0B1929] hover:bg-[#F0F4FA] border border-transparent hover:border-[#E2E8F0] transition-colors cursor-pointer"
-                          title="Duplicar plantilla"
-                          aria-label="Duplicar plantilla"
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                        </button>
-                        {isCustom && (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteTpl(tpl)}
-                            className="p-2 rounded-xl text-gray-400 hover:text-red-500 hover:bg-red-50 border border-transparent hover:border-red-100 transition-colors cursor-pointer"
-                            title="Eliminar plantilla"
-                            aria-label="Eliminar plantilla"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleOpenOrEdit(tpl)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 text-[var(--brand-primary)] hover:bg-[var(--brand-primary)] hover:text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                          <span>{isCustom ? "Abrir" : "Editar copia"}</span>
-                        </button>
                       </div>
                     </div>
                   </div>
