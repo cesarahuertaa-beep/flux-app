@@ -1021,7 +1021,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   return (
     <div className="w-full flex-1 flex flex-col pb-28 md:pb-8 bg-white md:bg-transparent">
       {/* Top bar: Sub-tabs + Botón de acción (altura estandarizada 42px con Directorio y Mis Plantillas) */}
-      <div className="flex items-center justify-between gap-2 mb-3 md:mb-5 px-4 pt-1 md:px-0 md:pt-0 pb-0.5">
+      <div className="flex items-center justify-between gap-2 mb-2.5 md:mb-5 px-4 md:px-0">
         <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl shrink-0 h-[42px] items-stretch">
           {[["citas","Citas"], ["horarios","Horarios"]].map(([k, lb]) => (
             <button key={k} onClick={() => setSubTab(k)} className={`
