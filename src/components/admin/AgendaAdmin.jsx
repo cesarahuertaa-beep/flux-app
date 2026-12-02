@@ -25,7 +25,9 @@ import {
   MapPin,
   Edit2,
   X,
-  Check
+  Check,
+  Lock,
+  AlertCircle
 } from"lucide-react";
 
 // ── UI Components (Tailwind Light Theme) ──────────────────────────────────────
@@ -276,7 +278,10 @@ const getJwtEmail = () => {
 // ── Componente principal ─────────────────────────────────────────────────────
 export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   const myId = profileId || getProfileId();
-  const _peekCitas = myId ? dbPeek(`citas?nutriologo_id=eq.${myId}&order=fecha_hora.desc&select=id,cliente_id,fecha_hora,modalidad,estado,motivo_rechazo,created_at`) : null;
+  const _peekCitas = myId
+    ? (dbPeek(`citas?nutriologo_id=eq.${myId}&order=fecha_hora.desc&select=id,cliente_id,fecha_hora,modalidad,estado,motivo_rechazo,duracion_minutos,created_at`) ||
+       dbPeek(`citas?nutriologo_id=eq.${myId}&order=fecha_hora.desc&select=id,cliente_id,fecha_hora,modalidad,estado,motivo_rechazo,created_at`))
+    : null;
   const _peekDisp = myId ? dbPeek(`disponibilidad?nutriologo_id=eq.${myId}&order=dia_semana.asc,hora_inicio.asc`) : null;
   const _peekClis = myId ? dbPeek(`clientes?nutriologo_id=eq.${myId}&order=created_at.asc`) : null;
 
@@ -318,10 +323,13 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   const [duracionGlobal, setDuracionGlobal] = useState(60);
   const [savingDuracion, setSavingDuracion] = useState(false);
   const [showNuevaCita, setShowNuevaCita]   = useState(false);
+  const [allowOutsideHours, setAllowOutsideHours] = useState(false);
+  const [nuevaCitaError, setNuevaCitaError] = useState("");
+  const [horarioError, setHorarioError]     = useState("");
   const [nuevaCitaForm, setNuevaCitaForm]   = useState({
     cliente_id: "",
     fecha: "",
-    hora: "10:00",
+    hora: "",
     modalidad: "presencial",
     duracion_minutos: 60,
   });
@@ -365,10 +373,15 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
     }
   }, [myId]);
 
-  const loadCitas = useCallback(async () => {
+  const loadCitas = useCallback(async ({ forceFresh = false } = {}) => {
     try {
-      const rows = await dbGet(
-        `citas?nutriologo_id=eq.${myId}&order=fecha_hora.desc&select=id,cliente_id,fecha_hora,modalidad,estado,motivo_rechazo,created_at`
+      const fetcher = forceFresh ? dbGetFresh : dbGet;
+      const rows = await fetcher(
+        `citas?nutriologo_id=eq.${myId}&order=fecha_hora.desc&select=id,cliente_id,fecha_hora,modalidad,estado,motivo_rechazo,duracion_minutos,created_at`
+      ).catch(() =>
+        fetcher(
+          `citas?nutriologo_id=eq.${myId}&order=fecha_hora.desc&select=id,cliente_id,fecha_hora,modalidad,estado,motivo_rechazo,created_at`
+        )
       );
       
       const now = new Date();
@@ -383,10 +396,11 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
               dbPatch(`citas?id=eq.${cita.id}`, { estado: 'cancelada' }).catch(console.error);
             }
           }
-          // Si la cita estaba confirmada y ya transcurrió al menos 1 hora desde su inicio, pasa a completada
+          // Si la cita estaba confirmada y ya transcurrió su duración desde el inicio, pasa a completada
           else if (cita.estado === 'confirmada') {
-            const diffHours = (now - citaTime) / (1000 * 60 * 60);
-            if (diffHours >= 1) {
+            const diffMinutes = (now - citaTime) / (1000 * 60);
+            const dur = Number(cita.duracion_minutos) || duracionGlobal || 60;
+            if (diffMinutes >= dur) {
               cita.estado = 'completada';
               if (!autoCompletedIdsRef.current.has(cita.id)) {
                 autoCompletedIdsRef.current.add(cita.id);
@@ -399,7 +413,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
       
       setCitas(rows);
     } catch { }
-  }, [myId]);
+  }, [myId, duracionGlobal]);
 
   const loadDisponibilidad = useCallback(async () => {
     try {
@@ -441,8 +455,9 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   useEffect(() => {
     if (showNuevaCita) {
       loadClientes({ forceFresh: true });
+      loadCitas({ forceFresh: true });
     }
-  }, [showNuevaCita, loadClientes]);
+  }, [showNuevaCita, loadClientes, loadCitas]);
 
   useEffect(() => {
     load();
@@ -570,6 +585,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
 
   const abrirNuevoHorario = () => {
     setEditingHorarioId(null);
+    setHorarioError("");
     setHorarioForm({
       dia_semana: 1,
       dias_semana: [1, 2, 3, 4, 5],
@@ -582,6 +598,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
 
   const abrirEditarHorario = (h) => {
     setEditingHorarioId(h.id);
+    setHorarioError("");
     setHorarioForm({
       dia_semana: h.dia_semana,
       dias_semana: [h.dia_semana],
@@ -592,16 +609,53 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
     setShowHorario(true);
   };
 
+  const abrirNuevaCita = () => {
+    setNuevaCitaError("");
+    setAllowOutsideHours(false);
+    setNuevaCitaForm({
+      cliente_id: "",
+      fecha: "",
+      hora: "",
+      modalidad: "presencial",
+      duracion_minutos: duracionGlobal || 60,
+    });
+    setShowNuevaCita(true);
+  };
+
   const guardarHorario = async () => {
+    setHorarioError("");
     if (horarioForm.hora_inicio >= horarioForm.hora_fin) {
-      setMsg("❌ La hora de fin debe ser posterior a la hora de inicio");
+      const errText = "La hora de fin debe ser posterior a la hora de inicio.";
+      setHorarioError(errText);
+      setMsg("❌ " + errText);
       return;
     }
 
     const dias = editingHorarioId ? [Number(horarioForm.dia_semana)] : (horarioForm.dias_semana || []);
     if (!dias || dias.length === 0) {
-      setMsg("⚠️ Selecciona al menos un día de la semana");
+      const errText = "Selecciona al menos un día de la semana.";
+      setHorarioError(errText);
+      setMsg("⚠️ " + errText);
       return;
+    }
+
+    // Validar que no se traslape con bloques existentes en los mismos días
+    for (const d of dias) {
+      const overlap = (disponibilidad || []).find((h) => {
+        if (editingHorarioId && String(h.id) === String(editingHorarioId)) return false;
+        if (Number(h.dia_semana) !== Number(d)) return false;
+        const existIni = (h.hora_inicio || "").slice(0, 5);
+        const existFin = (h.hora_fin || "").slice(0, 5);
+        return horarioForm.hora_inicio < existFin && horarioForm.hora_fin > existIni;
+      });
+      if (overlap) {
+        const existIni = (overlap.hora_inicio || "").slice(0, 5);
+        const existFin = (overlap.hora_fin || "").slice(0, 5);
+        const errText = `Este horario se traslapa con el bloque existente de ${DIAS_FULL[Number(d)]} (${existIni} – ${existFin}).`;
+        setHorarioError(errText);
+        setMsg("⚠️ " + errText);
+        return;
+      }
     }
 
     setSaving(true);
@@ -668,19 +722,37 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   };
 
   const crearCitaManual = async () => {
-    if (!nuevaCitaForm.cliente_id || !nuevaCitaForm.fecha) {
-      setMsg("Selecciona un paciente y una fecha");
+    setNuevaCitaError("");
+    if (!nuevaCitaForm.cliente_id || !nuevaCitaForm.fecha || !nuevaCitaForm.hora) {
+      const errText = "Selecciona paciente, fecha y horario disponible.";
+      setNuevaCitaError(errText);
+      setMsg("⚠️ " + errText);
       return;
     }
     const [y, mo, dDay] = nuevaCitaForm.fecha.split("-").map(Number);
-    const [h, m] = (nuevaCitaForm.hora || "10:00").split(":").map(Number);
+    const [h, m] = nuevaCitaForm.hora.split(":").map(Number);
     const startObj = new Date(y, mo - 1, dDay, h, m, 0);
     const fechaHora = startObj.toISOString();
     const durMin = Number(nuevaCitaForm.duracion_minutos) || duracionGlobal || 60;
     const newStartMs = startObj.getTime();
     const newEndMs = newStartMs + durMin * 60000;
 
-    const citaEnConflicto = (citas || []).find(c => {
+    setSaving(true);
+
+    // Revalidar en vivo contra BD para evitar condiciones de carrera o citas recién solicitadas
+    let citasParaValidar = citas || [];
+    try {
+      const freshActive = await dbGetFresh(
+        `citas?nutriologo_id=eq.${myId}&estado=in.(pendiente,confirmada)&select=id,cliente_id,fecha_hora,estado,duracion_minutos`
+      ).catch(() =>
+        dbGetFresh(
+          `citas?nutriologo_id=eq.${myId}&estado=in.(pendiente,confirmada)&select=id,cliente_id,fecha_hora,estado`
+        )
+      );
+      if (Array.isArray(freshActive)) citasParaValidar = freshActive;
+    } catch {}
+
+    const citaEnConflicto = citasParaValidar.find(c => {
       if (c.estado !== "confirmada" && c.estado !== "pendiente") return false;
       const cStartMs = new Date(c.fecha_hora).getTime();
       const cDur = Number(c.duracion_minutos) || duracionGlobal || 60;
@@ -689,12 +761,14 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
     });
 
     if (citaEnConflicto) {
-      const pacConflict = clienteNombre(citaEnConflicto.cliente_id);
-      setMsg(`⚠️ Ya existe una cita ${citaEnConflicto.estado} con ${pacConflict} en ese horario`);
+      const pacConflict = clienteNombreCorto(citaEnConflicto.cliente_id);
+      const errText = `Ya existe una cita ${citaEnConflicto.estado} con ${pacConflict} en ese horario.`;
+      setNuevaCitaError(errText);
+      setMsg("⚠️ " + errText);
+      setSaving(false);
+      loadCitas({ forceFresh: true });
       return;
     }
-
-    setSaving(true);
 
     const payload = {
       cliente_id: nuevaCitaForm.cliente_id,
@@ -729,16 +803,19 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
 
       setMsg("Cita agendada con éxito");
       setShowNuevaCita(false);
+      setNuevaCitaError("");
       setNuevaCitaForm({
         cliente_id: "",
         fecha: "",
-        hora: "10:00",
+        hora: "",
         modalidad: "presencial",
         duracion_minutos: duracionGlobal || 60,
       });
-      loadCitas();
+      loadCitas({ forceFresh: true });
     } catch (e) {
-      setMsg(e.message || "Error al agendar cita");
+      const errText = e.message || "Error al agendar cita";
+      setNuevaCitaError(errText);
+      setMsg(errText);
     } finally {
       setSaving(false);
     }
@@ -863,6 +940,82 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
 
   const citasFiltradas = filtro === "todos" ? citas : citas.filter(c => c.estado === filtro);
 
+  // Slots reactivos para "Agendar Cita" (respetan duración elegida, disponibilidad y bloqueos en vivo)
+  const adminSlotsInfo = useMemo(() => {
+    const fecha = nuevaCitaForm.fecha;
+    if (!fecha) return { slots: [], hasScheduleForDay: false, usingOutsideHours: false };
+
+    const [y, mo, dDay] = fecha.split("-").map(Number);
+    if (!y || !mo || !dDay) return { slots: [], hasScheduleForDay: false, usingOutsideHours: false };
+
+    const diaSemana = new Date(y, mo - 1, dDay, 12, 0, 0).getDay();
+    const reglas = (disponibilidad || [])
+      .filter((d) => Number(d.dia_semana) === diaSemana)
+      .sort((a, b) => (a.hora_inicio || "").localeCompare(b.hora_inicio || ""));
+    const hasScheduleForDay = reglas.length > 0;
+    const usingOutsideHours = !hasScheduleForDay || allowOutsideHours;
+    const windows = usingOutsideHours
+      ? [{ hora_inicio: "06:00", hora_fin: "22:00" }]
+      : reglas;
+
+    const stepMin = Math.max(15, Number(nuevaCitaForm.duracion_minutos) || Number(duracionGlobal) || 60);
+    const nowMs = Date.now();
+    const slotMap = new Map();
+
+    for (const win of windows) {
+      const [hIni, mIni] = (win.hora_inicio || "09:00").split(":").map(Number);
+      const [hFin, mFin] = (win.hora_fin || "17:00").split(":").map(Number);
+      let mins = hIni * 60 + mIni;
+      const fin = hFin * 60 + mFin;
+      while (mins + stepMin <= fin) {
+        const hh = Math.floor(mins / 60);
+        const mm = mins % 60;
+        const hStr = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+        const slotStartMs = new Date(y, mo - 1, dDay, hh, mm, 0).getTime();
+        const slotEndMs = slotStartMs + stepMin * 60000;
+        const pasado = slotStartMs < nowMs;
+
+        const conflict = (citas || []).find((c) => {
+          if (c.estado !== "confirmada" && c.estado !== "pendiente") return false;
+          if (!c.fecha_hora) return false;
+          const cStartMs = new Date(c.fecha_hora).getTime();
+          const cDur = Number(c.duracion_minutos) || Number(duracionGlobal) || 60;
+          const cEndMs = cStartMs + cDur * 60000;
+          return slotStartMs < cEndMs && slotEndMs > cStartMs;
+        });
+
+        const ocupado = Boolean(conflict);
+        const conflictNombre = conflict ? clienteNombreCorto(conflict.cliente_id) : "";
+        const prev = slotMap.get(hStr);
+        if (!prev || (!prev.ocupado && ocupado)) {
+          slotMap.set(hStr, {
+            hora: hStr,
+            ocupado,
+            pasado,
+            disabled: ocupado || pasado,
+            conflictNombre,
+            conflictEstado: conflict?.estado || "",
+          });
+        }
+        mins += stepMin;
+      }
+    }
+
+    const slots = Array.from(slotMap.values()).sort((a, b) => a.hora.localeCompare(b.hora));
+    return { slots, hasScheduleForDay, usingOutsideHours };
+  }, [nuevaCitaForm.fecha, nuevaCitaForm.duracion_minutos, disponibilidad, citas, duracionGlobal, allowOutsideHours, clientes]);
+
+  // Limpiar hora seleccionada si dejó de estar disponible al cambiar fecha o duración
+  useEffect(() => {
+    if (!showNuevaCita || !nuevaCitaForm.fecha || !nuevaCitaForm.hora) return;
+    const stillValid = adminSlotsInfo.slots.some(
+      (s) => s.hora === nuevaCitaForm.hora && !s.disabled
+    );
+    if (!stillValid) {
+      setNuevaCitaForm((p) => (p.hora ? { ...p, hora: "" } : p));
+    }
+  }, [showNuevaCita, nuevaCitaForm.fecha, nuevaCitaForm.hora, adminSlotsInfo.slots]);
+
   // ── Render ──
   return (
     <div className="w-full flex-1 flex flex-col pb-28 md:pb-8 bg-white md:bg-transparent">
@@ -881,7 +1034,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
 
         <button
           type="button"
-          onClick={() => (subTab === "citas" ? setShowNuevaCita(true) : abrirNuevoHorario())}
+          onClick={() => (subTab === "citas" ? abrirNuevaCita() : abrirNuevoHorario())}
           className="sm:hidden w-9 h-9 rounded-xl bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 flex items-center justify-center shrink-0 cursor-pointer transition-all"
           title={subTab === "citas" ? "Agendar cita" : "Agregar horario"}
         >
@@ -890,7 +1043,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
 
         <div className="hidden sm:block shrink-0">
           {subTab === "citas" ? (
-            <Btn small grad onClick={() => setShowNuevaCita(true)} className="whitespace-nowrap">
+            <Btn small grad onClick={abrirNuevaCita} className="whitespace-nowrap">
               <Plus className="w-4 h-4" /> Agendar cita
             </Btn>
           ) : (
@@ -1267,8 +1420,15 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
             />
           </Field>
 
+          {horarioError && (
+            <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl flex items-start gap-2 text-xs text-red-700 font-medium">
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+              <span>{horarioError}</span>
+            </div>
+          )}
+
           <div className="flex gap-2 justify-end mt-4">
-            <Btn outline onClick={() => { setShowHorario(false); setEditingHorarioId(null); }}>Cancelar</Btn>
+            <Btn outline onClick={() => { setShowHorario(false); setEditingHorarioId(null); setHorarioError(""); }}>Cancelar</Btn>
             <Btn grad onClick={guardarHorario} disabled={saving}>
               {saving ? "Guardando…" : (editingHorarioId ? "Guardar cambios" : "Guardar horario")}
             </Btn>
@@ -1280,12 +1440,12 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
       {showNuevaCita && (
         <Modal 
           title="Agendar Cita para Paciente" 
-          onClose={() => setShowNuevaCita(false)}
+          onClose={() => { setShowNuevaCita(false); setNuevaCitaError(""); }}
         >
           <Field label="Paciente">
             <CustomSelect
               value={nuevaCitaForm.cliente_id}
-              onChange={val => setNuevaCitaForm(p => ({ ...p, cliente_id: val }))}
+              onChange={val => { setNuevaCitaForm(p => ({ ...p, cliente_id: val })); setNuevaCitaError(""); }}
               options={pacientesList.map(c => ({
                 value: c.id,
                 label: `${formatShortName(c.nombre, c.apellidos)} (${c.telefono || c.email || "Sin contacto"})`
@@ -1299,40 +1459,107 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
                 type="date"
                 value={nuevaCitaForm.fecha}
                 min={new Date().toLocaleDateString("en-CA")}
-                onChange={e => setNuevaCitaForm(p => ({ ...p, fecha: e.target.value }))}
+                onChange={e => { setNuevaCitaForm(p => ({ ...p, fecha: e.target.value })); setNuevaCitaError(""); }}
                 className="w-full bg-white border border-[#E2E8F0] rounded-xl px-3.5 py-2 text-[13px] font-medium text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)]"
               />
             </Field>
-            <Field label="Hora">
-              <CustomSelect
-                value={nuevaCitaForm.hora}
-                onChange={val => setNuevaCitaForm(p => ({ ...p, hora: val }))}
-                options={HORAS}
-              />
-            </Field>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
             <Field label="Duración">
               <CustomSelect
                 value={nuevaCitaForm.duracion_minutos || duracionGlobal || 60}
-                onChange={val => setNuevaCitaForm(p => ({ ...p, duracion_minutos: Number(val) }))}
+                onChange={val => { setNuevaCitaForm(p => ({ ...p, duracion_minutos: Number(val) })); setNuevaCitaError(""); }}
                 options={DURACIONES_CONSULTA}
               />
             </Field>
-            <Field label="Modalidad">
-              <CustomSelect
-                value={nuevaCitaForm.modalidad}
-                onChange={val => setNuevaCitaForm(p => ({ ...p, modalidad: val }))}
-                options={[
-                  { value: "presencial", label: "Presencial" },
-                  { value: "virtual", label: "Virtual" },
-                ]}
-              />
-            </Field>
           </div>
+
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider">
+                Horario ({nuevaCitaForm.duracion_minutos || duracionGlobal || 60} min)
+              </label>
+              {nuevaCitaForm.fecha && adminSlotsInfo.hasScheduleForDay && (
+                <button
+                  type="button"
+                  onClick={() => setAllowOutsideHours((prev) => !prev)}
+                  className="text-[11px] font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
+                >
+                  {allowOutsideHours ? "Solo mi horario" : "Ver fuera de horario"}
+                </button>
+              )}
+            </div>
+
+            {!nuevaCitaForm.fecha ? (
+              <div className="text-xs text-[#6B7A8D] bg-[#F8FAFC] border border-dashed border-[#CBD5E1] rounded-xl px-3 py-3 text-center">
+                Selecciona una fecha para ver horarios disponibles.
+              </div>
+            ) : (
+              <>
+                {!adminSlotsInfo.hasScheduleForDay && (
+                  <div className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200/80 rounded-lg px-2.5 py-1.5 font-medium">
+                    No tienes horario configurado para este día · Mostrando horas libres (06:00 – 22:00).
+                  </div>
+                )}
+                {adminSlotsInfo.slots.length === 0 ? (
+                  <div className="text-xs text-[#6B7A8D] bg-[#F8FAFC] border border-dashed border-[#CBD5E1] rounded-xl px-3 py-3 text-center">
+                    No hay bloques que quepan con esa duración en tu horario. Usa “Ver fuera de horario” o reduce la duración.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5 max-h-40 overflow-y-auto scroll-hide p-0.5">
+                    {adminSlotsInfo.slots.map((slot) => {
+                      const isSelected = nuevaCitaForm.hora === slot.hora && !slot.disabled;
+                      return (
+                        <button
+                          key={slot.hora}
+                          type="button"
+                          disabled={slot.disabled}
+                          onClick={() => { setNuevaCitaForm((p) => ({ ...p, hora: slot.hora })); setNuevaCitaError(""); }}
+                          title={
+                            slot.ocupado
+                              ? `Ocupado (${slot.conflictEstado}): ${slot.conflictNombre}`
+                              : slot.pasado
+                              ? "Horario pasado"
+                              : `Seleccionar ${slot.hora}`
+                          }
+                          className={`py-1.5 px-1 rounded-lg text-xs font-mono font-semibold border transition-all flex items-center justify-center gap-1 ${
+                            slot.disabled
+                              ? "bg-[#F7F9FC] border-[#E2E8F0] text-[#CBD5E1] opacity-65 cursor-not-allowed"
+                              : isSelected
+                              ? "bg-[var(--brand-primary)] border-[var(--brand-primary)] text-white shadow-sm cursor-pointer"
+                              : "bg-white border-[#E2E8F0] text-[#0B1929] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] cursor-pointer"
+                          }`}
+                        >
+                          <span>{slot.hora}</span>
+                          {slot.ocupado && <Lock className="w-2.5 h-2.5 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <Field label="Modalidad">
+            <CustomSelect
+              value={nuevaCitaForm.modalidad}
+              onChange={val => setNuevaCitaForm(p => ({ ...p, modalidad: val }))}
+              options={[
+                { value: "presencial", label: "Presencial" },
+                { value: "virtual", label: "Virtual" },
+              ]}
+            />
+          </Field>
+
+          {nuevaCitaError && (
+            <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl flex items-start gap-2 text-xs text-red-700 font-medium">
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+              <span>{nuevaCitaError}</span>
+            </div>
+          )}
+
           <div className="flex gap-2 justify-end mt-3">
-            <Btn outline onClick={() => setShowNuevaCita(false)}>Cancelar</Btn>
-            <Btn grad onClick={crearCitaManual} disabled={saving || !nuevaCitaForm.cliente_id || !nuevaCitaForm.fecha}>
+            <Btn outline onClick={() => { setShowNuevaCita(false); setNuevaCitaError(""); }}>Cancelar</Btn>
+            <Btn grad onClick={crearCitaManual} disabled={saving || !nuevaCitaForm.cliente_id || !nuevaCitaForm.fecha || !nuevaCitaForm.hora}>
               {saving ? "Agendando..." : "Confirmar Cita"}
             </Btn>
           </div>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from"react";
-import { dbPeek, dbGet, dbPost, dbPatch } from"../lib/supabase";
+import { dbPeek, dbGet, dbGetFresh, dbPost, dbPatch } from"../lib/supabase";
 import {
   CalendarDays, Clock, Video, MapPin, Check, X,
   AlertCircle, Plus, CheckCircle2, ChevronRight, Star, Lock
@@ -41,7 +41,7 @@ const generarSlots = (disponibilidad, citasOcupadas, selectedDate, nutriologoDur
   const reglas = disponibilidad.filter(d => d.dia_semana === diaSemana);
   if (!reglas.length) return [];
 
-  const slots = [];
+  const slotMap = new Map();
   for (const regla of reglas) {
     const duracion = Number(regla.duracion_minutos) || Number(nutriologoDuracion) || 60;
     const [hIni, mIni] = regla.hora_inicio.split(":").map(Number);
@@ -68,11 +68,14 @@ const generarSlots = (disponibilidad, citasOcupadas, selectedDate, nutriologoDur
         return slotStart.getTime() < citaEnd && slotEnd.getTime() > citaStart;
       });
 
-      slots.push({ hora: hStr, iso: isoSlot, duracion, ocupado });
+      const prev = slotMap.get(hStr);
+      if (!prev || (!prev.ocupado && ocupado)) {
+        slotMap.set(hStr, { hora: hStr, iso: isoSlot, duracion, ocupado });
+      }
       hora += duracion;
     }
   }
-  return slots;
+  return Array.from(slotMap.values()).sort((a, b) => a.hora.localeCompare(b.hora));
 };
 
 // ── Componente ───────────────────────────────────────────────────────────────
@@ -251,15 +254,43 @@ export function CitasCliente({ cliente }) {
     setSaving(true);
     setErrorReq("");
     const durMin = Number(selectedSlot.duracion) || nutriologoDuracion || 60;
-    const payload = {
-      cliente_id: clienteId,
-      nutriologo_id: nutriologoId,
-      fecha_hora: selectedSlot.iso,
-      modalidad,
-      estado: "pendiente",
-      duracion_minutos: durMin,
-    };
+    const slotStartMs = new Date(selectedSlot.iso).getTime();
+    const slotEndMs = slotStartMs + durMin * 60000;
+
     try {
+      // Revalidar en vivo que el horario no haya sido ocupado mientras el modal estaba abierto
+      const freshCitas = await dbGetFresh(
+        `citas?nutriologo_id=eq.${nutriologoId}&estado=in.(pendiente,confirmada)&select=id,fecha_hora,estado,duracion_minutos`
+      ).catch(() =>
+        dbGetFresh(
+          `citas?nutriologo_id=eq.${nutriologoId}&estado=in.(pendiente,confirmada)&select=id,fecha_hora,estado`
+        ).catch(() => [])
+      );
+
+      if (Array.isArray(freshCitas)) {
+        const conflicto = freshCitas.some((c) => {
+          if (!c.fecha_hora || c.estado === "rechazada" || c.estado === "cancelada") return false;
+          const cStart = new Date(c.fecha_hora).getTime();
+          const cDur = (Number(c.duracion_minutos) || nutriologoDuracion || 60) * 60000;
+          return slotStartMs < (cStart + cDur) && slotEndMs > cStart;
+        });
+        if (conflicto) {
+          setErrorReq("Este horario acaba de ser ocupado. Por favor selecciona otro disponible.");
+          setSelectedSlot(null);
+          await loadData();
+          setSaving(false);
+          return;
+        }
+      }
+
+      const payload = {
+        cliente_id: clienteId,
+        nutriologo_id: nutriologoId,
+        fecha_hora: selectedSlot.iso,
+        modalidad,
+        estado: "pendiente",
+        duracion_minutos: durMin,
+      };
       let cRes;
       try {
         cRes = await dbPost("citas", payload);
