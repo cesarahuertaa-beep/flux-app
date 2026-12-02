@@ -2029,7 +2029,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
                         </div>
                       </div>
 
-                      {/* Vista completa escritorio (md:) */}
+                      {/* Vista completa escritorio (md:) — 2 líneas homologadas con Directorio */}
                       <div className="hidden md:block min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-bold text-[15px] text-[#0B1929] group-hover:text-[var(--brand-primary)] transition-colors truncate">
@@ -2049,9 +2049,20 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
                               Administrativo
                             </span>
                           )}
+
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium ${p.activo !== false ? 'bg-[#F0FDF4] text-[#16A34A] border border-[#DCFCE7]' : 'bg-[#FEF2F2] text-[#DC2626] border border-[#FEE2E2]'}`}>
+                            {p.activo !== false ? <Circle className="w-2.5 h-2.5 fill-current" /> : <CircleDashed className="w-2.5 h-2.5" />}
+                            {p.activo !== false ? "Activo" : "Suspendido"}
+                          </span>
+
+                          {p.role === "staff" && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                              <Crown className="w-3 h-3" /> Premium incluido
+                            </span>
+                          )}
                         </div>
 
-                        <div className="text-xs text-[#6B7A8D] flex items-center gap-3 flex-wrap mt-0.5">
+                        <div className="text-xs text-[#6B7A8D] flex items-center gap-2.5 flex-wrap mt-1">
                           <span className="truncate">{p.email || "Sin email"}</span>
                           {p.telefono && (
                             <a
@@ -2059,24 +2070,10 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
                               target="_blank" 
                               rel="noreferrer"
                               onClick={e => e.stopPropagation()}
-                              className="text-[#22c55e] no-underline font-semibold inline-flex items-center gap-1 hover:opacity-80 transition-opacity"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F0FDF4] text-[#15803D] border border-[#DCFCE7] text-[11px] font-semibold no-underline hover:bg-[#DCFCE7] transition-colors"
                             >
-                              <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                              <MessageCircle className="w-3 h-3" /> WhatsApp
                             </a>
-                          )}
-                        </div>
-
-                        {/* Badges de estado */}
-                        <div className="mt-1.5 flex items-center gap-2 flex-wrap">
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium ${p.activo !== false ? 'bg-[#F0FDF4] text-[#16A34A] border border-[#DCFCE7]' : 'bg-[#FEF2F2] text-[#DC2626] border border-[#FEE2E2]'}`}>
-                            {p.activo !== false ? <Circle className="w-2.5 h-2.5 fill-current" /> : <CircleDashed className="w-2.5 h-2.5" />}
-                            {p.activo !== false ? "Activo" : "Suspendido"}
-                          </span>
-                          
-                          {p.role === "staff" && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
-                              <Crown className="w-3 h-3" /> Premium incluido
-                            </span>
                           )}
                         </div>
                       </div>
