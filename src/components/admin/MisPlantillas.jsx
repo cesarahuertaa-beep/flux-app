@@ -279,32 +279,34 @@ export function MisPlantillas({ biblioteca, profileId, setMsg }) {
           </button>
         </div>
 
-        {/* Píldoras de Filtro (Nutrición / Entrenamiento — forma estándar rounded-xl) */}
-        <div className="flex items-center gap-2 pt-0 overflow-x-auto scroll-hide pb-0.5 -mx-4 px-4 md:mx-0 md:px-0">
-          <button
-            type="button"
-            onClick={() => setActiveType("nutri")}
-            className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
-              activeType === "nutri"
-                ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
-                : "bg-white border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929] hover:bg-[#F0F4FA]"
-            }`}
-          >
-            <Utensils className="w-3.5 h-3.5" />
-            <span>Nutrición ({nutriCount})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveType("rutina")}
-            className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
-              activeType === "rutina"
-                ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
-                : "bg-white border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929] hover:bg-[#F0F4FA]"
-            }`}
-          >
-            <Dumbbell className="w-3.5 h-3.5" />
-            <span>Entrenamiento ({rutinaCount})</span>
-          </button>
+        {/* Switch Principal (Nutrición / Entrenamiento — homologado con Agenda y Programar) */}
+        <div className="flex items-center">
+          <div className="inline-flex gap-1 bg-[#F0F4FA] p-1 rounded-xl h-[42px] items-stretch w-full sm:w-max">
+            <button
+              type="button"
+              onClick={() => setActiveType("nutri")}
+              className={`flex-1 sm:flex-none px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                activeType === "nutri"
+                  ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                  : "text-[#6B7A8D] hover:text-[#0B1929]"
+              }`}
+            >
+              <Utensils className="w-3.5 h-3.5 shrink-0" />
+              <span>Nutrición ({nutriCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveType("rutina")}
+              className={`flex-1 sm:flex-none px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                activeType === "rutina"
+                  ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                  : "text-[#6B7A8D] hover:text-[#0B1929]"
+              }`}
+            >
+              <Dumbbell className="w-3.5 h-3.5 shrink-0" />
+              <span>Entrenamiento ({rutinaCount})</span>
+            </button>
+          </div>
         </div>
       </div>
 

@@ -1021,12 +1021,12 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   return (
     <div className="w-full flex-1 flex flex-col pb-28 md:pb-8 bg-white md:bg-transparent">
       {/* Top bar: Sub-tabs + Botón de acción (altura estandarizada 42px con Directorio y Mis Plantillas) */}
-      <div className="flex items-center justify-between gap-2 mb-2.5 md:mb-5 px-4 md:px-0">
-        <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl shrink-0 h-[42px] items-stretch">
+      <div className="flex items-center justify-between gap-2 sm:gap-3 mb-2.5 md:mb-5 px-4 md:px-0">
+        <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl flex-1 sm:flex-none h-[42px] items-stretch">
           {[["citas","Citas"], ["horarios","Horarios"]].map(([k, lb]) => (
             <button key={k} onClick={() => setSubTab(k)} className={`
-              px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center
-              ${subTab === k ? "bg-white text-[var(--brand-primary)] shadow-sm" : "text-[#6B7A8D] hover:text-[#0B1929]"}
+              flex-1 sm:flex-none px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center
+              ${subTab === k ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold" : "text-[#6B7A8D] hover:text-[#0B1929]"}
             `}>
               {lb}
             </button>
@@ -1045,12 +1045,12 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
 
         <div className="hidden sm:block shrink-0">
           {subTab === "citas" ? (
-            <Btn small grad onClick={abrirNuevaCita} className="whitespace-nowrap">
-              <Plus className="w-4 h-4" /> Agendar cita
+            <Btn grad onClick={abrirNuevaCita} className="h-[42px] px-4 text-sm whitespace-nowrap">
+              <Plus size={18} strokeWidth={2.5} /> Agendar cita
             </Btn>
           ) : (
-            <Btn small grad onClick={abrirNuevoHorario} className="whitespace-nowrap">
-              <Plus className="w-4 h-4" /> Agregar horario
+            <Btn grad onClick={abrirNuevoHorario} className="h-[42px] px-4 text-sm whitespace-nowrap">
+              <Plus size={18} strokeWidth={2.5} /> Agregar horario
             </Btn>
           )}
         </div>
