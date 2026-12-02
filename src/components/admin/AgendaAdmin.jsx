@@ -27,7 +27,8 @@ import {
   X,
   Check,
   Lock,
-  AlertCircle
+  AlertCircle,
+  Search
 } from"lucide-react";
 
 // ── UI Components (Tailwind Light Theme) ──────────────────────────────────────
@@ -313,6 +314,8 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   const autoCanceledIdsRef                  = useRef(new Set());
   const [subTab, setSubTab]                 = useState("citas");   // "citas" | "horarios"
   const [filtro, setFiltro]                 = useState("todos");   // "todos" | "pendiente" | "confirmada" | "completada" | "cancelada" | "rechazada"
+  const [searchCitas, setSearchCitas]       = useState("");
+  const [filtroDiaHorario, setFiltroDiaHorario] = useState("todos");
   const [modalRechazo, setModalRechazo]     = useState(null);      // cita a rechazar
   const [motivoRechazo, setMotivoRechazo]   = useState("");
   const [saving, setSaving]                 = useState(false);
@@ -939,7 +942,24 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
     return `¡Hola ${primerNombre}! 👋 Te saluda ${remitente}. Respecto a tu cita del ${dia} a las ${hora}, quedo atento por si gustas reagendar o revisar cualquier detalle.`;
   }, [clientes, myProfile]);
 
-  const citasFiltradas = filtro === "todos" ? citas : citas.filter(c => c.estado === filtro);
+  const citasFiltradas = useMemo(() => {
+    const q = searchCitas.trim().toLowerCase();
+    return citas.filter((c) => {
+      if (filtro !== "todos" && c.estado !== filtro) return false;
+      if (!q) return true;
+      const cli = clientes.find((x) => x.id === c.cliente_id);
+      const fullName = (cli?.nombre || "").toLowerCase();
+      const shortName = cli ? formatShortName(cli.nombre, cli.apellidos).toLowerCase() : "";
+      const tel = (cli?.telefono || "").toLowerCase();
+      const email = (cli?.email || "").toLowerCase();
+      return fullName.includes(q) || shortName.includes(q) || tel.includes(q) || email.includes(q);
+    });
+  }, [citas, filtro, searchCitas, clientes]);
+
+  const disponibilidadFiltrada = useMemo(() => {
+    if (filtroDiaHorario === "todos") return disponibilidad;
+    return disponibilidad.filter((h) => Number(h.dia_semana) === Number(filtroDiaHorario));
+  }, [disponibilidad, filtroDiaHorario]);
 
   // Slots reactivos para "Agendar Cita" (respetan duración elegida, disponibilidad y bloqueos en vivo)
   const adminSlotsInfo = useMemo(() => {
@@ -1020,12 +1040,83 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   // ── Render ──
   return (
     <div className="w-full flex-1 flex flex-col pb-28 md:pb-8 bg-white md:bg-transparent">
-      {/* Top bar: Sub-tabs + Botón de acción (altura estandarizada 42px con Directorio y Mis Plantillas) */}
-      <div className="flex items-center justify-between gap-2 sm:gap-3 mb-2.5 md:mb-5 px-4 md:px-0">
-        <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl flex-1 sm:flex-none h-[42px] items-stretch">
+      {/* ── TOP BAR MÓVIL (< md): Citas = Buscador + '+' arriba y Switch abajo; Horarios = Switch + '+' sin buscador ── */}
+      <div className="md:hidden px-4 mb-2.5 flex flex-col gap-2.5">
+        {subTab === "citas" ? (
+          <>
+            <div className="flex items-center gap-2 w-full">
+              <div className="relative flex-1 min-w-0">
+                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
+                <input
+                  type="text"
+                  placeholder="Buscar por paciente..."
+                  value={searchCitas}
+                  onChange={(e) => setSearchCitas(e.target.value)}
+                  className="w-full h-[42px] bg-[#F8FAFC] border border-[#E2E8F0] text-[#0B1929] text-sm rounded-xl pl-10 pr-8 outline-none focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/15 transition-all placeholder:text-[#9BA5B0]"
+                />
+                {searchCitas && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchCitas("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9BA5B0] hover:text-[#0B1929] p-0.5 cursor-pointer"
+                    title="Limpiar búsqueda"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={abrirNuevaCita}
+                className="w-[42px] h-[42px] rounded-xl bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 active:scale-95 flex items-center justify-center shrink-0 cursor-pointer transition-all"
+                title="Agendar cita"
+                aria-label="Agendar cita"
+              >
+                <Plus size={18} strokeWidth={2.5} />
+              </button>
+            </div>
+            <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl w-full h-[42px] items-stretch">
+              {[["citas","Citas"], ["horarios","Horarios"]].map(([k, lb]) => (
+                <button key={k} onClick={() => setSubTab(k)} className={`
+                  flex-1 px-4 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center
+                  ${subTab === k ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold" : "text-[#6B7A8D] hover:text-[#0B1929]"}
+                `}>
+                  {lb}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="flex items-center gap-2 w-full">
+            <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl flex-1 h-[42px] items-stretch">
+              {[["citas","Citas"], ["horarios","Horarios"]].map(([k, lb]) => (
+                <button key={k} onClick={() => setSubTab(k)} className={`
+                  flex-1 px-4 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center
+                  ${subTab === k ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold" : "text-[#6B7A8D] hover:text-[#0B1929]"}
+                `}>
+                  {lb}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={abrirNuevoHorario}
+              className="w-[42px] h-[42px] rounded-xl bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 active:scale-95 flex items-center justify-center shrink-0 cursor-pointer transition-all"
+              title="Agregar horario"
+              aria-label="Agregar horario"
+            >
+              <Plus size={18} strokeWidth={2.5} />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* ── TOP BAR ESCRITORIO (md:) ── */}
+      <div className="hidden md:flex items-center justify-between gap-3 mb-5">
+        <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl shrink-0 h-[42px] items-stretch">
           {[["citas","Citas"], ["horarios","Horarios"]].map(([k, lb]) => (
             <button key={k} onClick={() => setSubTab(k)} className={`
-              flex-1 sm:flex-none px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center
+              px-4 rounded-lg text-sm font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center
               ${subTab === k ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold" : "text-[#6B7A8D] hover:text-[#0B1929]"}
             `}>
               {lb}
@@ -1033,17 +1124,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => (subTab === "citas" ? abrirNuevaCita() : abrirNuevoHorario())}
-          className="sm:hidden w-[42px] h-[42px] rounded-xl bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 active:scale-95 flex items-center justify-center shrink-0 cursor-pointer transition-all"
-          title={subTab === "citas" ? "Agendar cita" : "Agregar horario"}
-          aria-label={subTab === "citas" ? "Agendar cita" : "Agregar horario"}
-        >
-          <Plus size={18} strokeWidth={2.5} />
-        </button>
-
-        <div className="hidden sm:block shrink-0">
+        <div className="shrink-0">
           {subTab === "citas" ? (
             <Btn grad onClick={abrirNuevaCita} className="h-[42px] px-4 text-sm whitespace-nowrap">
               <Plus size={18} strokeWidth={2.5} /> Agendar cita
@@ -1319,12 +1400,49 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
       ) : (
         // ── Vista de Horarios ───────────────────────────────────────────────
         <div>
-          <div className="mb-3 md:mb-5 px-4 md:px-0">
-            <h4 className="font-bold text-sm sm:text-base text-[#0B1929]">Días y Bloques de Atención</h4>
+          <div className="hidden md:block mb-5 px-4 md:px-0">
+            <h4 className="font-bold text-base text-[#0B1929]">Días y Bloques de Atención</h4>
             <div className="text-xs text-[#6B7A8D]">
               Define los días y horas en que los clientes pueden solicitar una cita.
             </div>
           </div>
+
+          {/* Filtros por día (solo móvil) */}
+          {disponibilidad.length > 0 && (
+            <div className="md:hidden mb-2">
+              <div className="flex gap-1.5 overflow-x-auto scroll-hide pb-1 px-4">
+                <button
+                  type="button"
+                  onClick={() => setFiltroDiaHorario("todos")}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                    filtroDiaHorario === "todos"
+                      ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                      : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
+                  }`}
+                >
+                  Todos ({disponibilidad.length})
+                </button>
+                {DIAS_CONFIG.map((d) => {
+                  const count = disponibilidad.filter((h) => Number(h.dia_semana) === d.id).length;
+                  const active = Number(filtroDiaHorario) === d.id && filtroDiaHorario !== "todos";
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => setFiltroDiaHorario(d.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                        active
+                          ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                          : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
+                      }`}
+                    >
+                      {d.label} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {disponibilidad.length === 0 ? (
             <div className="mx-4 md:mx-0 text-center py-16 bg-slate-50 rounded-2xl border border-slate-200">
@@ -1334,9 +1452,13 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
                 <Plus className="w-4 h-4" /> Agregar primer horario
               </Btn>
             </div>
+          ) : disponibilidadFiltrada.length === 0 ? (
+            <div className="mx-4 md:mx-0 text-center py-12 bg-slate-50 rounded-2xl border border-slate-200">
+              <div className="text-sm font-semibold text-[#6B7A8D]">Sin horarios configurados para este día</div>
+            </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-0 md:gap-3">
-              {disponibilidad.map(h => (
+              {disponibilidadFiltrada.map(h => (
                 <div key={h.id} className="bg-white rounded-none md:rounded-xl border-b border-[#F1F5F9] last:border-b-0 md:border md:border-[#E2E8F0] px-4 py-3 md:p-4 flex items-center justify-between gap-3 shadow-none md:shadow-sm hover:shadow-md transition-shadow">
                   <div>
                     <div className="font-bold text-sm text-[#0B1929] mb-1 flex items-center gap-2">
