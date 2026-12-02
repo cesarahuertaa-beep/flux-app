@@ -1432,14 +1432,14 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
             </div>
           </div>
 
-          {/* Filtros por día (solo móvil) */}
+          {/* Filtros por día (móvil y escritorio) */}
           {disponibilidad.length > 0 && (
-            <div className="md:hidden mb-2">
-              <div className="flex gap-1.5 overflow-x-auto scroll-hide pb-1 px-4">
+            <div className="mb-2 md:mb-4">
+              <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scroll-hide pb-1 px-4 md:px-0">
                 <button
                   type="button"
                   onClick={() => setFiltroDiaHorario("todos")}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                  className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
                     filtroDiaHorario === "todos"
                       ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
                       : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
@@ -1455,7 +1455,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
                       key={d.id}
                       type="button"
                       onClick={() => setFiltroDiaHorario(d.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                      className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
                         active
                           ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
                           : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
