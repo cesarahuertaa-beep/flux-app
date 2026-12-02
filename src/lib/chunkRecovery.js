@@ -82,15 +82,25 @@ export async function tryAutoRecoverChunk(err) {
 /** Envuelve React.lazy con reintento breve de red y recarga automática ante despliegues nuevos. */
 export function lazyWithRetry(importer) {
   return lazy(async () => {
+    const loadModule = async () => {
+      const mod = await importer();
+      if (!mod || !mod.default) {
+        const emptyErr = new Error("Failed to fetch dynamically imported module: empty module");
+        emptyErr.name = "ChunkLoadError";
+        throw emptyErr;
+      }
+      return mod;
+    };
+
     try {
-      return await importer();
+      return await loadModule();
     } catch (firstErr) {
       if (isChunkLoadError(firstErr) && (typeof navigator === "undefined" || navigator.onLine !== false)) {
         const serverChanged = await hasNewServerVersion().catch(() => false);
         if (!serverChanged) {
           await new Promise((r) => setTimeout(r, 350));
           try {
-            return await importer();
+            return await loadModule();
           } catch { /* continuar a autorecuperación */ }
         }
         const recovered = await tryAutoRecoverChunk(firstErr);

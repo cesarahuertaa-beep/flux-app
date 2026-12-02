@@ -35,7 +35,8 @@ if (typeof window !== 'undefined') {
   } catch { /* ignore */ }
 
   window.addEventListener('vite:preloadError', (e) => {
-    e.preventDefault()
+    // No llamar e.preventDefault(): si se suprime, Vite resuelve import() a undefined y React.lazy falla al leer .default.
+    // Dejando propagar el error, lazyWithRetry captura el fallo y suspende mientras recarga limpiamente.
     tryAutoRecoverChunk(e?.payload || new Error('vite:preloadError'))
   })
 
