@@ -1124,16 +1124,41 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
           ))}
         </div>
 
-        <div className="shrink-0">
-          {subTab === "citas" ? (
-            <Btn grad onClick={abrirNuevaCita} className="h-[42px] px-4 text-sm whitespace-nowrap">
-              <Plus size={18} strokeWidth={2.5} /> Agendar cita
-            </Btn>
-          ) : (
-            <Btn grad onClick={abrirNuevoHorario} className="h-[42px] px-4 text-sm whitespace-nowrap">
-              <Plus size={18} strokeWidth={2.5} /> Agregar horario
-            </Btn>
+        <div className="flex items-center gap-3 flex-1 justify-end min-w-0">
+          {subTab === "citas" && (
+            <div className="relative flex-1 max-w-sm min-w-0">
+              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
+              <input
+                type="text"
+                placeholder="Buscar por paciente..."
+                value={searchCitas}
+                onChange={(e) => setSearchCitas(e.target.value)}
+                className="w-full h-[42px] bg-white border border-[#E2E8F0] text-[#0B1929] text-sm rounded-xl pl-10 pr-8 outline-none focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/15 transition-all placeholder:text-[#9BA5B0]"
+              />
+              {searchCitas && (
+                <button
+                  type="button"
+                  onClick={() => setSearchCitas("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9BA5B0] hover:text-[#0B1929] p-0.5 cursor-pointer"
+                  title="Limpiar búsqueda"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
           )}
+
+          <div className="shrink-0">
+            {subTab === "citas" ? (
+              <Btn grad onClick={abrirNuevaCita} className="h-[42px] px-4 text-sm whitespace-nowrap">
+                <Plus size={18} strokeWidth={2.5} /> Agendar cita
+              </Btn>
+            ) : (
+              <Btn grad onClick={abrirNuevoHorario} className="h-[42px] px-4 text-sm whitespace-nowrap">
+                <Plus size={18} strokeWidth={2.5} /> Agregar horario
+              </Btn>
+            )}
+          </div>
         </div>
       </div>
 
