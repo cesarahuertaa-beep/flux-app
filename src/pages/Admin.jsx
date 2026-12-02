@@ -1889,18 +1889,18 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       )}
 
       {!isCivil && role !== "administrativo" && (role !== "staff" || staffModules.includes("equipo")) && (tab === "equipo" || visitedTabs.has("equipo")) && (
-        <div className={tab === "equipo" ? "flex-1 flex flex-col w-full min-w-0 max-w-full bg-[#F7F9FC]" : "hidden"}>
-          <SubComponentWrapper title={isSuperadmin ? "Staff Corporativo" : "Mi Equipo"} subtitle="Administra los accesos de tus colaboradores">
+        <div className={tab === "equipo" ? "flex-1 min-h-full flex flex-col w-full min-w-0 max-w-full bg-white md:bg-[#F7F9FC]" : "hidden"}>
+          <Suspense fallback={<div className="p-6 md:p-8 w-full"><ListSkeleton rows={4} /></div>}>
             <GestionEquipo setMsg={setMsg} profileId={myId} isSuperadmin={isSuperadmin} role={role}/>
-          </SubComponentWrapper>
+          </Suspense>
         </div>
       )}
 
       {!isCivil && (role !== "staff" || staffModules.includes("agenda")) && (tab === "agenda" || visitedTabs.has("agenda")) && (
-        <div className={tab === "agenda" ? "flex-1 min-h-full flex flex-col bg-white md:bg-[#F7F9FC]" : "hidden"}>
-          <SubComponentWrapper title="Agenda y Disponibilidad" subtitle="Gestiona tus citas programadas y horarios de atención">
+        <div className={tab === "agenda" ? "flex-1 min-h-full flex flex-col w-full min-w-0 max-w-full bg-white md:bg-[#F7F9FC]" : "hidden"}>
+          <Suspense fallback={<div className="p-6 md:p-8 w-full"><ListSkeleton rows={4} /></div>}>
             <AgendaAdmin setMsg={setMsg} profileId={clinicOwnerId} clientes={clientes}/>
-          </SubComponentWrapper>
+          </Suspense>
         </div>
       )}
 

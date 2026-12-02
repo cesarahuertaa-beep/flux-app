@@ -269,12 +269,12 @@ export function MisPlantillas({ biblioteca, profileId, setMsg }) {
             type="button"
             onClick={handleCreateTemplate}
             className="flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white w-[42px] sm:w-auto h-[42px] sm:px-4 rounded-xl text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer"
-            title={activeType === "nutri" ? "Nueva Plantilla de Nutrición" : "Nueva Plantilla de Entrenamiento"}
-            aria-label="Nueva Plantilla"
+            title="Nueva plantilla"
+            aria-label="Nueva plantilla"
           >
             <Plus size={18} strokeWidth={2.5} className="shrink-0" />
             <span className="hidden sm:inline whitespace-nowrap">
-              {activeType === "nutri" ? "Nueva de Nutrición" : "Nueva de Entrenamiento"}
+              Nueva plantilla
             </span>
           </button>
         </div>

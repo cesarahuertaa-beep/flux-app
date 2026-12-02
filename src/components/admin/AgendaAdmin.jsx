@@ -1039,12 +1039,25 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
 
   // ── Render ──
   return (
-    <div className="w-full flex-1 flex flex-col pb-28 md:pb-8 bg-white md:bg-transparent">
-      {/* ── TOP BAR MÓVIL (< md): Citas = Buscador + '+' arriba y Switch abajo; Horarios = Switch + '+' sin buscador ── */}
-      <div className="md:hidden px-4 mb-2.5 flex flex-col gap-2.5">
+    <div className="w-full max-w-full min-w-0 flex-1 min-h-full flex flex-col overflow-x-hidden bg-white md:bg-[#F7F9FC]">
+      {/* ── CABECERA BLANCA UNIFICADA (estándar Directorio y Mis Plantillas) ── */}
+      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4 shrink-0">
+        <div className="min-w-0">
+          <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
+            Panel de Administración
+          </p>
+          <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
+            Agenda y Disponibilidad
+          </h1>
+          <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
+            Gestiona tus citas programadas y horarios de atención
+          </p>
+        </div>
+
         {subTab === "citas" ? (
           <>
-            <div className="flex items-center gap-2 w-full">
+            {/* Fila 1: Buscador ancho + Botón primario */}
+            <div className="flex items-center gap-2 sm:gap-3 w-full">
               <div className="relative flex-1 min-w-0">
                 <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
                 <input
@@ -1068,131 +1081,145 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
               <button
                 type="button"
                 onClick={abrirNuevaCita}
-                className="w-[42px] h-[42px] rounded-xl bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 active:scale-95 flex items-center justify-center shrink-0 cursor-pointer transition-all"
+                className="flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white w-[42px] sm:w-auto h-[42px] sm:px-4 rounded-xl text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer"
                 title="Agendar cita"
                 aria-label="Agendar cita"
               >
-                <Plus size={18} strokeWidth={2.5} />
+                <Plus size={18} strokeWidth={2.5} className="shrink-0" />
+                <span className="hidden sm:inline whitespace-nowrap">Agendar cita</span>
               </button>
             </div>
-            <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl w-full h-[42px] items-stretch">
-              {[["citas","Citas"], ["horarios","Horarios"]].map(([k, lb]) => (
-                <button key={k} onClick={() => setSubTab(k)} className={`
-                  flex-1 px-4 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center
-                  ${subTab === k ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold" : "text-[#6B7A8D] hover:text-[#0B1929]"}
-                `}>
-                  {lb}
-                </button>
-              ))}
+
+            {/* Fila 2: Switch principal */}
+            <div className="flex items-center">
+              <div className="inline-flex gap-1 bg-[#F0F4FA] p-1 rounded-xl h-[42px] items-stretch w-full sm:w-max">
+                {[["citas","Citas"], ["horarios","Horarios"]].map(([k, lb]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setSubTab(k)}
+                    className={`flex-1 sm:flex-none px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center ${
+                      subTab === k
+                        ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                        : "text-[#6B7A8D] hover:text-[#0B1929]"
+                    }`}
+                  >
+                    {lb}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            {/* Fila 3: Filtros de estado dentro de la cabecera blanca */}
+            {!loading && (
+              <div className="-mx-4 md:mx-0">
+                <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scroll-hide px-4 md:px-0 pb-0.5">
+                  {[
+                    ["todos", `Todas (${citas.length})`],
+                    ["pendiente", `Pendientes (${citas.filter(c => c.estado === "pendiente").length})`],
+                    ["confirmada", `Confirmadas (${citas.filter(c => c.estado === "confirmada").length})`],
+                    ["completada", `Completadas (${citas.filter(c => c.estado === "completada").length})`],
+                    ["cancelada", `Canceladas (${citas.filter(c => c.estado === "cancelada").length})`],
+                    ["rechazada", `Rechazadas (${citas.filter(c => c.estado === "rechazada").length})`],
+                  ].map(([k, lb]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setFiltro(k)}
+                      className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                        filtro === k
+                          ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                          : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
+                      }`}
+                    >
+                      {lb}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </>
         ) : (
-          <div className="flex items-center gap-2 w-full">
-            <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl flex-1 h-[42px] items-stretch">
-              {[["citas","Citas"], ["horarios","Horarios"]].map(([k, lb]) => (
-                <button key={k} onClick={() => setSubTab(k)} className={`
-                  flex-1 px-4 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center
-                  ${subTab === k ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold" : "text-[#6B7A8D] hover:text-[#0B1929]"}
-                `}>
-                  {lb}
-                </button>
-              ))}
+          <>
+            {/* Fila 1 (Horarios): Switch + Botón primario (sin buscador) */}
+            <div className="flex items-center justify-between gap-2 sm:gap-3 w-full">
+              <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl flex-1 sm:flex-none h-[42px] items-stretch">
+                {[["citas","Citas"], ["horarios","Horarios"]].map(([k, lb]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setSubTab(k)}
+                    className={`flex-1 sm:flex-none px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center ${
+                      subTab === k
+                        ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                        : "text-[#6B7A8D] hover:text-[#0B1929]"
+                    }`}
+                  >
+                    {lb}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={abrirNuevoHorario}
+                className="flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white w-[42px] sm:w-auto h-[42px] sm:px-4 rounded-xl text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer"
+                title="Agregar horario"
+                aria-label="Agregar horario"
+              >
+                <Plus size={18} strokeWidth={2.5} className="shrink-0" />
+                <span className="hidden sm:inline whitespace-nowrap">Agregar horario</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={abrirNuevoHorario}
-              className="w-[42px] h-[42px] rounded-xl bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 active:scale-95 flex items-center justify-center shrink-0 cursor-pointer transition-all"
-              title="Agregar horario"
-              aria-label="Agregar horario"
-            >
-              <Plus size={18} strokeWidth={2.5} />
-            </button>
-          </div>
+
+            {/* Fila 2 (Horarios): Filtros por día dentro de la cabecera blanca */}
+            {!loading && disponibilidad.length > 0 && (
+              <div className="-mx-4 md:mx-0">
+                <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scroll-hide px-4 md:px-0 pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setFiltroDiaHorario("todos")}
+                    className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                      filtroDiaHorario === "todos"
+                        ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                        : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
+                    }`}
+                  >
+                    Todos ({disponibilidad.length})
+                  </button>
+                  {DIAS_CONFIG.map((d) => {
+                    const count = disponibilidad.filter((h) => Number(h.dia_semana) === d.id).length;
+                    const active = Number(filtroDiaHorario) === d.id && filtroDiaHorario !== "todos";
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => setFiltroDiaHorario(d.id)}
+                        className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                          active
+                            ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                            : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
+                        }`}
+                      >
+                        {d.label} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
 
-      {/* ── TOP BAR ESCRITORIO (md:) ── */}
-      <div className="hidden md:flex items-center justify-between gap-3 mb-5">
-        <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl shrink-0 h-[42px] items-stretch">
-          {[["citas","Citas"], ["horarios","Horarios"]].map(([k, lb]) => (
-            <button key={k} onClick={() => setSubTab(k)} className={`
-              px-4 rounded-lg text-sm font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center
-              ${subTab === k ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold" : "text-[#6B7A8D] hover:text-[#0B1929]"}
-            `}>
-              {lb}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center gap-3 flex-1 justify-end min-w-0">
-          {subTab === "citas" && (
-            <div className="relative flex-1 max-w-sm min-w-0">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
-              <input
-                type="text"
-                placeholder="Buscar por paciente..."
-                value={searchCitas}
-                onChange={(e) => setSearchCitas(e.target.value)}
-                className="w-full h-[42px] bg-white border border-[#E2E8F0] text-[#0B1929] text-sm rounded-xl pl-10 pr-8 outline-none focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/15 transition-all placeholder:text-[#9BA5B0]"
-              />
-              {searchCitas && (
-                <button
-                  type="button"
-                  onClick={() => setSearchCitas("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9BA5B0] hover:text-[#0B1929] p-0.5 cursor-pointer"
-                  title="Limpiar búsqueda"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-          )}
-
-          <div className="shrink-0">
-            {subTab === "citas" ? (
-              <Btn grad onClick={abrirNuevaCita} className="h-[42px] px-4 text-sm whitespace-nowrap">
-                <Plus size={18} strokeWidth={2.5} /> Agendar cita
-              </Btn>
-            ) : (
-              <Btn grad onClick={abrirNuevoHorario} className="h-[42px] px-4 text-sm whitespace-nowrap">
-                <Plus size={18} strokeWidth={2.5} /> Agregar horario
-              </Btn>
-            )}
-          </div>
-        </div>
-      </div>
-
+      {/* ── CUERPO DE CONTENIDO ── */}
+      <div className="flex-1 w-full min-w-0 max-w-full p-0 md:p-8 pb-28 md:pb-8 flex flex-col">
       {loading ? (
-        <ListSkeleton rows={4} />
+        <div className="px-4 md:px-0">
+          <ListSkeleton rows={4} />
+        </div>
       ) : subTab === "citas" ? (
         // ── Vista de Citas ──────────────────────────────────────────────────
         <div>
-          {/* Barra de filtros horizontales con scroll de borde a borde en pantalla móvil */}
-          <div className="mb-2 md:mb-4">
-            <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scroll-hide pb-1 px-4 md:px-0">
-              {[
-                ["todos", `Todas (${citas.length})`],
-                ["pendiente", `Pendientes (${citas.filter(c => c.estado === "pendiente").length})`],
-                ["confirmada", `Confirmadas (${citas.filter(c => c.estado === "confirmada").length})`],
-                ["completada", `Completadas (${citas.filter(c => c.estado === "completada").length})`],
-                ["cancelada", `Canceladas (${citas.filter(c => c.estado === "cancelada").length})`],
-                ["rechazada", `Rechazadas (${citas.filter(c => c.estado === "rechazada").length})`],
-              ].map(([k, lb]) => (
-                <button
-                  key={k}
-                  onClick={() => setFiltro(k)}
-                  className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-                    filtro === k
-                      ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
-                      : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
-                  }`}
-                >
-                  {lb}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {citasFiltradas.length === 0 ? (
             <div className="mx-4 md:mx-0 text-center py-16 bg-slate-50 rounded-2xl border border-slate-200">
               <div className="text-[15px] font-semibold text-[#6B7A8D]">No hay citas en esta categoría</div>
@@ -1432,43 +1459,6 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
             </div>
           </div>
 
-          {/* Filtros por día (móvil y escritorio) */}
-          {disponibilidad.length > 0 && (
-            <div className="mb-2 md:mb-4">
-              <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scroll-hide pb-1 px-4 md:px-0">
-                <button
-                  type="button"
-                  onClick={() => setFiltroDiaHorario("todos")}
-                  className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-                    filtroDiaHorario === "todos"
-                      ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
-                      : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
-                  }`}
-                >
-                  Todos ({disponibilidad.length})
-                </button>
-                {DIAS_CONFIG.map((d) => {
-                  const count = disponibilidad.filter((h) => Number(h.dia_semana) === d.id).length;
-                  const active = Number(filtroDiaHorario) === d.id && filtroDiaHorario !== "todos";
-                  return (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => setFiltroDiaHorario(d.id)}
-                      className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-                        active
-                          ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
-                          : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
-                      }`}
-                    >
-                      {d.label} ({count})
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
           {disponibilidad.length === 0 ? (
             <div className="mx-4 md:mx-0 text-center py-16 bg-slate-50 rounded-2xl border border-slate-200">
               <div className="text-[15px] font-semibold text-[#0B1929] mb-2">Sin horarios configurados</div>
@@ -1510,6 +1500,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
           )}
         </div>
       )}
+      </div>
 
       {/* Modal Rechazar */}
       {modalRechazo && (

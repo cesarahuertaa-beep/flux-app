@@ -957,7 +957,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
     const assignedRoleInfo = isSuperadmin ? getRoleInfo(editForm.roleAssigned) : null;
 
     return (
-      <div className="flex-1 flex flex-col w-full pb-28 md:pb-12 animate-in fade-in duration-200 px-4 md:px-0">
+      <div className="flex-1 flex flex-col w-full p-4 md:p-8 pb-28 md:pb-12 animate-in fade-in duration-200 bg-[#F7F9FC]">
         {/* Cabecera de la ficha del colaborador */}
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 md:p-6 mb-5 shadow-2xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1400,12 +1400,25 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
   // VISTA PRINCIPAL: LISTA DE COLABORADORES O GENERADOR DE ROLES
   // ═══════════════════════════════════════════════════════════════════════════
   return (
-    <div className="w-full max-w-full min-w-0 overflow-x-hidden pb-28 md:pb-8">
-      {/* ── TOP BAR MÓVIL (< md): estándar 42px alineado con Directorio, Agenda y Plantillas ── */}
-      <div className="md:hidden px-4 mb-2.5 flex flex-col gap-2.5 max-w-full min-w-0">
+    <div className="w-full max-w-full min-w-0 flex-1 min-h-full flex flex-col overflow-x-hidden bg-white md:bg-[#F7F9FC]">
+      {/* ── CABECERA BLANCA UNIFICADA (estándar Directorio y Mis Plantillas) ── */}
+      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4 shrink-0">
+        <div className="min-w-0">
+          <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
+            {isSuperadmin ? "Panel de Super Administrador" : "Panel de Administración"}
+          </p>
+          <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
+            {isSuperadmin ? "Staff Corporativo" : "Mi Equipo"}
+          </h1>
+          <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
+            Administra los accesos de tus colaboradores
+          </p>
+        </div>
+
         {activeSubTab === "colaboradores" ? (
           <>
-            <div className="flex items-center gap-2 w-full">
+            {/* Fila 1: Buscador ancho + Botón primario */}
+            <div className="flex items-center gap-2 sm:gap-3 w-full">
               <div className="relative flex-1 min-w-0">
                 <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
                 <input
@@ -1429,164 +1442,125 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
               <button
                 type="button"
                 onClick={() => setShowInvite(true)}
-                className="w-[42px] h-[42px] rounded-xl bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 active:scale-95 flex items-center justify-center shrink-0 cursor-pointer transition-all"
+                className="flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white w-[42px] sm:w-auto h-[42px] sm:px-4 rounded-xl text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer"
                 title="Invitar colaborador"
                 aria-label="Invitar colaborador"
               >
-                <Plus size={18} strokeWidth={2.5} />
+                <Plus size={18} strokeWidth={2.5} className="shrink-0" />
+                <span className="hidden sm:inline whitespace-nowrap">Invitar colaborador</span>
               </button>
             </div>
+
+            {/* Fila 2: Switch principal (solo Superadmin) */}
             {isSuperadmin && (
-              <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl w-full h-[42px] items-stretch">
-                {[
-                  ["colaboradores", `Equipo (${equipo.length})`],
-                  ["roles", `Roles (${allStaffRoles.length})`],
-                  ["nominas", "Nóminas"]
-                ].map(([k, lb]) => (
+              <div className="flex items-center">
+                <div className="inline-flex gap-1 bg-[#F0F4FA] p-1 rounded-xl h-[42px] items-stretch w-full sm:w-max">
+                  {[
+                    ["colaboradores", `Equipo (${equipo.length})`, `Colaboradores (${equipo.length})`],
+                    ["roles", `Roles (${allStaffRoles.length})`, `Roles y Permisos (${allStaffRoles.length})`],
+                    ["nominas", "Nóminas", "Nóminas y Pagos"]
+                  ].map(([k, lbMobile, lbDesktop]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setActiveSubTab(k)}
+                      className={`flex-1 sm:flex-none px-2 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center ${
+                        activeSubTab === k
+                          ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                          : "text-[#6B7A8D] hover:text-[#0B1929]"
+                      }`}
+                    >
+                      <span className="sm:hidden">{lbMobile}</span>
+                      <span className="hidden sm:inline">{lbDesktop}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Fila 3: Filtros por rol dentro de la cabecera blanca */}
+            <div className="-mx-4 md:mx-0">
+              <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scroll-hide px-4 md:px-0 pb-0.5">
+                {roleFilters.map(([k, lb]) => (
                   <button
                     key={k}
                     type="button"
-                    onClick={() => setActiveSubTab(k)}
-                    className={`flex-1 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center ${
-                      activeSubTab === k
-                        ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
-                        : "text-[#6B7A8D] hover:text-[#0B1929]"
+                    onClick={() => setRoleFilter(k)}
+                    className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                      roleFilter === k
+                        ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                        : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
                     }`}
                   >
                     {lb}
                   </button>
                 ))}
               </div>
-            )}
+            </div>
           </>
         ) : activeSubTab === "roles" && isSuperadmin ? (
-          <div className="flex items-center gap-2 w-full">
-            <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl flex-1 h-[42px] items-stretch min-w-0">
+          <div className="flex items-center justify-between gap-2 sm:gap-3 w-full">
+            <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl flex-1 sm:flex-none h-[42px] items-stretch min-w-0">
               {[
-                ["colaboradores", `Equipo (${equipo.length})`],
-                ["roles", `Roles (${allStaffRoles.length})`],
-                ["nominas", "Nóminas"]
-              ].map(([k, lb]) => (
+                ["colaboradores", `Equipo (${equipo.length})`, `Colaboradores (${equipo.length})`],
+                ["roles", `Roles (${allStaffRoles.length})`, `Roles y Permisos (${allStaffRoles.length})`],
+                ["nominas", "Nóminas", "Nóminas y Pagos"]
+              ].map(([k, lbMobile, lbDesktop]) => (
                 <button
                   key={k}
                   type="button"
                   onClick={() => setActiveSubTab(k)}
-                  className={`flex-1 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center ${
+                  className={`flex-1 sm:flex-none px-2 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center ${
                     activeSubTab === k
                       ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
                       : "text-[#6B7A8D] hover:text-[#0B1929]"
                   }`}
                 >
-                  {lb}
+                  <span className="sm:hidden">{lbMobile}</span>
+                  <span className="hidden sm:inline">{lbDesktop}</span>
                 </button>
               ))}
             </div>
             <button
               type="button"
               onClick={() => setShowNewRoleModal(true)}
-              className="w-[42px] h-[42px] rounded-xl bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 active:scale-95 flex items-center justify-center shrink-0 cursor-pointer transition-all"
+              className="flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white w-[42px] sm:w-auto h-[42px] sm:px-4 rounded-xl text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer"
               title="Crear Nuevo Rol"
               aria-label="Crear Nuevo Rol"
             >
-              <Plus size={18} strokeWidth={2.5} />
+              <Plus size={18} strokeWidth={2.5} className="shrink-0" />
+              <span className="hidden sm:inline whitespace-nowrap">Crear Nuevo Rol</span>
             </button>
           </div>
         ) : isSuperadmin ? (
-          <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl w-full h-[42px] items-stretch">
-            {[
-              ["colaboradores", `Equipo (${equipo.length})`],
-              ["roles", `Roles (${allStaffRoles.length})`],
-              ["nominas", "Nóminas"]
-            ].map(([k, lb]) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setActiveSubTab(k)}
-                className={`flex-1 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center ${
-                  activeSubTab === k
-                    ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
-                    : "text-[#6B7A8D] hover:text-[#0B1929]"
-                }`}
-              >
-                {lb}
-              </button>
-            ))}
+          <div className="flex items-center">
+            <div className="inline-flex gap-1 bg-[#F0F4FA] p-1 rounded-xl h-[42px] items-stretch w-full sm:w-max">
+              {[
+                ["colaboradores", `Equipo (${equipo.length})`, `Colaboradores (${equipo.length})`],
+                ["roles", `Roles (${allStaffRoles.length})`, `Roles y Permisos (${allStaffRoles.length})`],
+                ["nominas", "Nóminas", "Nóminas y Pagos"]
+              ].map(([k, lbMobile, lbDesktop]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setActiveSubTab(k)}
+                  className={`flex-1 sm:flex-none px-2 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center ${
+                    activeSubTab === k
+                      ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                      : "text-[#6B7A8D] hover:text-[#0B1929]"
+                  }`}
+                >
+                  <span className="sm:hidden">{lbMobile}</span>
+                  <span className="hidden sm:inline">{lbDesktop}</span>
+                </button>
+              ))}
+            </div>
           </div>
         ) : null}
       </div>
 
-      {/* ── TOP BAR ESCRITORIO (md:) ── */}
-      <div className="hidden md:flex items-center justify-between gap-3 mb-5 max-w-full min-w-0">
-        {isSuperadmin ? (
-          <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl shrink-0 h-[42px] items-stretch">
-            {[
-              ["colaboradores", `Colaboradores (${equipo.length})`],
-              ["roles", `Roles y Permisos (${allStaffRoles.length})`],
-              ["nominas", "Nóminas y Pagos"]
-            ].map(([k, lb]) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setActiveSubTab(k)}
-                className={`px-3.5 rounded-lg text-sm font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center ${
-                  activeSubTab === k
-                    ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
-                    : "text-[#6B7A8D] hover:text-[#0B1929]"
-                }`}
-              >
-                {lb}
-              </button>
-            ))}
-          </div>
-        ) : <div />}
-
-        <div className="flex items-center gap-3 flex-1 justify-end min-w-0">
-          {activeSubTab === "colaboradores" && (
-            <div className="relative flex-1 max-w-sm min-w-0">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
-              <input
-                type="text"
-                placeholder="Buscar colaborador..."
-                value={searchEquipo}
-                onChange={(e) => setSearchEquipo(e.target.value)}
-                className="w-full h-[42px] bg-white border border-[#E2E8F0] text-[#0B1929] text-sm rounded-xl pl-10 pr-8 outline-none focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/15 transition-all placeholder:text-[#9BA5B0]"
-              />
-              {searchEquipo && (
-                <button
-                  type="button"
-                  onClick={() => setSearchEquipo("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9BA5B0] hover:text-[#0B1929] p-0.5 cursor-pointer"
-                  title="Limpiar búsqueda"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-          )}
-
-          {activeSubTab === "roles" && isSuperadmin ? (
-            <button
-              type="button"
-              onClick={() => setShowNewRoleModal(true)}
-              className="inline-flex items-center justify-center gap-1.5 font-semibold rounded-xl transition-all focus:outline-none bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 h-[42px] px-4 text-sm shrink-0 cursor-pointer whitespace-nowrap"
-              title="Crear Nuevo Rol"
-            >
-              <Plus size={18} strokeWidth={2.5} className="shrink-0" />
-              <span>Crear Nuevo Rol</span>
-            </button>
-          ) : activeSubTab === "colaboradores" ? (
-            <button
-              type="button"
-              onClick={() => setShowInvite(true)}
-              className="inline-flex items-center justify-center gap-1.5 font-semibold rounded-xl transition-all focus:outline-none bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 h-[42px] px-4 text-sm shrink-0 cursor-pointer whitespace-nowrap"
-              title="Invitar colaborador"
-            >
-              <Plus size={18} strokeWidth={2.5} className="shrink-0" />
-              <span>Invitar colaborador</span>
-            </button>
-          ) : null}
-        </div>
-      </div>
+      {/* ── CUERPO DE CONTENIDO ── */}
+      <div className="flex-1 w-full min-w-0 max-w-full p-0 md:p-8 pb-28 md:pb-8 flex flex-col">
 
       {/* ─── Subpestaña 1: NÓMINAS Y PAGOS (Superadmin) ─── */}
       {isSuperadmin && activeSubTab === "nominas" ? (
@@ -1955,26 +1929,6 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
       ) : (
         /* Subpestaña: LISTA DE COLABORADORES */
         <>
-          {/* Barra de filtros horizontales por rol (homologado con Agenda) */}
-          <div className="mb-2 md:mb-4 min-w-0 max-w-full overflow-hidden">
-            <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scroll-hide pb-1 px-4 md:px-0 min-w-0 max-w-full">
-              {roleFilters.map(([k, lb]) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setRoleFilter(k)}
-                  className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-                    roleFilter === k
-                      ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
-                      : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
-                  }`}
-                >
-                  {lb}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {/* Lista de Colaboradores */}
           {loading ? (
             <div className="text-center py-16 text-[#6B7A8D] flex flex-col items-center">
@@ -2139,6 +2093,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
           )}
         </>
       )}
+      </div>
 
       {/* ═════════════════════════════════════════════════════════════════════ */}
       {/* MODAL CONFIGURAR Y EDITAR ROL EXISTENTE                              */}
