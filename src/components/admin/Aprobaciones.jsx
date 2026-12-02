@@ -1,11 +1,25 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { CheckCircle2, XCircle, FileText, UserCheck, AlertCircle, Trash2, RotateCcw } from "lucide-react";
+import { CheckCircle2, XCircle, FileText, Trash2, RotateCcw, Search, X, MapPin, Clock, MessageCircle } from "lucide-react";
 import { dbPeek, dbGet, dbGetFresh, dbPatch, dbDel, authInvite, authResetPassword, invalidateCache } from "../../lib/supabase";
 import { ConfirmModal } from "../ui/ConfirmModal";
+import { ListSkeleton } from "../ui/Skeleton";
 import { checkAndCleanOrphanedEmail } from "../../lib/authRoles";
+import { getInitials } from "../../utils/helpers";
+
+const formatSolicitudFecha = (iso) => {
+  if (!iso) return null;
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
+  } catch {
+    return null;
+  }
+};
 
 export default function Aprobaciones({ setMsg }) {
   const [filtroEstado, setFiltroEstado] = useState("pendiente"); // "todos" | "pendiente" | "rechazada"
+  const [search, setSearch] = useState("");
   const _peekSols = dbPeek("solicitudes_profesionales?order=created_at.desc");
   const [solicitudes, setSolicitudes] = useState(() => Array.isArray(_peekSols) ? _peekSols : []);
   const [loading, setLoading] = useState(() => _peekSols === null);
@@ -43,9 +57,10 @@ export default function Aprobaciones({ setMsg }) {
   }, []);
 
   const handleApprove = (sol) => {
+    const tipoLabel = sol.tipo === "nutriologo" ? "Nutriólogo" : "Estudiante de Nutrición";
     setConfirmAction({
       title: `¿Aprobar a ${sol.nombre}?`,
-      description: `Se registrará como ${sol.tipo} y se le enviará un correo para acceder a la plataforma.`,
+      description: `Se registrará como ${tipoLabel} y se le enviará un correo para acceder a la plataforma.`,
       confirmText: "Aprobar",
       danger: false,
       icon: "alert",
@@ -185,117 +200,251 @@ export default function Aprobaciones({ setMsg }) {
   ], [solicitudes.length, countPendientes, countRechazadas]);
 
   const filteredSolicitudes = useMemo(() => {
-    if (filtroEstado === "todos") return solicitudes;
-    return solicitudes.filter(s => s.estado === filtroEstado);
-  }, [solicitudes, filtroEstado]);
-
-  if (loading) {
-    return <div className="p-8 text-center text-[#6B7A8D]">Cargando solicitudes...</div>;
-  }
+    let base = filtroEstado === "todos"
+      ? solicitudes
+      : solicitudes.filter(s => s.estado === filtroEstado);
+    const q = search.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter(s =>
+      (s.nombre || "").toLowerCase().includes(q) ||
+      (s.email || "").toLowerCase().includes(q) ||
+      (s.nombre_marca || "").toLowerCase().includes(q) ||
+      (s.cedula || "").toLowerCase().includes(q) ||
+      (s.telefono || "").toLowerCase().includes(q)
+    );
+  }, [solicitudes, filtroEstado, search]);
 
   return (
-    <div className="w-full pb-28 md:pb-8">
-      {/* Barra de filtros horizontales (homologada con Agenda y Mi Equipo) */}
-      <div className="mb-4">
-        <div className="flex gap-2 overflow-x-auto scroll-hide pb-1 px-4 md:px-0">
-          {filterOptions.map(([k, lb]) => (
+    <div className="w-full max-w-full min-w-0 flex-1 min-h-full flex flex-col overflow-x-hidden bg-white md:bg-[#F7F9FC]">
+      {/* ── CABECERA BLANCA UNIFICADA (estándar Directorio, Agenda, Plantillas y Mi Equipo) ── */}
+      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4 shrink-0">
+        <div className="min-w-0">
+          <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
+            Panel de Administración
+          </p>
+          <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
+            Aprobaciones
+          </h1>
+          <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
+            Solicitudes de registro y verificación de especialistas
+          </p>
+        </div>
+
+        {/* Buscador a todo lo ancho */}
+        <div className="relative w-full min-w-0">
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
+          <input
+            type="text"
+            placeholder="Buscar por nombre, correo, marca o cédula..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full h-[42px] bg-[#F8FAFC] border border-[#E2E8F0] text-[#0B1929] text-sm rounded-xl pl-10 pr-8 outline-none focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/15 transition-all placeholder:text-[#9BA5B0]"
+          />
+          {search && (
             <button
-              key={k}
               type="button"
-              onClick={() => setFiltroEstado(k)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-                filtroEstado === k
-                  ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
-                  : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
-              }`}
+              onClick={() => setSearch("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9BA5B0] hover:text-[#0B1929] p-0.5 cursor-pointer"
+              title="Limpiar búsqueda"
             >
-              {lb}
+              <X size={14} />
             </button>
-          ))}
+          )}
+        </div>
+
+        {/* Barra de filtros horizontales dentro de la cabecera blanca */}
+        <div className="-mx-4 md:mx-0">
+          <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scroll-hide px-4 md:px-0 pb-0.5">
+            {filterOptions.map(([k, lb]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setFiltroEstado(k)}
+                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                  filtroEstado === k
+                    ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                    : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
+                }`}
+              >
+                {lb}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      {filteredSolicitudes.length === 0 ? (
-        <div className="mx-4 md:mx-0 text-center py-16 bg-slate-50 rounded-2xl border border-slate-200">
-          <div className="text-[15px] font-semibold text-[#6B7A8D]">
-            {filtroEstado === "pendiente"
-              ? "No hay solicitudes pendientes"
-              : filtroEstado === "rechazada"
-              ? "No hay solicitudes rechazadas"
-              : "No hay solicitudes registradas"}
+      {/* ── CUERPO DE CONTENIDO ── */}
+      <div className="flex-1 w-full min-w-0 max-w-full p-0 md:p-8 pb-28 md:pb-8 flex flex-col">
+        {loading ? (
+          <div className="px-4 md:px-0">
+            <ListSkeleton rows={4} />
           </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-0 md:gap-4">
-          {filteredSolicitudes.map(s => (
-            <div key={s.id} className="bg-white rounded-none md:rounded-2xl p-4 sm:p-5 shadow-none md:shadow-sm border-b first:border-t md:first:border-t-0 md:border border-[#E2E8F0] flex flex-col gap-4">
-              <div className="flex justify-between items-start">
-                <div>
-                  <h3 className="font-bold text-[#0B1929]">{s.nombre}</h3>
-                  <p className="text-sm text-[#6B7A8D]">{s.email}</p>
-                </div>
-                <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                  <span className="text-[10px] font-bold tracking-wider px-2 py-1 rounded-full bg-blue-50 text-blue-600 uppercase">
-                    {s.tipo === 'nutriologo' ? 'Nutriólogo' : 'Estudiante de Nutrición'}
-                  </span>
-                  {s.estado === 'rechazada' && (
-                    <span className="text-[10px] font-bold tracking-wider px-2 py-1 rounded-full bg-red-50 text-red-600 uppercase">
-                      Rechazada
-                    </span>
-                  )}
-                </div>
-              </div>
-              
-              <div className="bg-[#F0F4FA] p-3 rounded-xl flex flex-col gap-2">
-                <div className="text-sm">
-                  <span className="font-bold text-[#6B7A8D]">Cédula:</span>{" "}
-                  {s.tipo === "nutriologo_estudiante" ? (
-                    <span className="text-[#6B7A8D] italic">N/A (Estudiante de Nutrición)</span>
-                  ) : (
-                    s.cedula || "No especificada"
-                  )}
-                </div>
-                <div className="text-sm">
-                  <span className="font-bold text-[#6B7A8D]">Marca/Consultorio:</span> {s.nombre_marca || 'No especificada'}
-                </div>
-                {s.mapa_url && (
-                  <a href={s.mapa_url} target="_blank" rel="noopener noreferrer" className="text-sm text-[#1A6FD4] font-medium hover:underline truncate">
-                    📍 Ver Ubicación en Maps
-                  </a>
-                )}
-                {s.documentacion_url && (
-                  <a href={s.documentacion_url} target="_blank" rel="noopener noreferrer" className="text-sm text-[#1A6FD4] font-medium hover:underline truncate">
-                    📄 Ver Documento Adjunto
-                  </a>
-                )}
-              </div>
-
-              {s.estado === "rechazada" ? (
-                <div className="flex items-center gap-2 mt-2">
-                  <button onClick={() => handleReactivate(s)} className="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-700 py-2 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer">
-                    <RotateCcw size={16} /> Reactivar a Pendiente
-                  </button>
-                  <button onClick={() => handleDelete(s.id)} className="w-10 bg-white border border-[#E2E8F0] hover:bg-red-50 hover:border-red-200 text-[#6B7A8D] hover:text-red-500 py-2 rounded-xl flex items-center justify-center transition-colors cursor-pointer" title="Eliminar permanentemente">
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 mt-2">
-                  <button onClick={() => handleApprove(s)} className="flex-1 bg-[#10B981] hover:bg-[#059669] text-white py-2 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer">
-                    <CheckCircle2 size={16} /> Aprobar
-                  </button>
-                  <button onClick={() => handleReject(s)} className="flex-1 bg-white border border-[#E2E8F0] hover:bg-gray-50 text-[#6B7A8D] py-2 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer">
-                    <XCircle size={16} /> Rechazar
-                  </button>
-                  <button onClick={() => handleDelete(s.id)} className="w-10 bg-white border border-[#E2E8F0] hover:bg-red-50 hover:border-red-200 text-[#6B7A8D] hover:text-red-500 py-2 rounded-xl flex items-center justify-center transition-colors cursor-pointer" title="Eliminar solicitud">
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-              )}
+        ) : filteredSolicitudes.length === 0 ? (
+          <div className="mx-4 md:mx-0 text-center py-16 bg-slate-50 rounded-2xl border border-slate-200">
+            <div className="text-[15px] font-semibold text-[#6B7A8D]">
+              {search.trim()
+                ? "No se encontraron solicitudes con esa búsqueda"
+                : filtroEstado === "pendiente"
+                ? "No hay solicitudes pendientes"
+                : filtroEstado === "rechazada"
+                ? "No hay solicitudes rechazadas"
+                : "No hay solicitudes registradas"}
             </div>
-          ))}
-        </div>
-      )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-0 md:gap-4">
+            {filteredSolicitudes.map(s => {
+              const fechaStr = formatSolicitudFecha(s.created_at);
+              const isTitular = s.tipo === "nutriologo";
+              const cleanPhone = s.telefono ? String(s.telefono).replace(/\D/g, "") : "";
+              const waPhone = cleanPhone.length === 10 ? `52${cleanPhone}` : cleanPhone;
+
+              return (
+                <div
+                  key={s.id}
+                  className="bg-white rounded-none md:rounded-2xl px-4 py-3.5 md:p-5 shadow-none md:shadow-xs border-b border-[#F1F5F9] last:border-b-0 md:border md:border-[#E2E8F0] flex flex-col gap-3 md:gap-4"
+                >
+                  {/* Encabezado de la solicitud con avatar de iniciales y badges homologados */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <div className="w-11 h-11 rounded-xl bg-[#F0F4FA] border border-[#E2E8F0] flex items-center justify-center font-bold text-sm text-[var(--brand-primary)] shrink-0">
+                        {getInitials(s.nombre || "S")}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-bold text-[15px] md:text-base text-[#0B1929] leading-tight truncate">
+                          {s.nombre || "Sin nombre"}
+                        </h3>
+                        <p className="text-xs md:text-sm text-[#6B7A8D] truncate mt-0.5">{s.email}</p>
+                        <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                          <span
+                            className={`text-[10px] font-bold tracking-wide px-2 py-0.5 rounded uppercase border ${
+                              isTitular
+                                ? "bg-blue-50 text-blue-700 border-blue-200"
+                                : "bg-purple-50 text-purple-700 border-purple-200"
+                            }`}
+                          >
+                            {isTitular ? "Titular" : "Estudiante"}
+                          </span>
+                          {s.estado === "rechazada" && (
+                            <span className="text-[10px] font-bold tracking-wide px-2 py-0.5 rounded bg-red-50 text-red-600 border border-red-200 uppercase">
+                              Rechazada
+                            </span>
+                          )}
+                          {fechaStr && (
+                            <span className="inline-flex items-center gap-1 text-[11px] text-[#6B7A8D] font-medium">
+                              <Clock size={11} className="text-[#94A3B8]" />
+                              {fechaStr}
+                            </span>
+                          )}
+                          {waPhone && (
+                            <a
+                              href={`https://wa.me/${waPhone}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F0FDF4] text-[#15803D] border border-[#DCFCE7] text-[11px] font-semibold no-underline hover:bg-[#DCFCE7] transition-colors"
+                            >
+                              <MessageCircle size={11} />
+                              WhatsApp
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Detalles de verificación */}
+                  <div className="bg-[#F8FAFC] border border-[#E2E8F0]/80 p-3 rounded-xl flex flex-col gap-1.5 text-xs md:text-sm">
+                    <div className="text-[#0B1929]">
+                      <span className="font-semibold text-[#6B7A8D]">Cédula:</span>{" "}
+                      {s.tipo === "nutriologo_estudiante" ? (
+                        <span className="text-[#6B7A8D] italic">N/A (Estudiante)</span>
+                      ) : (
+                        <span className="font-medium">{s.cedula || "No especificada"}</span>
+                      )}
+                    </div>
+                    <div className="text-[#0B1929]">
+                      <span className="font-semibold text-[#6B7A8D]">Marca / Consultorio:</span>{" "}
+                      <span className="font-medium">{s.nombre_marca || "No especificada"}</span>
+                    </div>
+                    {(s.mapa_url || s.documentacion_url) && (
+                      <div className="flex items-center gap-3 flex-wrap pt-1">
+                        {s.mapa_url && (
+                          <a
+                            href={s.mapa_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-xs md:text-sm text-[var(--brand-primary)] font-semibold hover:underline"
+                          >
+                            <MapPin size={14} className="shrink-0" />
+                            Ver ubicación
+                          </a>
+                        )}
+                        {s.documentacion_url && (
+                          <a
+                            href={s.documentacion_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-xs md:text-sm text-[var(--brand-primary)] font-semibold hover:underline"
+                          >
+                            <FileText size={14} className="shrink-0" />
+                            Ver documento
+                          </a>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Botones de acción */}
+                  {s.estado === "rechazada" ? (
+                    <div className="flex items-center gap-2 mt-auto">
+                      <button
+                        type="button"
+                        onClick={() => handleReactivate(s)}
+                        className="flex-1 h-10 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs md:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <RotateCcw size={15} /> Reactivar a Pendiente
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(s.id)}
+                        className="w-10 h-10 bg-white border border-[#E2E8F0] hover:bg-red-50 hover:border-red-200 text-[#6B7A8D] hover:text-red-500 rounded-xl flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                        title="Eliminar permanentemente"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 mt-auto">
+                      <button
+                        type="button"
+                        onClick={() => handleApprove(s)}
+                        className="flex-1 h-10 bg-[#10B981] hover:bg-[#059669] text-white rounded-xl text-xs md:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <CheckCircle2 size={15} /> Aprobar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleReject(s)}
+                        className="flex-1 h-10 bg-white border border-[#E2E8F0] hover:bg-gray-50 text-[#6B7A8D] rounded-xl text-xs md:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <XCircle size={15} /> Rechazar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(s.id)}
+                        className="w-10 h-10 bg-white border border-[#E2E8F0] hover:bg-red-50 hover:border-red-200 text-[#6B7A8D] hover:text-red-500 rounded-xl flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                        title="Eliminar solicitud"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       <ConfirmModal
         isOpen={Boolean(confirmAction)}

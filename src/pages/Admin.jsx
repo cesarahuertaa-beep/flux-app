@@ -1905,10 +1905,10 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       )}
 
       {(isSuperadmin || role === "staff") && (tab === "aprobaciones" || visitedTabs.has("aprobaciones")) && (
-        <div className={tab === "aprobaciones" ? "flex-1 flex flex-col bg-white md:bg-[#F7F9FC]" : "hidden"}>
-          <SubComponentWrapper title="Aprobaciones" subtitle="Solicitudes de registro y verificación de especialistas">
+        <div className={tab === "aprobaciones" ? "flex-1 min-h-full flex flex-col w-full min-w-0 max-w-full bg-white md:bg-[#F7F9FC]" : "hidden"}>
+          <Suspense fallback={<div className="p-6 md:p-8 w-full"><ListSkeleton rows={4} /></div>}>
             <Aprobaciones setMsg={setMsg} />
-          </SubComponentWrapper>
+          </Suspense>
         </div>
       )}
 
