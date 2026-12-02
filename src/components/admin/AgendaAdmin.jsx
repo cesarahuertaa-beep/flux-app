@@ -342,6 +342,7 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   });
   const [myProfile, setMyProfile]           = useState(null);
   const [selectedWaCita, setSelectedWaCita] = useState(null);
+  const [expandedCitaId, setExpandedCitaId] = useState(null);
 
   useBackButton(!!modalRechazo, () => setModalRechazo(null), 25);
   useBackButton(showHorario, () => {
@@ -1176,44 +1177,94 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
                     </>
                   ) : null;
 
+                const isExpanded = expandedCitaId === cita.id;
+                const citaDur = Number(cita.duracion_minutos) || duracionGlobal || 60;
+
                 return (
                   <div key={cita.id} className="animate-in bg-white rounded-none md:rounded-2xl border-b border-[#F1F5F9] last:border-b-0 md:border md:border-[#E2E8F0] px-4 py-2.5 md:p-4 relative overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all" style={{ animationDelay: `${i * 0.04}s` }}>
-                    {/* ── VISTA MÓVIL (Compacta homologada con Directorio) ── */}
-                    <div className="md:hidden flex items-start gap-3">
-                      {renderClienteAvatar(cli, shortName, "w-11 h-11 rounded-2xl")}
+                    {/* ── VISTA MÓVIL (Compacta 2 filas; detalle inline al tocar) ── */}
+                    <div
+                      className="md:hidden cursor-pointer select-none"
+                      onClick={() => setExpandedCitaId((prev) => (prev === cita.id ? null : cita.id))}
+                    >
+                      <div className="flex items-center gap-3">
+                        {renderClienteAvatar(cli, shortName, "w-11 h-11 rounded-2xl")}
 
-                      <div className="flex-1 min-w-0 flex flex-col gap-1">
-                        <div className="flex items-center justify-between gap-2 min-w-0">
-                          <div className="font-semibold text-[15px] text-[#0B1929] leading-tight truncate" title={fullName}>
-                            {shortName}
+                        <div className="flex-1 min-w-0 flex flex-col gap-1">
+                          <div className="flex items-center justify-between gap-2 min-w-0">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="font-semibold text-[15px] text-[#0B1929] leading-tight truncate" title={fullName}>
+                                {shortName}
+                              </span>
+                              <span
+                                className={`inline-flex items-center justify-center shrink-0 ${estado.text}`}
+                                title={estado.label}
+                              >
+                                <StateIcon className="w-3.5 h-3.5" />
+                              </span>
+                            </div>
+                            {renderWaButton(true)}
                           </div>
-                          {renderWaButton(true)}
-                        </div>
 
-                        <div className="text-xs text-[#6B7A8D] flex items-center gap-1 font-medium">
-                          <Clock3 className="w-3.5 h-3.5 shrink-0" /> {fmtFechaHora(cita.fecha_hora)}
-                        </div>
-                        <div className="flex items-center flex-wrap gap-1.5">
-                          <Tag className={`${estado.bg} ${estado.border} ${estado.text}`}>
-                            <StateIcon className="w-3 h-3" />
-                            {estado.label}
-                          </Tag>
-                          <Tag className="bg-slate-50 border-slate-200 text-slate-600">
-                            {cita.modalidad === "virtual" ? <><Monitor className="w-3 h-3" /> Virtual</> : <><Building className="w-3 h-3" /> Presencial</>}
-                          </Tag>
-                        </div>
-
-                        {actionButtons && (
-                          <div className="flex gap-2 flex-wrap pt-1">
-                            {actionButtons}
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="text-xs text-[#6B7A8D] flex items-center gap-1 font-medium truncate">
+                              <Clock3 className="w-3.5 h-3.5 shrink-0" /> {fmtFechaHora(cita.fecha_hora)}
+                            </div>
+                            <ChevronDown
+                              className={`w-3.5 h-3.5 text-[#94A3B8] shrink-0 transition-transform duration-200 ${
+                                isExpanded ? "rotate-180 text-[var(--brand-primary)]" : ""
+                              }`}
+                            />
                           </div>
-                        )}
-                        {cita.motivo_rechazo && (
-                          <div className="mt-1 text-[11px] text-red-700 bg-red-50 rounded-lg px-2.5 py-1.5 border border-red-100 font-medium">
-                            Motivo: {cita.motivo_rechazo}
-                          </div>
-                        )}
+                        </div>
                       </div>
+
+                      {/* Detalle desplegable inline (solo móvil) */}
+                      {isExpanded && (
+                        <div
+                          className="mt-2.5 pt-2.5 pl-14 border-t border-[#F1F5F9] space-y-2 animate-in fade-in duration-150"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="flex items-center flex-wrap gap-1.5">
+                            <Tag className={`${estado.bg} ${estado.border} ${estado.text}`}>
+                              <StateIcon className="w-3 h-3" />
+                              {estado.label}
+                            </Tag>
+                            <Tag className="bg-slate-50 border-slate-200 text-slate-600">
+                              {cita.modalidad === "virtual" ? <><Monitor className="w-3 h-3" /> Virtual</> : <><Building className="w-3 h-3" /> Presencial</>}
+                            </Tag>
+                            <Tag className="bg-slate-50 border-slate-200 text-[#6B7A8D]">
+                              <Clock className="w-3 h-3" /> {citaDur} min
+                            </Tag>
+                          </div>
+
+                          <div className="text-xs text-[#6B7A8D] flex items-center gap-1.5">
+                            {cita.modalidad === "virtual" ? (
+                              <>
+                                <Monitor className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
+                                <span>Consulta en línea (videollamada)</span>
+                              </>
+                            ) : (
+                              <>
+                                <MapPin className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
+                                <span className="truncate">{myProfile?.ubicacion_texto || "Consultorio presencial"}</span>
+                              </>
+                            )}
+                          </div>
+
+                          {cita.motivo_rechazo && (
+                            <div className="text-[11px] text-red-700 bg-red-50 rounded-lg px-2.5 py-1.5 border border-red-100 font-medium">
+                              Motivo: {cita.motivo_rechazo}
+                            </div>
+                          )}
+
+                          {actionButtons && (
+                            <div className="flex gap-2 flex-wrap pt-0.5">
+                              {actionButtons}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {/* ── VISTA ESCRITORIO ── */}
