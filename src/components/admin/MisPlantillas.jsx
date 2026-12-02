@@ -359,12 +359,8 @@ export function MisPlantillas({ biblioteca, profileId, setMsg }) {
                   onClick={() => handleOpenOrEdit(tpl)}
                   className="group bg-white rounded-none md:rounded-2xl border-b border-[#F1F5F9] last:border-b-0 md:border md:border-[#E2E8F0] hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all flex flex-col justify-between shadow-none md:shadow-xs cursor-pointer relative overflow-hidden"
                 >
-                  {/* ── VISTA MÓVIL (Compacta 2 filas homologada con Directorio y Agenda) ── */}
-                  <div className="md:hidden px-4 py-2.5 flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] shrink-0 shadow-2xs">
-                      {activeType === "nutri" ? <Utensils className="w-5 h-5" /> : <Dumbbell className="w-5 h-5" />}
-                    </div>
-
+                  {/* ── VISTA MÓVIL (Compacta 2 filas, ancho completo sin ícono redundante) ── */}
+                  <div className="md:hidden px-4 py-2.5 flex items-center gap-2">
                     <div className="flex-1 min-w-0 flex flex-col gap-1">
                       <div className="flex items-center justify-between gap-2 min-w-0">
                         <div className="flex items-center gap-1.5 min-w-0">
