@@ -14,8 +14,10 @@ import {
 import { useBackButton } from "../../lib/backButtonHandler";
 import { getReceiptChargeMonthKey } from "../../utils/tarifas";
 import { CustomSelect } from "../ui/CustomSelect";
+import { ConfirmModal } from "../ui/ConfirmModal";
+import { CachedImage } from "../../lib/mediaCache";
 import { checkAndCleanOrphanedEmail, deleteCollaboratorAccount } from "../../lib/authRoles";
-import { splitFullName, joinFullName } from "../../utils/helpers";
+import { splitFullName, joinFullName, formatShortName, getInitials } from "../../utils/helpers";
 
 // ─── TODAS LAS PESTAÑAS DISPONIBLES DE SUPERADMIN ────────────────────────────
 export const SUPERADMIN_TABS = [
@@ -164,7 +166,7 @@ function TabIcon({ id, size = 15, className = "" }) {
 // ─── Componente Principal GestionEquipo ──────────────────────────────────────
 export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
   const myId = profileId || getProfileId();
-  const _peekRows = dbPeek("profiles?select=id,nombre,email,telefono,activo,role,nutriologo_id,especialidad&order=nombre.asc");
+  const _peekRows = dbPeek("profiles?select=id,nombre,email,telefono,activo,role,nutriologo_id,especialidad,avatar_url&order=nombre.asc");
   const [equipo, setEquipo]         = useState(() =>
     Array.isArray(_peekRows)
       ? _peekRows.filter(r => (r.role === "administrativo" && r.nutriologo_id === myId) || (isSuperadmin && r.role === "staff"))
@@ -173,9 +175,11 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
   const [loading, setLoading]       = useState(() => _peekRows === null);
   const hasLoadedRef                = useRef(_peekRows !== null);
 
-  // Subpestañas principales (Superadmin): 'colaboradores' | 'roles'
+  // Subpestañas principales (Superadmin): 'colaboradores' | 'roles' | 'nominas'
   const [activeSubTab, setActiveSubTab] = useState("colaboradores");
   const [roleFilter, setRoleFilter]     = useState("todos");
+  const [searchEquipo, setSearchEquipo] = useState("");
+  const [roleToDelete, setRoleToDelete] = useState(null);
 
   // Edición Inline de Colaborador (Al hacer clic en la tarjeta)
   const [editUser, setEditUser]     = useState(null);
@@ -240,6 +244,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
 
   // Manejador de botón atrás (Capacitor y navegador)
   useBackButton(!!showConfirmDelete, () => { setShowConfirmDelete(false); setConfirmDeleteText(""); }, 50);
+  useBackButton(!!roleToDelete, () => setRoleToDelete(null), 48);
   useBackButton(!!confirmDeleteRole, () => setConfirmDeleteRole(false), 45);
   useBackButton(!!editingRole, () => { setEditingRole(null); setConfirmDeleteRole(false); }, 40);
   useBackButton(!!showNewRoleModal, () => setShowNewRoleModal(false), 35);
@@ -253,7 +258,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
     if (!hasLoadedRef.current) setLoading(true);
     const fetcher = forceFresh ? dbGetFresh : dbGet;
     try {
-      const rows = await fetcher(`profiles?select=id,nombre,email,telefono,activo,role,nutriologo_id,especialidad&order=nombre.asc`);
+      const rows = await fetcher(`profiles?select=id,nombre,email,telefono,activo,role,nutriologo_id,especialidad,avatar_url&order=nombre.asc`);
       const myTeam = (rows || []).filter(r => 
         !deletingColabIdsRef.current.has(r.id) &&
         ((r.role === "administrativo" && r.nutriologo_id === myId) || 
@@ -548,14 +553,25 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
   }, [isSuperadmin, equipo, allStaffRoles]);
 
   const filteredEquipo = useMemo(() => {
-    if (roleFilter === "todos") return equipo;
-    if (isSuperadmin) {
-      return equipo.filter(c => (c.especialidad || "staff_general") === roleFilter);
+    let base = equipo;
+    if (roleFilter !== "todos") {
+      if (isSuperadmin) {
+        base = base.filter(c => (c.especialidad || "staff_general") === roleFilter);
+      } else if (roleFilter === "activos") {
+        base = base.filter(c => c.activo !== false);
+      } else if (roleFilter === "suspendidos") {
+        base = base.filter(c => c.activo === false);
+      }
     }
-    if (roleFilter === "activos") return equipo.filter(c => c.activo !== false);
-    if (roleFilter === "suspendidos") return equipo.filter(c => c.activo === false);
-    return equipo;
-  }, [equipo, roleFilter, isSuperadmin]);
+    const q = searchEquipo.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter(c =>
+      (c.nombre || "").toLowerCase().includes(q) ||
+      formatShortName(c.nombre || "").toLowerCase().includes(q) ||
+      (c.email || "").toLowerCase().includes(q) ||
+      (c.telefono || "").toLowerCase().includes(q)
+    );
+  }, [equipo, roleFilter, isSuperadmin, searchEquipo]);
 
   // Abrir vista completa de edición al interactuar con la tarjeta del colaborador
   const openEdit = (collaborator) => {
@@ -1385,20 +1401,108 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
   // ═══════════════════════════════════════════════════════════════════════════
   return (
     <div className="w-full max-w-full min-w-0 overflow-x-hidden pb-28 md:pb-8">
-      {/* Top action bar: Fijo en móvil sin scroll lateral, botón colapsado */}
-      <div className="flex items-center justify-between sm:justify-start gap-2 mb-3 md:mb-5 px-4 pt-1 md:px-0 md:pt-0 max-w-full min-w-0">
-        {isSuperadmin ? (
-          <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl min-w-0 flex-1 sm:flex-initial overflow-x-auto scroll-hide">
+      {/* ── TOP BAR MÓVIL (< md): estándar 42px alineado con Directorio, Agenda y Plantillas ── */}
+      <div className="md:hidden px-4 mb-2.5 flex flex-col gap-2.5 max-w-full min-w-0">
+        {activeSubTab === "colaboradores" ? (
+          <>
+            <div className="flex items-center gap-2 w-full">
+              <div className="relative flex-1 min-w-0">
+                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
+                <input
+                  type="text"
+                  placeholder="Buscar colaborador..."
+                  value={searchEquipo}
+                  onChange={(e) => setSearchEquipo(e.target.value)}
+                  className="w-full h-[42px] bg-[#F8FAFC] border border-[#E2E8F0] text-[#0B1929] text-sm rounded-xl pl-10 pr-8 outline-none focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/15 transition-all placeholder:text-[#9BA5B0]"
+                />
+                {searchEquipo && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchEquipo("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9BA5B0] hover:text-[#0B1929] p-0.5 cursor-pointer"
+                    title="Limpiar búsqueda"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowInvite(true)}
+                className="w-[42px] h-[42px] rounded-xl bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 active:scale-95 flex items-center justify-center shrink-0 cursor-pointer transition-all"
+                title="Invitar colaborador"
+                aria-label="Invitar colaborador"
+              >
+                <Plus size={18} strokeWidth={2.5} />
+              </button>
+            </div>
+            {isSuperadmin && (
+              <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl w-full h-[42px] items-stretch">
+                {[
+                  ["colaboradores", `Equipo (${equipo.length})`],
+                  ["roles", `Roles (${allStaffRoles.length})`],
+                  ["nominas", "Nóminas"]
+                ].map(([k, lb]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setActiveSubTab(k)}
+                    className={`flex-1 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center ${
+                      activeSubTab === k
+                        ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                        : "text-[#6B7A8D] hover:text-[#0B1929]"
+                    }`}
+                  >
+                    {lb}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        ) : activeSubTab === "roles" && isSuperadmin ? (
+          <div className="flex items-center gap-2 w-full">
+            <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl flex-1 h-[42px] items-stretch min-w-0">
+              {[
+                ["colaboradores", `Equipo (${equipo.length})`],
+                ["roles", `Roles (${allStaffRoles.length})`],
+                ["nominas", "Nóminas"]
+              ].map(([k, lb]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setActiveSubTab(k)}
+                  className={`flex-1 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center ${
+                    activeSubTab === k
+                      ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                      : "text-[#6B7A8D] hover:text-[#0B1929]"
+                  }`}
+                >
+                  {lb}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowNewRoleModal(true)}
+              className="w-[42px] h-[42px] rounded-xl bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 active:scale-95 flex items-center justify-center shrink-0 cursor-pointer transition-all"
+              title="Crear Nuevo Rol"
+              aria-label="Crear Nuevo Rol"
+            >
+              <Plus size={18} strokeWidth={2.5} />
+            </button>
+          </div>
+        ) : isSuperadmin ? (
+          <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl w-full h-[42px] items-stretch">
             {[
-              ["colaboradores", `Colaboradores (${equipo.length})`],
-              ["roles", `Roles y Permisos (${allStaffRoles.length})`],
-              ["nominas", "Nóminas y Pagos"]
+              ["colaboradores", `Equipo (${equipo.length})`],
+              ["roles", `Roles (${allStaffRoles.length})`],
+              ["nominas", "Nóminas"]
             ].map(([k, lb]) => (
               <button
                 key={k}
                 type="button"
                 onClick={() => setActiveSubTab(k)}
-                className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`flex-1 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center ${
                   activeSubTab === k
                     ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
                     : "text-[#6B7A8D] hover:text-[#0B1929]"
@@ -1409,30 +1513,79 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
             ))}
           </div>
         ) : null}
+      </div>
 
-        {activeSubTab === "roles" && isSuperadmin ? (
-          <button 
-            type="button"
-            onClick={() => setShowNewRoleModal(true)}
-            className="inline-flex items-center justify-center gap-1.5 font-semibold rounded-xl transition-all focus:outline-none bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 h-8 sm:h-auto px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-sm shrink-0 cursor-pointer"
-            title="Crear Nuevo Rol"
-            aria-label="Crear Nuevo Rol"
-          >
-            <Plus size={16} strokeWidth={2.5} className="shrink-0" />
-            <span className="hidden sm:inline">Crear Nuevo Rol</span>
-          </button>
-        ) : activeSubTab === "colaboradores" ? (
-          <button 
-            type="button"
-            onClick={() => setShowInvite(true)}
-            className="inline-flex items-center justify-center gap-1.5 font-semibold rounded-xl transition-all focus:outline-none bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 h-8 sm:h-auto px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-sm shrink-0 cursor-pointer"
-            title="Invitar colaborador"
-            aria-label="Invitar colaborador"
-          >
-            <Plus size={16} strokeWidth={2.5} className="shrink-0" />
-            <span className="hidden sm:inline">Invitar colaborador</span>
-          </button>
-        ) : null}
+      {/* ── TOP BAR ESCRITORIO (md:) ── */}
+      <div className="hidden md:flex items-center justify-between gap-3 mb-5 max-w-full min-w-0">
+        {isSuperadmin ? (
+          <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl shrink-0 h-[42px] items-stretch">
+            {[
+              ["colaboradores", `Colaboradores (${equipo.length})`],
+              ["roles", `Roles y Permisos (${allStaffRoles.length})`],
+              ["nominas", "Nóminas y Pagos"]
+            ].map(([k, lb]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setActiveSubTab(k)}
+                className={`px-3.5 rounded-lg text-sm font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center ${
+                  activeSubTab === k
+                    ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                    : "text-[#6B7A8D] hover:text-[#0B1929]"
+                }`}
+              >
+                {lb}
+              </button>
+            ))}
+          </div>
+        ) : <div />}
+
+        <div className="flex items-center gap-3 flex-1 justify-end min-w-0">
+          {activeSubTab === "colaboradores" && (
+            <div className="relative flex-1 max-w-sm min-w-0">
+              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
+              <input
+                type="text"
+                placeholder="Buscar colaborador..."
+                value={searchEquipo}
+                onChange={(e) => setSearchEquipo(e.target.value)}
+                className="w-full h-[42px] bg-white border border-[#E2E8F0] text-[#0B1929] text-sm rounded-xl pl-10 pr-8 outline-none focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/15 transition-all placeholder:text-[#9BA5B0]"
+              />
+              {searchEquipo && (
+                <button
+                  type="button"
+                  onClick={() => setSearchEquipo("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9BA5B0] hover:text-[#0B1929] p-0.5 cursor-pointer"
+                  title="Limpiar búsqueda"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+          )}
+
+          {activeSubTab === "roles" && isSuperadmin ? (
+            <button
+              type="button"
+              onClick={() => setShowNewRoleModal(true)}
+              className="inline-flex items-center justify-center gap-1.5 font-semibold rounded-xl transition-all focus:outline-none bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 h-[42px] px-4 text-sm shrink-0 cursor-pointer whitespace-nowrap"
+              title="Crear Nuevo Rol"
+            >
+              <Plus size={18} strokeWidth={2.5} className="shrink-0" />
+              <span>Crear Nuevo Rol</span>
+            </button>
+          ) : activeSubTab === "colaboradores" ? (
+            <button
+              type="button"
+              onClick={() => setShowInvite(true)}
+              className="inline-flex items-center justify-center gap-1.5 font-semibold rounded-xl transition-all focus:outline-none bg-[var(--brand-primary)] text-white shadow-sm hover:opacity-90 h-[42px] px-4 text-sm shrink-0 cursor-pointer whitespace-nowrap"
+              title="Invitar colaborador"
+            >
+              <Plus size={18} strokeWidth={2.5} className="shrink-0" />
+              <span>Invitar colaborador</span>
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {/* ─── Subpestaña 1: NÓMINAS Y PAGOS (Superadmin) ─── */}
@@ -1719,33 +1872,36 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
           )}
         </div>
       ) : isSuperadmin && activeSubTab === "roles" ? (
-        <div className="space-y-4 px-4 md:px-0 min-w-0 max-w-full">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="space-y-4 px-0 md:px-0 min-w-0 max-w-full">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-0 md:gap-4">
             {allStaffRoles.map(r => {
               const colaboradoresEnRol = equipo.filter(c => (c.especialidad || 'staff_general') === r.id);
-              const isCustom = r.id.startsWith("custom_");
               const activeCount = (r.modulos || []).length;
 
               return (
-                <div key={r.id} className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-2xs flex flex-col justify-between hover:shadow-md transition-shadow">
+                <div
+                  key={r.id}
+                  onClick={() => openEditRoleModal(r)}
+                  className="bg-white rounded-none md:rounded-2xl border-b border-[#F1F5F9] last:border-b-0 md:border md:border-[#E2E8F0] px-4 py-3.5 md:p-5 shadow-none md:shadow-2xs flex flex-col justify-between hover:bg-[#FAFCFF] md:hover:bg-white md:hover:shadow-md transition-all cursor-pointer"
+                >
                   <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${r.colorBadge || 'bg-blue-50 text-blue-700 border-blue-200'}`}>
+                    <div className="flex items-center justify-between gap-2 mb-1.5 md:mb-2">
+                      <span className={`text-[11px] md:text-xs font-bold px-2 md:px-2.5 py-0.5 rounded-full border ${r.colorBadge || 'bg-blue-50 text-blue-700 border-blue-200'}`}>
                         {r.departamento || "Corporativo"}
                       </span>
                       <button
                         type="button"
-                        onClick={() => handleDeleteRole(r.id)}
+                        onClick={(e) => { e.stopPropagation(); setRoleToDelete(r); }}
                         className="text-[#94A3B8] hover:text-red-600 transition-colors cursor-pointer p-1"
                         title="Eliminar este rol"
                       >
                         <Trash2 size={14} />
                       </button>
                     </div>
-                    <h4 className="text-base font-bold text-[#0B1929] mb-1.5">{r.nombre}</h4>
-                    <p className="text-xs text-[#6B7A8D] leading-relaxed mb-4">{r.descripcion}</p>
+                    <h4 className="text-[15px] md:text-base font-bold text-[#0B1929] mb-1 md:mb-1.5">{r.nombre}</h4>
+                    <p className="text-xs text-[#6B7A8D] leading-relaxed mb-3 md:mb-4 line-clamp-2 md:line-clamp-none">{r.descripcion}</p>
 
-                    <div className="mb-4">
+                    <div className="hidden md:block mb-4">
                       <div className="text-[10px] font-bold text-[#6B7A8D] uppercase tracking-wider mb-2 flex items-center justify-between">
                         <span>Pestañas Habilitadas:</span>
                         <span className="text-[var(--brand-primary)] font-bold">{activeCount} de {SUPERADMIN_TABS.length}</span>
@@ -1767,13 +1923,24 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-[#E2E8F0] flex items-center justify-between gap-2 mt-2">
+                  {/* Pie móvil compacto */}
+                  <div className="md:hidden flex items-center justify-between gap-2 pt-1">
+                    <div className="flex items-center gap-2 text-[11px] text-[#6B7A8D] font-medium">
+                      <span>{colaboradoresEnRol.length} miembro{colaboradoresEnRol.length !== 1 ? 's' : ''}</span>
+                      <span className="text-[#CBD5E1]">•</span>
+                      <span className="text-[var(--brand-primary)] font-semibold">{activeCount} pestaña{activeCount !== 1 ? 's' : ''}</span>
+                    </div>
+                    <ChevronRight size={18} className="text-[#94A3B8] shrink-0" />
+                  </div>
+
+                  {/* Pie escritorio */}
+                  <div className="hidden md:flex pt-3 border-t border-[#E2E8F0] items-center justify-between gap-2 mt-2">
                     <span className="text-xs text-[#6B7A8D] font-medium">
                       {colaboradoresEnRol.length} miembro{colaboradoresEnRol.length !== 1 ? 's' : ''}
                     </span>
                     <button
                       type="button"
-                      onClick={() => openEditRoleModal(r)}
+                      onClick={(e) => { e.stopPropagation(); openEditRoleModal(r); }}
                       className="px-3.5 py-1.5 rounded-xl bg-[var(--brand-primary)]/10 hover:bg-[var(--brand-primary)]/20 text-[var(--brand-primary)] text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
                     >
                       <Sliders size={13} />
@@ -1789,14 +1956,14 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
         /* Subpestaña: LISTA DE COLABORADORES */
         <>
           {/* Barra de filtros horizontales por rol (homologado con Agenda) */}
-          <div className="mb-4 min-w-0 max-w-full overflow-hidden">
-            <div className="flex gap-2 overflow-x-auto scroll-hide pb-1 px-4 md:px-0 min-w-0 max-w-full">
+          <div className="mb-2 md:mb-4 min-w-0 max-w-full overflow-hidden">
+            <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scroll-hide pb-1 px-4 md:px-0 min-w-0 max-w-full">
               {roleFilters.map(([k, lb]) => (
                 <button
                   key={k}
                   type="button"
                   onClick={() => setRoleFilter(k)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                  className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
                     roleFilter === k
                       ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
                       : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
@@ -1831,28 +1998,85 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
             </div>
           ) : filteredEquipo.length === 0 ? (
             <div className="mx-4 md:mx-0 text-center py-16 bg-slate-50 rounded-2xl border border-slate-200">
-              <div className="text-[15px] font-semibold text-[#6B7A8D]">No hay colaboradores con este rol</div>
+              <div className="text-[15px] font-semibold text-[#6B7A8D]">
+                {searchEquipo.trim() ? "No se encontraron colaboradores con esa búsqueda" : "No hay colaboradores con este rol"}
+              </div>
             </div>
           ) : (
             <div className="flex flex-col gap-0 md:gap-3">
               {filteredEquipo.map((p, i) => {
                 const assignedRole = isSuperadmin ? getRoleInfo(p.especialidad) : null;
+                const shortRoleLabel = assignedRole?.nombre
+                  ? assignedRole.nombre.replace(" (General)", "")
+                  : "Staff Corporativo";
 
                 return (
                   <div 
                     key={p.id} 
                     onClick={() => openEdit(p)}
-                    className="animate-in bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] p-4 md:p-5 flex items-center justify-between gap-3 relative overflow-hidden shadow-none md:shadow-xs hover:shadow-sm hover:border-[var(--brand-primary)]/40 transition-all cursor-pointer group"
+                    className="animate-in bg-white rounded-none md:rounded-2xl border-b border-[#F1F5F9] last:border-b-0 md:border md:border-[#E2E8F0] px-4 py-3 md:p-5 flex items-center justify-between gap-3 relative overflow-hidden shadow-none md:shadow-xs hover:bg-[#FAFCFF] md:hover:bg-white md:hover:shadow-sm md:hover:border-[var(--brand-primary)]/40 transition-all cursor-pointer group"
                     style={{ animationDelay: `${i * 0.04}s` }}
                   >
                     {/* Información Principal del Empleado */}
-                    <div className="flex items-center gap-3.5 flex-1 min-w-0">
-                      {/* Avatar Inicial */}
-                      <div className="w-10 h-10 rounded-xl bg-[#F0F4FA] group-hover:bg-[#E2E8F0] border border-[#E2E8F0] flex items-center justify-center font-bold text-sm text-[var(--brand-primary)] shrink-0 transition-colors">
-                        {(p.nombre || "C").charAt(0).toUpperCase()}
+                    <div className="flex items-center gap-3 md:gap-3.5 flex-1 min-w-0">
+                      {/* Avatar con foto real o iniciales + punto de estado en móvil */}
+                      <div className="relative shrink-0">
+                        <div className="w-11 h-11 md:w-11 md:h-11 rounded-xl bg-[#F0F4FA] group-hover:bg-[#E2E8F0] border border-[#E2E8F0] flex items-center justify-center font-bold text-sm text-[var(--brand-primary)] overflow-hidden transition-colors">
+                          {p.avatar_url ? (
+                            <CachedImage
+                              src={p.avatar_url}
+                              alt={p.nombre || "Colaborador"}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span>{getInitials(p.nombre || "C")}</span>
+                          )}
+                        </div>
+                        <span
+                          className={`md:hidden absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${
+                            p.activo !== false ? "bg-[#10B981]" : "bg-[#EF4444]"
+                          }`}
+                          title={p.activo !== false ? "Activo" : "Suspendido"}
+                        />
                       </div>
 
-                      <div className="min-w-0 flex-1">
+                      {/* Vista compacta móvil (2 líneas, paridad con Directorio) */}
+                      <div className="md:hidden min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-bold text-[15px] text-[#0B1929] group-hover:text-[var(--brand-primary)] transition-colors truncate">
+                            {formatShortName(p.nombre) || "Sin nombre"}
+                          </span>
+                          {p.role === "staff" && (
+                            <Crown size={14} className="text-amber-500 shrink-0" title="Premium incluido" />
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                          {isSuperadmin && (
+                            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border truncate max-w-[165px] ${assignedRole?.colorBadge || 'bg-blue-50 text-blue-700 border-blue-200'}`}>
+                              {shortRoleLabel}
+                            </span>
+                          )}
+                          {p.role === "administrativo" && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide bg-slate-100 text-slate-700 border border-slate-200">
+                              Administrativo
+                            </span>
+                          )}
+                          {p.telefono && (
+                            <a
+                              href={`https://wa.me/${p.telefono.replace(/\D/g,"")}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={e => e.stopPropagation()}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F0FDF4] text-[#15803D] border border-[#DCFCE7] text-[11px] font-semibold no-underline hover:bg-[#DCFCE7] transition-colors shrink-0"
+                            >
+                              <MessageCircle className="w-3 h-3" /> WhatsApp
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Vista completa escritorio (md:) */}
+                      <div className="hidden md:block min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-bold text-[15px] text-[#0B1929] group-hover:text-[var(--brand-primary)] transition-colors truncate">
                             {p.nombre || "Sin nombre"}
@@ -1905,8 +2129,8 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
                     </div>
 
                     {/* Flecha indicadora de interacción */}
-                    <div className="flex items-center text-[#94A3B8] group-hover:text-[var(--brand-primary)] group-hover:translate-x-0.5 transition-all shrink-0 pr-1">
-                      <ChevronRight size={20} />
+                    <div className="flex items-center text-[#94A3B8] group-hover:text-[var(--brand-primary)] group-hover:translate-x-0.5 transition-all shrink-0 pr-0.5 md:pr-1">
+                      <ChevronRight size={18} className="md:w-5 md:h-5" />
                     </div>
                   </div>
                 );
@@ -2421,6 +2645,28 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
           </div>
         </div>
       )}
+      {/* Modal de confirmación para eliminar rol desde la tarjeta */}
+      <ConfirmModal
+        isOpen={!!roleToDelete}
+        onClose={() => setRoleToDelete(null)}
+        onConfirm={() => {
+          if (roleToDelete) {
+            handleDeleteRole(roleToDelete.id);
+            setRoleToDelete(null);
+          }
+        }}
+        title={roleToDelete ? `¿Eliminar rol "${roleToDelete.nombre}"?` : "¿Eliminar rol?"}
+        description={(() => {
+          if (!roleToDelete) return "";
+          const count = equipo.filter(c => (c.especialidad || "staff_general") === roleToDelete.id).length;
+          return count > 0
+            ? `Hay ${count} colaborador${count !== 1 ? "es" : ""} asignado${count !== 1 ? "s" : ""} a este rol. Esta acción no se puede deshacer.`
+            : "Este rol se eliminará del catálogo corporativo. Esta acción no se puede deshacer.";
+        })()}
+        confirmText="Eliminar rol"
+        cancelText="Cancelar"
+        danger
+      />
     </div>
   );
 }
