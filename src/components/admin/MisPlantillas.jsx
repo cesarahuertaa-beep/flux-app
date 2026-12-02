@@ -414,40 +414,30 @@ export function MisPlantillas({ biblioteca, profileId, setMsg }) {
                         </div>
                       </div>
 
-                      {/* Badges de Información / Macros / Series */}
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
-                        <span className="px-2 py-0.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] text-[#0B1929] font-semibold">
+                      {/* Badges de Información / Macros / Series en 1 sola línea */}
+                      <div className="flex items-center gap-1.5 flex-nowrap overflow-hidden text-[11px] font-medium">
+                        <span className="px-2 py-0.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] text-[#0B1929] font-semibold whitespace-nowrap shrink-0">
                           {summary.totalItems} {summary.unitLabel}
                         </span>
                         {activeType === "nutri" ? (
                           <>
                             {summary.kcal > 0 && (
-                              <span className="px-2 py-0.5 rounded-md bg-emerald-50/70 text-emerald-800 border border-emerald-200/70">
-                                {summary.kcal} kcal · {summary.prot}P / {summary.carbs}C / {summary.fats}G
+                              <span className="px-2 py-0.5 rounded-md bg-emerald-50/70 text-emerald-800 border border-emerald-200/70 whitespace-nowrap truncate min-w-0">
+                                {summary.kcal} kcal · {summary.prot}P/{summary.carbs}C/{summary.fats}G
                               </span>
                             )}
                             {summary.smaeEquiv > 0 && (
-                              <span className="px-2 py-0.5 rounded-md bg-blue-50/70 text-[var(--brand-primary)] border border-blue-200/60">
+                              <span className="px-2 py-0.5 rounded-md bg-blue-50/70 text-[var(--brand-primary)] border border-blue-200/60 whitespace-nowrap shrink-0">
                                 {summary.smaeEquiv} eq SMAE
                               </span>
                             )}
                           </>
                         ) : (
-                          <>
-                            {summary.effectiveSets > 0 && (
-                              <span className="px-2 py-0.5 rounded-md bg-blue-50/70 text-[var(--brand-primary)] border border-blue-200/70">
-                                {summary.effectiveSets} series ef.
-                              </span>
-                            )}
-                            {(summary.muscleList || []).slice(0, 3).map((m) => (
-                              <span
-                                key={m.id}
-                                className="px-1.5 py-0.5 rounded bg-[#F8FAFC] text-[#6B7A8D] border border-[#E2E8F0] text-[10px]"
-                              >
-                                {m.label}
-                              </span>
-                            ))}
-                          </>
+                          summary.effectiveSets > 0 && (
+                            <span className="px-2 py-0.5 rounded-md bg-blue-50/70 text-[var(--brand-primary)] border border-blue-200/70 whitespace-nowrap shrink-0">
+                              {summary.effectiveSets} series ef.
+                            </span>
+                          )
                         )}
                       </div>
                     </div>
