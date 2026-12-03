@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { GRUPOS_MUSCULARES, GRUPO_LABELS, matchMuscleGroup, normalizeMuscleGroup } from "../../lib/constants";
 import { dbGet, dbPost, dbPatch, dbDel, storageUpload } from "../../lib/supabase";
 import {
@@ -18,6 +18,8 @@ import {
   Flame,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   FileText,
   Upload,
   Loader2,
@@ -697,7 +699,61 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin }) {
     });
   }, [ingredientes]);
 
-  // ── Control Centralizado de Búsqueda para Cabecera ──
+  // ── Control Centralizado de Búsqueda y Paginación ──
+  const ITEMS_PER_PAGE = 24;
+  const topRef = useRef(null);
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [subtab, filtroGrupoEj, busquedaEj, filtroCatPlatillo, busquedaPlatillo, filtroCatIng, busquedaIng]);
+
+  const activeTotalItems =
+    subtab === "ejercicios" ? ejerciciosFiltrados.length :
+    subtab === "platillos" ? platillosFiltrados.length :
+    ingredientesFiltrados.length;
+  const totalPages = Math.max(1, Math.ceil(activeTotalItems / ITEMS_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const pageStartIdx = (safePage - 1) * ITEMS_PER_PAGE;
+  const pageEndIdx = Math.min(activeTotalItems, pageStartIdx + ITEMS_PER_PAGE);
+
+  const ejerciciosPaginados = useMemo(
+    () => ejerciciosFiltrados.slice(pageStartIdx, pageStartIdx + ITEMS_PER_PAGE),
+    [ejerciciosFiltrados, pageStartIdx]
+  );
+  const platillosPaginados = useMemo(
+    () => platillosFiltrados.slice(pageStartIdx, pageStartIdx + ITEMS_PER_PAGE),
+    [platillosFiltrados, pageStartIdx]
+  );
+  const ingredientesPaginados = useMemo(
+    () => ingredientesFiltrados.slice(pageStartIdx, pageStartIdx + ITEMS_PER_PAGE),
+    [ingredientesFiltrados, pageStartIdx]
+  );
+
+  const goToPage = (nextPage) => {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    setPage(clamped);
+    try {
+      topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const pageNumbers = useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages = [1];
+    const left = Math.max(2, safePage - 1);
+    const right = Math.min(totalPages - 1, safePage + 1);
+    if (left > 2) pages.push("...");
+    for (let i = left; i <= right; i++) pages.push(i);
+    if (right < totalPages - 1) pages.push("...");
+    pages.push(totalPages);
+    return pages;
+  }, [totalPages, safePage]);
+
   const searchVal = subtab === "ejercicios" ? busquedaEj : subtab === "platillos" ? busquedaPlatillo : busquedaIng;
   const handleSearchChange = (val) => {
     if (subtab === "ejercicios") setBusquedaEj(val);
@@ -710,22 +766,23 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin }) {
     "Buscar alimento SMAE…";
 
   return (
-    <div className="w-full flex-1 flex flex-col">
-      {/* ── Cabecera Principal con Barra de Búsqueda Integrada ── */}
-      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-3 md:gap-4">
-        <div>
+    <div ref={topRef} className="w-full max-w-full min-w-0 flex-1 min-h-full flex flex-col overflow-x-hidden bg-white md:bg-[#F7F9FC]">
+      {/* ── Cabecera Blanca Unificada (estándar Directorio, Agenda, Plantillas, Mi Equipo, Aprobaciones) ── */}
+      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4 shrink-0">
+        <div className="min-w-0">
           <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
             Panel de Administración
           </p>
-          <h1 className="text-lg md:text-2xl font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
-            Biblioteca de Ejercicios y Nutrición
+          <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
+            <span className="md:hidden">Biblioteca</span>
+            <span className="hidden md:inline">Biblioteca de Ejercicios y Nutrición</span>
           </h1>
           <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
             Colección global de ejercicios con demostración visual, platillos con SMAE y catálogo oficial de alimentos equivalentes
           </p>
         </div>
 
-        {/* Fila de Búsqueda de ancho completo + Botón de Acción a la derecha */}
+        {/* Fila 1: Búsqueda (42px) + Botón de Acción (42x42px en móvil) */}
         <div className="flex items-center gap-2 sm:gap-3 w-full">
           <div className="relative flex-1 min-w-0">
             <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
@@ -734,7 +791,7 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin }) {
               placeholder={searchPlaceholder}
               value={searchVal}
               onChange={(e) => handleSearchChange(e.target.value)}
-              className="w-full pl-9 pr-8 py-2 md:py-2.5 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl text-xs sm:text-[13px] text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)] focus:bg-white focus:ring-1 focus:ring-[var(--brand-primary)] placeholder:text-[#9BA5B0] transition-all font-['Inter',sans-serif]"
+              className="w-full h-[42px] pl-10 pr-8 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-sm text-[#0B1929] outline-none focus:border-[var(--brand-primary)] focus:bg-white focus:ring-2 focus:ring-[var(--brand-primary)]/15 placeholder:text-[#9BA5B0] transition-all font-['Inter',sans-serif]"
             />
             {searchVal && (
               <button
@@ -756,7 +813,7 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin }) {
                 subtab === "platillos" ? openNewPlatillo :
                 openNewIng
               }
-              className="inline-flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white h-[38px] md:h-[42px] px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white w-[42px] sm:w-auto h-[42px] sm:px-4 rounded-xl text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer"
               title={
                 subtab === "ejercicios" ? "Nuevo ejercicio" :
                 subtab === "platillos" ? "Nuevo platillo" :
@@ -769,104 +826,107 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin }) {
               }
             >
               <Plus size={18} strokeWidth={2.5} className="shrink-0" />
-              <span className="hidden sm:inline">
+              <span className="hidden sm:inline whitespace-nowrap">
                 {subtab === "ejercicios" ? "Nuevo ejercicio" : subtab === "platillos" ? "Nuevo platillo" : "Nuevo alimento SMAE"}
               </span>
             </button>
           )}
         </div>
-      </div>
 
-      {/* ── Fila 1: Sub-tabs Switch Homologado ── */}
-      <div className="flex items-center gap-2 overflow-x-auto scroll-hide px-4 md:px-8 pt-2 md:pt-4 pb-1">
-        <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl shrink-0">
-          <button
-            type="button"
-            onClick={() => setSubtab("ejercicios")}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              subtab === "ejercicios"
-                ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
-                : "text-[#6B7A8D] hover:text-[#0B1929]"
-            }`}
-          >
-            <Dumbbell className="w-4 h-4 shrink-0" />
-            <span>Ejercicios</span>
-            <span className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
-              subtab === "ejercicios" ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]" : "bg-white/60 text-[#6B7A8D]"
-            }`}>
-              {biblioteca.length}
-            </span>
-          </button>
+        {/* Fila 2: Switch Principal (3 pestañas visibles sin scroll oculto en móvil) */}
+        <div className="flex items-center">
+          <div className="inline-flex gap-1 bg-[#F0F4FA] p-1 rounded-xl h-[42px] items-stretch w-full sm:w-max">
+            <button
+              type="button"
+              onClick={() => setSubtab("ejercicios")}
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-2 sm:px-3.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                subtab === "ejercicios"
+                  ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                  : "text-[#6B7A8D] hover:text-[#0B1929]"
+              }`}
+            >
+              <Dumbbell className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 hidden sm:block" />
+              <span>Ejercicios</span>
+              <span className={`hidden sm:inline text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
+                subtab === "ejercicios" ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]" : "bg-white/60 text-[#6B7A8D]"
+              }`}>
+                {biblioteca.length}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setSubtab("platillos")}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              subtab === "platillos"
-                ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
-                : "text-[#6B7A8D] hover:text-[#0B1929]"
-            }`}
-          >
-            <Utensils className="w-4 h-4 shrink-0" />
-            <span>Platillos</span>
-            <span className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
-              subtab === "platillos" ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]" : "bg-white/60 text-[#6B7A8D]"
-            }`}>
-              {platillos.length}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setSubtab("platillos")}
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-2 sm:px-3.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                subtab === "platillos"
+                  ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                  : "text-[#6B7A8D] hover:text-[#0B1929]"
+              }`}
+            >
+              <Utensils className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 hidden sm:block" />
+              <span>Platillos</span>
+              <span className={`hidden sm:inline text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
+                subtab === "platillos" ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]" : "bg-white/60 text-[#6B7A8D]"
+              }`}>
+                {platillos.length}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setSubtab("ingredientes")}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              subtab === "ingredientes"
-                ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
-                : "text-[#6B7A8D] hover:text-[#0B1929]"
-            }`}
-          >
-            <Apple className="w-4 h-4 shrink-0" />
-            <span>Alimentos SMAE</span>
-            <span className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
-              subtab === "ingredientes" ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]" : "bg-white/60 text-[#6B7A8D]"
-            }`}>
-              {ingredientes.length}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setSubtab("ingredientes")}
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-2 sm:px-3.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                subtab === "ingredientes"
+                  ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                  : "text-[#6B7A8D] hover:text-[#0B1929]"
+              }`}
+            >
+              <Apple className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 hidden sm:block" />
+              <span className="sm:hidden">SMAE</span>
+              <span className="hidden sm:inline">Alimentos SMAE</span>
+              <span className={`hidden sm:inline text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
+                subtab === "ingredientes" ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]" : "bg-white/60 text-[#6B7A8D]"
+              }`}>
+                {ingredientes.length}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Fila 3: Filtros en Píldoras Horizontales dentro de la cabecera blanca */}
+        <div className="-mx-4 md:mx-0">
+          <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scroll-hide px-4 md:px-0 pb-0.5">
+            {(subtab === "ejercicios" ? grupoPills : subtab === "platillos" ? platilloPills : ingredientePills).map(p => {
+              const isActive = (
+                subtab === "ejercicios" ? filtroGrupoEj === p.key :
+                subtab === "platillos" ? filtroCatPlatillo === p.key :
+                filtroCatIng === p.key
+              );
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => {
+                    if (subtab === "ejercicios") setFiltroGrupoEj(p.key);
+                    else if (subtab === "platillos") setFiltroCatPlatillo(p.key);
+                    else setFiltroCatIng(p.key);
+                  }}
+                  className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                    isActive
+                      ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                      : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      {/* ── Fila 2: Filtros en Píldoras Horizontales con Conteo ── */}
-      <div className="flex gap-2 overflow-x-auto scroll-hide px-4 md:px-8 py-2.5">
-        {(subtab === "ejercicios" ? grupoPills : subtab === "platillos" ? platilloPills : ingredientePills).map(p => {
-          const isActive = (
-            subtab === "ejercicios" ? filtroGrupoEj === p.key :
-            subtab === "platillos" ? filtroCatPlatillo === p.key :
-            filtroCatIng === p.key
-          );
-          return (
-            <button
-              key={p.key}
-              type="button"
-              onClick={() => {
-                if (subtab === "ejercicios") setFiltroGrupoEj(p.key);
-                else if (subtab === "platillos") setFiltroCatPlatillo(p.key);
-                else setFiltroCatIng(p.key);
-              }}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-                isActive
-                  ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
-                  : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
-              }`}
-            >
-              {p.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* ── Fila 3: Grilla de Contenido ── */}
-      <div className="px-4 md:px-8 pt-2 pb-28 md:pb-8 flex-1">
+      {/* ── Grilla de Contenido ── */}
+      <div className="px-4 md:px-8 pt-3 md:pt-8 pb-28 md:pb-8 flex-1 flex flex-col">
         {/* ═════════════════════════════════════════════════════════════════════════ */}
         {/* VISTA 1: EJERCICIOS */}
         {/* ═════════════════════════════════════════════════════════════════════════ */}
@@ -885,7 +945,7 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin }) {
               </div>
             ) : (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
-                {ejerciciosFiltrados.map((e) => {
+                {ejerciciosPaginados.map((e) => {
                   const accentColor = groupColors[e.grupo_muscular] || "#38bdf8";
                   return (
                     <div
@@ -1026,7 +1086,7 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin }) {
               </div>
             ) : (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
-                {platillosFiltrados.map((p) => {
+                {platillosPaginados.map((p) => {
                   const badge = platilloCatColors[p.categoria] || { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" };
                   const catLabel = CATEGORIAS_PLATILLOS.find(c => c.id === p.categoria)?.nombre || p.categoria;
 
@@ -1181,7 +1241,7 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin }) {
               </div>
             ) : (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
-                {ingredientesFiltrados.map((ing) => {
+                {ingredientesPaginados.map((ing) => {
                   const catInfo = CATEGORIAS_INGREDIENTES.find(c => c.id === ing.categoria);
 
                   return (
@@ -1284,6 +1344,58 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin }) {
                 })}
               </div>
             )}
+          </div>
+        )}
+
+        {/* ── Barra de Paginación Numerada (24 por página) ── */}
+        {totalPages > 1 && (
+          <div className="mt-6 pt-4 border-t border-[#E2E8F0]/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <span className="text-xs font-medium text-[#6B7A8D]">
+              Mostrando <strong className="text-[#0B1929]">{pageStartIdx + 1}–{pageEndIdx}</strong> de{" "}
+              <strong className="text-[#0B1929]">{activeTotalItems}</strong>
+            </span>
+            <div className="flex items-center gap-1 flex-wrap justify-center">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => goToPage(safePage - 1)}
+                className="w-9 h-9 rounded-xl bg-white border border-[#E2E8F0] text-[#0B1929] hover:bg-[#F0F4FA] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                title="Página anterior"
+                aria-label="Página anterior"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              {pageNumbers.map((num, idx) =>
+                num === "..." ? (
+                  <span key={`dots-${idx}`} className="px-1.5 text-xs font-bold text-[#94A3B8]">
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => goToPage(num)}
+                    className={`min-w-9 h-9 px-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      num === safePage
+                        ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                        : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#F0F4FA] hover:text-[#0B1929]"
+                    }`}
+                  >
+                    {num}
+                  </button>
+                )
+              )}
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => goToPage(safePage + 1)}
+                className="w-9 h-9 rounded-xl bg-white border border-[#E2E8F0] text-[#0B1929] hover:bg-[#F0F4FA] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                title="Página siguiente"
+                aria-label="Página siguiente"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
           </div>
         )}
       </div>
