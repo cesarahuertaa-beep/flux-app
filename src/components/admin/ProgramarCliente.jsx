@@ -5224,37 +5224,21 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
       {/* ── Cabecera Taller de Plantilla Personal vs Cabecera cliente / Mi Plan ── */}
       {isTemplateMode ? (
         <div className="mb-3 md:mb-4 bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] p-3.5 sm:p-5 shadow-none md:shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              {templateWorkspace?.onBack && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    flushTemplateSync();
-                    templateWorkspace.onBack();
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F0F4FA] hover:bg-[#E2E8F0] text-[#0B1929] text-xs font-bold transition-colors cursor-pointer shrink-0"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  <span>Volver a plantillas</span>
-                </button>
-              )}
-              <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg border ${
-                templateType === "nutri"
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                  : "bg-blue-50 text-[var(--brand-primary)] border-blue-200"
-              }`}>
-                {templateType === "nutri" ? <Utensils className="w-3.5 h-3.5" /> : <Dumbbell className="w-3.5 h-3.5" />}
-                <span>{templateType === "nutri" ? "Plantilla de Nutrición" : "Plantilla de Entrenamiento"}</span>
-              </span>
+          {templateWorkspace?.onBack && (
+            <div className="flex items-center mb-3">
+              <button
+                type="button"
+                onClick={() => {
+                  flushTemplateSync();
+                  templateWorkspace.onBack();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F0F4FA] hover:bg-[#E2E8F0] text-[#0B1929] text-xs font-bold transition-colors cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Volver a plantillas</span>
+              </button>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#6B7A8D] bg-[#F8FAFC] border border-[#E2E8F0] px-2.5 py-1 rounded-lg">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Recetario personal · Sin paciente</span>
-              </span>
-            </div>
-          </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
             <div className="md:col-span-6">
