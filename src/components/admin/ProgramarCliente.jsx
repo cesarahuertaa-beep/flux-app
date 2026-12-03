@@ -781,10 +781,9 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
   const [activeAltSlot, setActiveAltSlot] = useState(null);
   const [templateModal, setTemplateModal] = useState(null); // 'nutri' | 'rutina' | null
   const [activeTemplateEditor, setActiveTemplateEditor] = useState(null); // { type: 'nutri' | 'rutina', template }
-  const [tplSmaeExpanded, setTplSmaeExpanded] = useState(() => {
-    const dist = templateWorkspace?.template?.smaeDistribution || templateWorkspace?.template?.macros?.smaeDistribution || {};
-    return Object.values(dist).some((v) => Number(v) > 0);
-  });
+  const [tplSmaeExpanded, setTplSmaeExpanded] = useState(false);
+  const [tplSmaeManual, setTplSmaeManual] = useState(false);
+  const [tplSmaeDrafts, setTplSmaeDrafts] = useState({});
   const tplSyncTimerRef = useRef(null);
   const pendingTemplateSnapshotRef = useRef(null);
 
@@ -879,9 +878,35 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
   const tplCalcKcalFromMacros = Math.round(tplCurP * 4 + tplCurC * 4 + tplCurG * 9);
   const tplPPct = tplCalcKcalFromMacros > 0 ? Math.round(((tplCurP * 4) / tplCalcKcalFromMacros) * 100) : 0;
   const tplCPct = tplCalcKcalFromMacros > 0 ? Math.round(((tplCurC * 4) / tplCalcKcalFromMacros) * 100) : 0;
-  const tplGPct = tplCalcKcalFromMacros > 0 ? Math.round(((tplCurG * 9) / tplCalcKcalFromMacros) * 100) : 0;
+  const tplGPct = tplCalcKcalFromMacros > 0 ? Math.max(0, 100 - tplPPct - tplCPct) : 0;
+  const tplPctSum = tplCalcKcalFromMacros > 0 ? tplPPct + tplCPct + tplGPct : 0;
   const tplSmaeMap = tplMeta.smaeDistribution || {};
   const tplSmaeTotals = isTemplateMode && templateType === "nutri" ? calculateSmaeTotals(tplSmaeMap) : { totalEquivalentes: 0, kcal: 0, proteina: 0, carbohidratos: 0, grasas: 0 };
+
+  const syncAutoSmaeForMacros = (nextMacros, { debounce = false, forceSync = false } = {}) => {
+    if (!forceSync && tplSmaeManual) {
+      syncTemplateSnapshot({ macros: nextMacros }, { debounce });
+      return;
+    }
+    const k = Number(nextMacros.calorias) || 0;
+    const p = Number(nextMacros.proteina) || 0;
+    const c = Number(nextMacros.carbohidratos) || 0;
+    const g = Number(nextMacros.grasas) || 0;
+    if (k > 0 && (p > 0 || c > 0 || g > 0)) {
+      const autoDist = autoDistributeSmaeFromMacros({
+        calorias: k,
+        proteina: p,
+        carbohidratos: c,
+        grasas: g,
+      });
+      const nextMeta = { ...tplMeta, smaeDistribution: autoDist };
+      setTplMeta(nextMeta);
+      setTplSmaeDrafts({});
+      syncTemplateSnapshot({ macros: nextMacros, meta: nextMeta }, { debounce });
+    } else {
+      syncTemplateSnapshot({ macros: nextMacros }, { debounce });
+    }
+  };
 
   const applyManualTplPreset = (pShare, cShare, gShare) => {
     const baseKcal = tplCurKcal > 0 ? tplCurKcal : 2000;
@@ -892,23 +917,84 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
       grasas: Math.round((baseKcal * gShare) / 9),
     };
     setMacros(nextMacros);
-    syncTemplateSnapshot({ macros: nextMacros });
+    syncAutoSmaeForMacros(nextMacros);
+  };
+
+  const handleAdjustTplPct = (which, rawPct) => {
+    const baseKcal = tplCurKcal > 0 ? tplCurKcal : 2000;
+    const clamped = Math.max(5, Math.min(80, Math.round(Number(rawPct) || 0)));
+    let p = tplPPct || 30;
+    let c = tplCPct || 40;
+    let g = tplGPct || 30;
+    const rem = Math.max(0, 100 - clamped);
+    if (which === "p") {
+      p = clamped;
+      const otherSum = c + g;
+      if (otherSum > 0) {
+        c = Math.round((c / otherSum) * rem);
+        g = Math.max(0, rem - c);
+      } else {
+        c = Math.round(rem * 0.6);
+        g = Math.max(0, rem - c);
+      }
+    } else if (which === "c") {
+      c = clamped;
+      const otherSum = p + g;
+      if (otherSum > 0) {
+        p = Math.round((p / otherSum) * rem);
+        g = Math.max(0, rem - p);
+      } else {
+        p = Math.round(rem * 0.55);
+        g = Math.max(0, rem - p);
+      }
+    } else {
+      g = clamped;
+      const otherSum = p + c;
+      if (otherSum > 0) {
+        p = Math.round((p / otherSum) * rem);
+        c = Math.max(0, rem - p);
+      } else {
+        p = Math.round(rem * 0.45);
+        c = Math.max(0, rem - p);
+      }
+    }
+    const nextMacros = {
+      calorias: baseKcal,
+      proteina: Math.round((baseKcal * (p / 100)) / 4),
+      carbohidratos: Math.round((baseKcal * (c / 100)) / 4),
+      grasas: Math.round((baseKcal * (g / 100)) / 9),
+    };
+    setMacros(nextMacros);
+    syncAutoSmaeForMacros(nextMacros, { debounce: true });
   };
 
   const updateTplMacroField = (field, rawVal) => {
     const cleanVal = rawVal === "" ? "" : Math.max(0, Math.round(Number(rawVal) || 0));
-    const nextMacros = { ...macros, [field]: cleanVal };
-    if (field !== "calorias") {
+    let nextMacros = { ...macros, [field]: cleanVal };
+    if (field === "calorias") {
+      const k = Number(cleanVal) || 0;
+      if (k > 0) {
+        const pShare = tplCalcKcalFromMacros > 0 ? (tplPPct / 100) : 0.3;
+        const cShare = tplCalcKcalFromMacros > 0 ? (tplCPct / 100) : 0.4;
+        const gShare = tplCalcKcalFromMacros > 0 ? (tplGPct / 100) : 0.3;
+        nextMacros = {
+          calorias: k,
+          proteina: Math.round((k * pShare) / 4),
+          carbohidratos: Math.round((k * cShare) / 4),
+          grasas: Math.round((k * gShare) / 9),
+        };
+      }
+    } else {
       const p = Number(field === "proteina" ? cleanVal : nextMacros.proteina) || 0;
       const c = Number(field === "carbohidratos" ? cleanVal : nextMacros.carbohidratos) || 0;
       const g = Number(field === "grasas" ? cleanVal : nextMacros.grasas) || 0;
       const sum = Math.round(p * 4 + c * 4 + g * 9);
-      if (sum > 0 && (!tplCurKcal || tplCurKcal === tplCalcKcalFromMacros)) {
+      if (sum > 0) {
         nextMacros.calorias = sum;
       }
     }
     setMacros(nextMacros);
-    syncTemplateSnapshot({ macros: nextMacros }, { debounce: true });
+    syncAutoSmaeForMacros(nextMacros, { debounce: true });
   };
 
   const updateTplSmaeQty = (groupId, delta) => {
@@ -917,8 +1003,49 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     const nextDist = { ...tplSmaeMap, [groupId]: nextQty };
     if (nextQty <= 0) delete nextDist[groupId];
     const nextMeta = { ...tplMeta, smaeDistribution: nextDist };
+    setTplSmaeManual(true);
+    setTplSmaeDrafts((prev) => {
+      const copy = { ...prev };
+      delete copy[groupId];
+      return copy;
+    });
     setTplMeta(nextMeta);
     syncTemplateSnapshot({ meta: nextMeta });
+  };
+
+  const setTplSmaeDirect = (groupId, rawVal) => {
+    setTplSmaeDrafts((prev) => ({ ...prev, [groupId]: rawVal }));
+    if (rawVal === "" || rawVal === "." || rawVal.endsWith(".")) return;
+    const parsed = parseFloat(rawVal);
+    if (isNaN(parsed) || parsed < 0) return;
+    const nextQty = Math.max(0, Math.round(parsed * 10) / 10);
+    const nextDist = { ...tplSmaeMap, [groupId]: nextQty };
+    if (nextQty <= 0) delete nextDist[groupId];
+    const nextMeta = { ...tplMeta, smaeDistribution: nextDist };
+    setTplSmaeManual(true);
+    setTplMeta(nextMeta);
+    syncTemplateSnapshot({ meta: nextMeta }, { debounce: true });
+  };
+
+  const commitTplSmaeDraft = (groupId) => {
+    const raw = tplSmaeDrafts[groupId];
+    if (raw !== undefined) {
+      const parsed = parseFloat(raw);
+      const nextQty = !isNaN(parsed) && parsed > 0 ? Math.round(parsed * 10) / 10 : 0;
+      const nextDist = { ...tplSmaeMap, [groupId]: nextQty };
+      if (nextQty <= 0) delete nextDist[groupId];
+      const nextMeta = { ...tplMeta, smaeDistribution: nextDist };
+      setTplSmaeManual(true);
+      setTplMeta(nextMeta);
+      syncTemplateSnapshot({ meta: nextMeta });
+      setTplSmaeDrafts((prev) => {
+        const copy = { ...prev };
+        delete copy[groupId];
+        return copy;
+      });
+    } else {
+      flushTemplateSync();
+    }
   };
 
   const handleAutoDistributeTplSmae = () => {
@@ -927,17 +1054,9 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     const targetC = tplCurC > 0 ? tplCurC : Math.round((targetK * 0.4) / 4);
     const targetG = tplCurG > 0 ? tplCurG : Math.round((targetK * 0.3) / 9);
     const nextMacros = tplCurKcal > 0 ? macros : { calorias: targetK, proteina: targetP, carbohidratos: targetC, grasas: targetG };
-    const dist = autoDistributeSmaeFromMacros({
-      calorias: targetK,
-      proteina: targetP,
-      carbohidratos: targetC,
-      grasas: targetG,
-    });
-    const nextMeta = { ...tplMeta, smaeDistribution: dist };
+    setTplSmaeManual(false);
     if (tplCurKcal <= 0) setMacros(nextMacros);
-    setTplMeta(nextMeta);
-    setTplSmaeExpanded(true);
-    syncTemplateSnapshot({ meta: nextMeta, macros: nextMacros });
+    syncAutoSmaeForMacros(nextMacros, { forceSync: true });
   };
 
   const handleSyncMacrosFromSmae = () => {
@@ -5277,9 +5396,6 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               />
             </div>
           </div>
-          <div className="mt-2.5 text-[11px] text-[#6B7A8D]">
-            Sin duración independiente: al aplicar esta plantilla a un paciente, adoptará automáticamente la duración de su plan activo.
-          </div>
         </div>
       ) : (
       <>
@@ -5692,7 +5808,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                           Metas Manuales (Kcal, Macros &amp; SMAE)
                         </h3>
                         <p className="text-[11px] text-[#6B7A8D]">
-                          Referencia base de la plantilla; al aplicarla a un paciente podrás elegir si conservar sus macros o usar los de esta plantilla.
+                          Ajusta con sliders o escribe directamente Kcal, % o gramos; el cuadro SMAE se sincroniza en vivo.
                         </p>
                       </div>
                     </div>
@@ -5725,165 +5841,354 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                      <label className="block text-[10px] font-bold text-[#6B7A8D] uppercase tracking-wider mb-1">
-                        Calorías (kcal)
+                  {/* Fila 1: Calorías Meta con ajuste rápido y suma de porcentajes */}
+                  <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <label className="text-[11px] font-bold text-[#0B1929] uppercase tracking-wider flex items-center gap-1.5">
+                        <Flame className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                        Calorías Meta
                       </label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={macros.calorias}
-                        onChange={(e) => updateTplMacroField("calorias", e.target.value)}
-                        onBlur={() => flushTemplateSync()}
-                        placeholder="2000"
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-sm font-extrabold text-[#0B1929] outline-none focus:border-[var(--brand-primary)]"
-                      />
-                      {tplCalcKcalFromMacros > 0 && Math.abs(tplCalcKcalFromMacros - tplCurKcal) > 25 && (
+                      <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => {
-                            const nextMacros = { ...macros, calorias: tplCalcKcalFromMacros };
-                            setMacros(nextMacros);
-                            syncTemplateSnapshot({ macros: nextMacros });
-                          }}
-                          className="mt-1 text-[10px] font-bold text-[var(--brand-primary)] hover:underline cursor-pointer"
+                          onClick={() => updateTplMacroField("calorias", Math.max(800, (tplCurKcal || 2000) - 100))}
+                          className="w-7 h-8 rounded-lg bg-white border border-[#E2E8F0] hover:bg-gray-100 text-xs font-bold text-[#0B1929] flex items-center justify-center cursor-pointer"
+                          title="Restar 100 kcal"
                         >
-                          Ajustar a {tplCalcKcalFromMacros} kcal
+                          −
                         </button>
-                      )}
+                        <div className="flex items-center bg-white border border-[var(--brand-primary)]/40 rounded-lg px-2.5 h-8">
+                          <input
+                            type="number"
+                            min="0"
+                            value={macros.calorias}
+                            onChange={(e) => updateTplMacroField("calorias", e.target.value)}
+                            onBlur={() => flushTemplateSync()}
+                            placeholder="2000"
+                            className="w-16 text-center text-sm font-black text-[var(--brand-primary)] bg-transparent outline-none tabular-nums"
+                          />
+                          <span className="text-[11px] font-semibold text-[#6B7A8D] ml-1">kcal</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => updateTplMacroField("calorias", (tplCurKcal || 2000) + 100)}
+                          className="w-7 h-8 rounded-lg bg-white border border-[#E2E8F0] hover:bg-gray-100 text-xs font-bold text-[#0B1929] flex items-center justify-center cursor-pointer"
+                          title="Sumar 100 kcal"
+                        >
+                          +
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Proteína (g)</label>
-                        {tplPPct > 0 && <span className="text-[10px] font-bold text-[#6B7A8D]">{tplPPct}%</span>}
-                      </div>
-                      <input
-                        type="number"
-                        min="0"
-                        value={macros.proteina}
-                        onChange={(e) => updateTplMacroField("proteina", e.target.value)}
-                        onBlur={() => flushTemplateSync()}
-                        placeholder="150"
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-sm font-extrabold text-[#0B1929] outline-none focus:border-[var(--brand-primary)]"
-                      />
-                    </div>
-
-                    <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="text-[10px] font-bold text-amber-700 uppercase tracking-wider">Carbs (g)</label>
-                        {tplCPct > 0 && <span className="text-[10px] font-bold text-[#6B7A8D]">{tplCPct}%</span>}
-                      </div>
-                      <input
-                        type="number"
-                        min="0"
-                        value={macros.carbohidratos}
-                        onChange={(e) => updateTplMacroField("carbohidratos", e.target.value)}
-                        onBlur={() => flushTemplateSync()}
-                        placeholder="200"
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-sm font-extrabold text-[#0B1929] outline-none focus:border-[var(--brand-primary)]"
-                      />
-                    </div>
-
-                    <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="text-[10px] font-bold text-rose-700 uppercase tracking-wider">Grasas (g)</label>
-                        {tplGPct > 0 && <span className="text-[10px] font-bold text-[#6B7A8D]">{tplGPct}%</span>}
-                      </div>
-                      <input
-                        type="number"
-                        min="0"
-                        value={macros.grasas}
-                        onChange={(e) => updateTplMacroField("grasas", e.target.value)}
-                        onBlur={() => flushTemplateSync()}
-                        placeholder="65"
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white text-sm font-extrabold text-[#0B1929] outline-none focus:border-[var(--brand-primary)]"
-                      />
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <span className="text-[#6B7A8D] font-medium">Distribución:</span>
+                      <span
+                        className={`font-bold px-2 py-0.5 rounded-full ${
+                          tplPctSum === 100
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {tplPctSum}%
+                      </span>
                     </div>
                   </div>
 
-                  {/* Distribución Manual / Automática SMAE */}
-                  <div className="pt-2 border-t border-[#F0F4FA] space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-bold text-[#0B1929]">
-                          Equivalentes SMAE Base
-                        </span>
-                        {tplSmaeTotals.totalEquivalentes > 0 && (
-                          <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                            {tplSmaeTotals.totalEquivalentes} eq · {tplSmaeTotals.kcal} kcal · {tplSmaeTotals.proteina}g P · {tplSmaeTotals.carbohidratos}g C · {tplSmaeTotals.grasas}g G
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={handleAutoDistributeTplSmae}
-                          className="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold cursor-pointer transition-colors"
-                        >
-                          Auto-distribuir SMAE
-                        </button>
-                        {tplSmaeTotals.kcal > 0 && (
-                          <button
-                            type="button"
-                            onClick={handleSyncMacrosFromSmae}
-                            className="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[var(--brand-primary)] border border-blue-200 text-[11px] font-bold cursor-pointer transition-colors"
-                          >
-                            Usar suma SMAE como meta
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setTplSmaeExpanded((p) => !p)}
-                          className="px-2.5 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-gray-100 text-[#0B1929] border border-[#E2E8F0] text-[11px] font-bold cursor-pointer transition-colors"
-                        >
-                          {tplSmaeExpanded ? "Ocultar tabla SMAE" : "Editar porciones SMAE"}
-                        </button>
-                      </div>
-                    </div>
-
-                    {tplSmaeExpanded && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
-                        {SMAE_GROUPS.map((g) => {
-                          const val = Number(tplSmaeMap[g.id]) || 0;
-                          return (
-                            <div
-                              key={g.id}
-                              className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border ${
-                                val > 0 ? "bg-emerald-50/50 border-emerald-200" : "bg-[#F8FAFC] border-[#E2E8F0]"
-                              }`}
-                            >
-                              <div className="min-w-0">
-                                <div className="text-[11px] font-bold text-[#0B1929] truncate">{g.nombre}</div>
-                                <div className="text-[10px] text-[#6B7A8D]">{g.kcal} kcal/eq</div>
+                  {/* Fila 2: Sliders de Macros estilo Evaluación + inputs editables directos (% y g) */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                    {[
+                      {
+                        key: "p",
+                        field: "proteina",
+                        label: "Proteína",
+                        pct: tplPPct,
+                        grams: macros.proteina,
+                        min: 10,
+                        max: 60,
+                        colorHex: "#2563EB",
+                        trackBg: "#DBEAFE",
+                        borderCls: "border-blue-200/90",
+                        titleCls: "text-blue-800",
+                        btnCls: "bg-blue-50 border-blue-200 text-blue-800 hover:bg-blue-100",
+                        thumbBorder: "[&::-webkit-slider-thumb]:border-blue-600",
+                      },
+                      {
+                        key: "c",
+                        field: "carbohidratos",
+                        label: "Carbohidratos",
+                        pct: tplCPct,
+                        grams: macros.carbohidratos,
+                        min: 5,
+                        max: 75,
+                        colorHex: "#059669",
+                        trackBg: "#D1FAE5",
+                        borderCls: "border-emerald-200/90",
+                        titleCls: "text-emerald-800",
+                        btnCls: "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100",
+                        thumbBorder: "[&::-webkit-slider-thumb]:border-emerald-600",
+                      },
+                      {
+                        key: "g",
+                        field: "grasas",
+                        label: "Grasas",
+                        pct: tplGPct,
+                        grams: macros.grasas,
+                        min: 10,
+                        max: 60,
+                        colorHex: "#D97706",
+                        trackBg: "#FEF3C7",
+                        borderCls: "border-amber-200/90",
+                        titleCls: "text-amber-800",
+                        btnCls: "bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100",
+                        thumbBorder: "[&::-webkit-slider-thumb]:border-amber-600",
+                      },
+                    ].map((m) => {
+                      const clampedSlider = Math.min(m.max, Math.max(m.min, Number(m.pct) || m.min));
+                      const fillPct = Math.round(((clampedSlider - m.min) / (m.max - m.min)) * 100);
+                      return (
+                        <div key={m.key} className={`bg-white border ${m.borderCls} rounded-xl p-3 space-y-2 shadow-2xs`}>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`text-xs font-bold ${m.titleCls}`}>{m.label}</span>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleAdjustTplPct(m.key, Math.max(m.min, (m.pct || 0) - 1))}
+                                className={`w-5 h-5 rounded-md border text-xs font-bold flex items-center justify-center cursor-pointer ${m.btnCls}`}
+                              >
+                                −
+                              </button>
+                              <div className="flex items-center bg-[#F8FAFC] border border-[#E2E8F0] rounded-md px-1.5 py-0.5">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="100"
+                                  value={m.pct}
+                                  onChange={(e) => handleAdjustTplPct(m.key, e.target.value)}
+                                  onBlur={() => flushTemplateSync()}
+                                  className="w-8 text-center text-xs font-black text-[#0B1929] bg-transparent outline-none tabular-nums"
+                                />
+                                <span className="text-[10px] font-bold text-[#6B7A8D]">%</span>
                               </div>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => updateTplSmaeQty(g.id, -0.5)}
-                                  disabled={val <= 0}
-                                  className="w-6 h-6 rounded-lg bg-white border border-[#E2E8F0] text-[#0B1929] font-bold text-xs flex items-center justify-center disabled:opacity-40 cursor-pointer"
-                                >
-                                  -
-                                </button>
-                                <span className="w-8 text-center text-xs font-extrabold text-[#0B1929] tabular-nums">
-                                  {val}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => updateTplSmaeQty(g.id, 0.5)}
-                                  className="w-6 h-6 rounded-lg bg-white border border-[#E2E8F0] text-[#0B1929] font-bold text-xs flex items-center justify-center cursor-pointer"
-                                >
-                                  +
-                                </button>
-                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleAdjustTplPct(m.key, Math.min(m.max, (m.pct || 0) + 1))}
+                                className={`w-5 h-5 rounded-md border text-xs font-bold flex items-center justify-center cursor-pointer ${m.btnCls}`}
+                              >
+                                +
+                              </button>
                             </div>
-                          );
-                        })}
-                      </div>
-                    )}
+                          </div>
+
+                          <input
+                            type="range"
+                            min={m.min}
+                            max={m.max}
+                            step="1"
+                            value={clampedSlider}
+                            onChange={(e) => handleAdjustTplPct(m.key, Number(e.target.value))}
+                            onMouseUp={() => flushTemplateSync()}
+                            onTouchEnd={() => flushTemplateSync()}
+                            style={{
+                              background: `linear-gradient(to right, ${m.colorHex} 0%, ${m.colorHex} ${fillPct}%, ${m.trackBg} ${fillPct}%, ${m.trackBg} 100%)`,
+                            }}
+                            className={`w-full h-1.5 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:border-2 ${m.thumbBorder} [&::-webkit-slider-thumb]:shadow-sm`}
+                          />
+
+                          <div className="flex items-center justify-between gap-2 pt-0.5">
+                            <span className="text-[10px] font-semibold text-[#6B7A8D]">Gramos diarios</span>
+                            <div className="flex items-center bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg px-2 py-0.5">
+                              <input
+                                type="number"
+                                min="0"
+                                value={m.grams}
+                                onChange={(e) => updateTplMacroField(m.field, e.target.value)}
+                                onBlur={() => flushTemplateSync()}
+                                placeholder="0"
+                                className="w-12 text-right text-xs font-extrabold text-[#0B1929] bg-transparent outline-none tabular-nums"
+                              />
+                              <span className="text-[10px] font-bold text-[#6B7A8D] ml-1">g</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
+
+                  {/* Fila 3: Cuadro Dietosintético SMAE estilo Evaluación (Compacto + Personalizar con escritura directa) */}
+                  {(() => {
+                    const activeSmaeGroups = SMAE_GROUPS.filter((g) => (Number(tplSmaeMap[g.id]) || 0) > 0);
+                    const adequacyPct = tplCurKcal > 0 && tplSmaeTotals.kcal > 0
+                      ? Math.round((tplSmaeTotals.kcal / tplCurKcal) * 100)
+                      : 0;
+                    return (
+                      <div className="bg-emerald-50/50 border border-emerald-200/80 rounded-2xl p-3 sm:p-3.5 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                            <span className="text-xs font-bold text-emerald-950">Equivalentes SMAE</span>
+                            {tplSmaeTotals.totalEquivalentes > 0 && (
+                              <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">
+                                {tplSmaeTotals.totalEquivalentes} eq · {tplSmaeTotals.kcal} kcal{adequacyPct > 0 ? ` (${adequacyPct}%)` : ""}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                            {tplSmaeManual && (
+                              <button
+                                type="button"
+                                onClick={handleAutoDistributeTplSmae}
+                                className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-100 cursor-pointer flex items-center gap-1 shadow-2xs"
+                                title="Volver a sincronizar con las Kcal y Macros de arriba"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                <span>Reset</span>
+                              </button>
+                            )}
+                            {tplSmaeTotals.kcal > 0 && Math.abs(tplSmaeTotals.kcal - tplCurKcal) > 15 && (
+                              <button
+                                type="button"
+                                onClick={handleSyncMacrosFromSmae}
+                                className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg bg-white border border-blue-200 text-[var(--brand-primary)] hover:bg-blue-50 cursor-pointer shadow-2xs"
+                              >
+                                Usar suma SMAE como meta
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setTplSmaeExpanded((v) => !v)}
+                              className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
+                            >
+                              <span>{tplSmaeExpanded ? "Compactar" : "Personalizar eq"}</span>
+                              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${tplSmaeExpanded ? "rotate-180" : ""}`} />
+                            </button>
+                          </div>
+                        </div>
+
+                        {tplSmaeTotals.totalEquivalentes > 0 && (
+                          <div className="text-[10.5px] text-emerald-800/80 font-medium flex items-center gap-1.5 whitespace-nowrap overflow-x-auto no-scrollbar">
+                            <span>
+                              {tplSmaeManual ? (
+                                <strong className="text-emerald-950 font-bold">Ajuste manual</strong>
+                              ) : (
+                                <>Sincronizado: <strong className="text-emerald-950 font-bold">Automático</strong></>
+                              )}
+                            </span>
+                            <span className="text-emerald-400">•</span>
+                            <span className="font-mono text-emerald-950 font-semibold">
+                              {tplSmaeTotals.proteina}g P · {tplSmaeTotals.carbohidratos}g C · {tplSmaeTotals.grasas}g G
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Vista Compacta: solo grupos activos con nombre corto */}
+                        {!tplSmaeExpanded && (
+                          activeSmaeGroups.length > 0 ? (
+                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-1.5">
+                              {activeSmaeGroups.map((g) => (
+                                <div
+                                  key={g.id}
+                                  className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-emerald-200/70 shadow-2xs"
+                                >
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <span className="text-xs shrink-0">{g.icono}</span>
+                                    <span className="text-[11px] font-bold text-[#0B1929] truncate" title={g.nombre}>
+                                      {g.corto || g.nombre}
+                                    </span>
+                                  </div>
+                                  <span className="text-xs font-mono font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-100 shrink-0">
+                                    {tplSmaeMap[g.id]}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-between gap-2 bg-white/80 border border-emerald-200/70 rounded-xl px-3 py-2">
+                              <span className="text-[11px] text-[#6B7A8D]">
+                                Aún no hay porciones SMAE calculadas para esta plantilla.
+                              </span>
+                              <button
+                                type="button"
+                                onClick={handleAutoDistributeTplSmae}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer shrink-0"
+                              >
+                                Auto-distribuir SMAE
+                              </button>
+                            </div>
+                          )
+                        )}
+
+                        {/* Vista Expandida: todos los grupos con P/C/G por eq + input numérico directo */}
+                        {tplSmaeExpanded && (
+                          <div className="space-y-2 pt-1 border-t border-emerald-200/60">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 max-h-80 overflow-y-auto pr-1">
+                              {SMAE_GROUPS.map((g) => {
+                                const val = Number(tplSmaeMap[g.id]) || 0;
+                                const displayVal = tplSmaeDrafts[g.id] !== undefined ? tplSmaeDrafts[g.id] : val;
+                                return (
+                                  <div
+                                    key={g.id}
+                                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition-all ${
+                                      val > 0
+                                        ? "bg-white border-emerald-300 shadow-2xs"
+                                        : "bg-white/60 border-gray-200 opacity-65 hover:opacity-100"
+                                    }`}
+                                  >
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="text-sm shrink-0">{g.icono}</span>
+                                        <span className="text-xs font-bold text-[#0B1929] truncate" title={g.nombre}>
+                                          {g.corto || g.nombre}
+                                        </span>
+                                      </div>
+                                      <div className="text-[10px] text-gray-500 font-mono mt-0.5 whitespace-nowrap">
+                                        1 eq = {g.kcal} kcal · {g.proteina}P · {g.carbohidratos}C · {g.grasas}G
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => updateTplSmaeQty(g.id, -0.5)}
+                                        disabled={val <= 0}
+                                        className="w-6 h-6 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                                        title="Restar 0.5 eq"
+                                      >
+                                        −
+                                      </button>
+                                      <input
+                                        type="number"
+                                        min="0"
+                                        step="0.5"
+                                        value={displayVal}
+                                        onChange={(e) => setTplSmaeDirect(g.id, e.target.value)}
+                                        onBlur={() => commitTplSmaeDraft(g.id)}
+                                        className="w-11 h-6 text-center text-xs font-extrabold font-mono text-[#0B1929] bg-[#F8FAFC] border border-[#E2E8F0] focus:border-emerald-500 focus:bg-white rounded-md outline-none tabular-nums"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => updateTplSmaeQty(g.id, 0.5)}
+                                        className="w-6 h-6 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-xs flex items-center justify-center cursor-pointer"
+                                        title="Sumar 0.5 eq"
+                                      >
+                                        +
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+
+                            <div className="flex items-center justify-between text-[11px] font-mono text-emerald-900 bg-white/90 px-3 py-2 rounded-xl border border-emerald-200/80 shadow-2xs">
+                              <span className="font-bold">Aporte SMAE:</span>
+                              <strong>
+                                {tplSmaeTotals.kcal} kcal · {tplSmaeTotals.proteina}g P · {tplSmaeTotals.carbohidratos}g C · {tplSmaeTotals.grasas}g G
+                              </strong>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 
