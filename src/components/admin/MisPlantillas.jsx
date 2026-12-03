@@ -155,32 +155,34 @@ export function MisPlantillas({ biblioteca, profileId, setMsg }) {
 
   if (editingState?.template) {
     return (
-      <ProgramarCliente
-        key={editingState.template.id}
-        templateWorkspace={{
-          type: editingState.type,
-          template: editingState.template,
-          onChangeTemplate: (updatedTpl) => {
-            upsertUserTemplate({
-              type: editingState.type,
-              creatorId,
-              profileId,
-              template: updatedTpl,
-            }).then((nextList) => {
-              setTemplatesByType((prev) => ({ ...prev, [editingState.type]: nextList }));
-            });
-            setEditingState((prev) =>
-              prev && prev.template?.id === updatedTpl.id
-                ? { ...prev, template: updatedTpl }
-                : prev
-            );
-          },
-          onBack: () => setEditingState(null),
-        }}
-        biblioteca={biblioteca}
-        setMsg={setMsg}
-        profileId={profileId}
-      />
+      <div className="w-full max-w-full min-w-0 flex-1 min-h-full flex flex-col p-0 md:p-8 bg-white md:bg-[#F7F9FC]">
+        <ProgramarCliente
+          key={editingState.template.id}
+          templateWorkspace={{
+            type: editingState.type,
+            template: editingState.template,
+            onChangeTemplate: (updatedTpl) => {
+              upsertUserTemplate({
+                type: editingState.type,
+                creatorId,
+                profileId,
+                template: updatedTpl,
+              }).then((nextList) => {
+                setTemplatesByType((prev) => ({ ...prev, [editingState.type]: nextList }));
+              });
+              setEditingState((prev) =>
+                prev && prev.template?.id === updatedTpl.id
+                  ? { ...prev, template: updatedTpl }
+                  : prev
+              );
+            },
+            onBack: () => setEditingState(null),
+          }}
+          biblioteca={biblioteca}
+          setMsg={setMsg}
+          profileId={profileId}
+        />
+      </div>
     );
   }
 
