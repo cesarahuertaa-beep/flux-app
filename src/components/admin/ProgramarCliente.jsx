@@ -908,18 +908,6 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     }
   };
 
-  const applyManualTplPreset = (pShare, cShare, gShare) => {
-    const baseKcal = tplCurKcal > 0 ? tplCurKcal : 2000;
-    const nextMacros = {
-      calorias: baseKcal,
-      proteina: Math.round((baseKcal * pShare) / 4),
-      carbohidratos: Math.round((baseKcal * cShare) / 4),
-      grasas: Math.round((baseKcal * gShare) / 9),
-    };
-    setMacros(nextMacros);
-    syncAutoSmaeForMacros(nextMacros);
-  };
-
   const handleAdjustTplPct = (which, rawPct) => {
     const baseKcal = tplCurKcal > 0 ? tplCurKcal : 2000;
     const clamped = Math.max(5, Math.min(80, Math.round(Number(rawPct) || 0)));
@@ -5342,7 +5330,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     <div className="w-full flex-1 flex flex-col pb-28 md:pb-8">
       {/* ── Cabecera Taller de Plantilla Personal vs Cabecera cliente / Mi Plan ── */}
       {isTemplateMode ? (
-        <div className="mb-3 md:mb-4 bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] p-3.5 sm:p-5 shadow-none md:shadow-sm">
+        <div className="mb-0 md:mb-4 bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] p-3.5 sm:p-5 shadow-none md:shadow-sm">
           <div className="flex flex-col md:flex-row md:items-end gap-3">
             {templateWorkspace?.onBack && (
               <button
@@ -5797,47 +5785,18 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
             <div className={isTemplateMode || nutriView === "programar" ? "" : "hidden"}>
               {/* ── Taller Manual de Kcal, Macros y SMAE (Solo en Modo Plantilla) ── */}
               {isTemplateMode && (
-                <div className="mb-3.5 md:mb-4 bg-white rounded-none md:rounded-2xl border-y md:border border-[#E2E8F0] p-3.5 sm:p-5 shadow-none md:shadow-sm space-y-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-xl bg-blue-50 text-[var(--brand-primary)] flex items-center justify-center shrink-0">
-                        <Calculator className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <h3 className="text-xs sm:text-sm font-bold text-[#0B1929]">
-                          Metas Manuales (Kcal, Macros &amp; SMAE)
-                        </h3>
-                        <p className="text-[11px] text-[#6B7A8D]">
-                          Ajusta con sliders o escribe directamente Kcal, % o gramos; el cuadro SMAE se sincroniza en vivo.
-                        </p>
-                      </div>
+                <div className="mb-0 md:mb-4 bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] px-3.5 pt-2 pb-3.5 md:p-5 shadow-none md:shadow-sm space-y-3.5">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-xl bg-blue-50 text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                      <Calculator className="w-4 h-4" />
                     </div>
-
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={() => applyManualTplPreset(0.3, 0.4, 0.3)}
-                        className="px-2.5 py-1 rounded-lg bg-[#F0F4FA] hover:bg-[#E2E8F0] text-[11px] font-bold text-[#0B1929] cursor-pointer transition-colors"
-                        title="Reparto 30% Proteína / 40% Carbohidratos / 30% Grasas"
-                      >
-                        Balanceado 30/40/30
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => applyManualTplPreset(0.35, 0.4, 0.25)}
-                        className="px-2.5 py-1 rounded-lg bg-[#F0F4FA] hover:bg-[#E2E8F0] text-[11px] font-bold text-[#0B1929] cursor-pointer transition-colors"
-                        title="Reparto 35% Proteína / 40% Carbohidratos / 25% Grasas"
-                      >
-                        Alto Prot 35/40/25
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => applyManualTplPreset(0.4, 0.25, 0.35)}
-                        className="px-2.5 py-1 rounded-lg bg-[#F0F4FA] hover:bg-[#E2E8F0] text-[11px] font-bold text-[#0B1929] cursor-pointer transition-colors"
-                        title="Reparto 40% Proteína / 25% Carbohidratos / 35% Grasas"
-                      >
-                        Definición 40/25/35
-                      </button>
+                    <div>
+                      <h3 className="text-xs sm:text-sm font-bold text-[#0B1929]">
+                        Metas Manuales (Kcal, Macros &amp; SMAE)
+                      </h3>
+                      <p className="text-[11px] text-[#6B7A8D]">
+                        Ajusta con sliders o escribe directamente Kcal, % o gramos; el cuadro SMAE se sincroniza en vivo.
+                      </p>
                     </div>
                   </div>
 
