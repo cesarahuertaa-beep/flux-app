@@ -5224,24 +5224,22 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
       {/* ── Cabecera Taller de Plantilla Personal vs Cabecera cliente / Mi Plan ── */}
       {isTemplateMode ? (
         <div className="mb-3 md:mb-4 bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] p-3.5 sm:p-5 shadow-none md:shadow-sm">
-          {templateWorkspace?.onBack && (
-            <div className="flex items-center mb-3">
+          <div className="flex flex-col md:flex-row md:items-end gap-3">
+            {templateWorkspace?.onBack && (
               <button
                 type="button"
                 onClick={() => {
                   flushTemplateSync();
                   templateWorkspace.onBack();
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F0F4FA] hover:bg-[#E2E8F0] text-[#0B1929] text-xs font-bold transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 h-[40px] px-3.5 rounded-xl bg-[#F0F4FA] hover:bg-[#E2E8F0] text-[#0B1929] text-xs font-bold transition-colors cursor-pointer shrink-0 self-start md:self-auto whitespace-nowrap"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft className="w-4 h-4 shrink-0" />
                 <span>Volver a plantillas</span>
               </button>
-            </div>
-          )}
+            )}
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-            <div className="md:col-span-6">
+            <div className="flex-1 min-w-0">
               <label className="block text-[10px] font-bold text-[#6B7A8D] uppercase tracking-wider mb-1">
                 Nombre de la plantilla
               </label>
@@ -5256,11 +5254,11 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                 }}
                 onBlur={() => flushTemplateSync()}
                 placeholder={templateType === "nutri" ? "Ej. Definición 2000 kcal · 4 comidas" : "Ej. Hipertrofia Upper/Lower 4 días"}
-                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white text-sm font-bold text-[#0B1929] outline-none focus:border-[var(--brand-primary)]"
+                className="w-full h-[40px] px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white text-sm font-bold text-[#0B1929] outline-none focus:border-[var(--brand-primary)]"
               />
             </div>
 
-            <div className="md:col-span-6">
+            <div className="flex-1 min-w-0">
               <label className="block text-[10px] font-bold text-[#6B7A8D] uppercase tracking-wider mb-1">
                 Etiquetas / Enfoque
               </label>
@@ -5275,7 +5273,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                 }}
                 onBlur={() => flushTemplateSync()}
                 placeholder={templateType === "nutri" ? "Ej. Déficit, Alta Proteína, Vegetariana" : "Ej. Hipertrofia, Fuerza, Gimnasio"}
-                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white text-xs sm:text-sm font-medium text-[#0B1929] outline-none focus:border-[var(--brand-primary)]"
+                className="w-full h-[40px] px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white text-xs sm:text-sm font-medium text-[#0B1929] outline-none focus:border-[var(--brand-primary)]"
               />
             </div>
           </div>
