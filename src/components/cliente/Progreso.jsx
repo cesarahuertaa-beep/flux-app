@@ -6,7 +6,7 @@ import {
   Minus, Lock, Camera, Image as ImageIcon, UploadCloud, Trash2, X,
   ChevronDown, ChevronLeft, ChevronRight, Layers, Sparkles, Filter,
   Stethoscope, Download, ArrowLeftRight, Check, Eye, Calendar,
-  FileText, ArrowUp, ArrowDown, Flame, Target, Zap, CheckCircle2
+  FileText, ArrowUp, ArrowDown, Flame, Target, Zap, CheckCircle2, HelpCircle, Award
 } from "lucide-react";
 import { parseFotos, compressImageIfNeeded, getCurrentCycleWeekInfo } from "../../utils/helpers";
 import { useBrand } from "../BrandContext";
@@ -76,6 +76,12 @@ const getRank = (xp) => {
   return [...RANKS].reverse().find(r => xp >= r.min) || RANKS[0];
 };
 
+const getNextRank = (xp) => {
+  return RANKS.find(r => r.min > xp) || null;
+};
+
+const PHOTOS_PER_PAGE = 24;
+
 export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
   const _peekMetricas = cliente?.id ? dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc`) : null;
   const [metricas, setMetricas] = useState(() => Array.isArray(_peekMetricas) ? _peekMetricas.map(enrichMetrica) : []);
@@ -98,7 +104,11 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
     setPaywallOpen(true);
   };
   
-  const [view, setView] = useState('metricas');
+  const [view, setView] = useState('metricas'); // 'metricas' | 'muscular' | 'galeria'
+  const [kpiCompareMode, setKpiCompareMode] = useState('prev'); // 'prev' | 'initial'
+  const [expandedPlans, setExpandedPlans] = useState({});
+  const [showXpHelp, setShowXpHelp] = useState(false);
+  const [galleryPage, setGalleryPage] = useState(1);
   const [personalPhotos, setPersonalPhotos] = useState([]);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [uploadingPersonal, setUploadingPersonal] = useState(false);
@@ -549,6 +559,26 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
     return unifiedPhotos;
   }, [unifiedPhotos, galleryFilter]);
 
+  useEffect(() => {
+    setGalleryPage(1);
+  }, [galleryFilter]);
+
+  const galleryTotalPages = Math.max(1, Math.ceil(filteredPhotos.length / PHOTOS_PER_PAGE));
+  const safeGalleryPage = Math.min(galleryPage, galleryTotalPages);
+  const paginatedPhotos = useMemo(() => {
+    const start = (safeGalleryPage - 1) * PHOTOS_PER_PAGE;
+    return filteredPhotos.slice(start, start + PHOTOS_PER_PAGE);
+  }, [filteredPhotos, safeGalleryPage]);
+
+  const muscleSummary = useMemo(() => {
+    const entries = Object.entries(groupAvg);
+    if (entries.length === 0) return { avgXp: 0, activeCount: 0, totalCount: 0, rank: RANKS[0] };
+    const totalXp = entries.reduce((acc, [, v]) => acc + (Number(v) || 0), 0);
+    const activeCount = entries.filter(([, v]) => (Number(v) || 0) > 0).length;
+    const avgXp = Math.round(totalXp / entries.length);
+    return { avgXp, activeCount, totalCount: entries.length, rank: getRank(avgXp) };
+  }, [groupAvg]);
+
   const handleStartComparisonWithPhoto = (photoItem) => {
     const idx = unifiedPhotos.findIndex((p) => p.url === photoItem.url);
     if (idx !== -1) {
@@ -639,12 +669,12 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
   if (loading) {
     return (
       <div className="flex-1 flex flex-col bg-[#F7F9FC]">
-        <div className="px-6 md:px-8 pt-6 md:pt-8 pb-6 bg-white border-b border-[#F0F4FA] pr-12 md:pr-8">
+        <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b border-[#E2E8F0]">
           <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">Mi Seguimiento</p>
           <h1 className="text-lg md:text-2xl font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>Mis Resultados</h1>
           <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">Cargando tu historial de evolución...</p>
         </div>
-        <div className="px-6 md:px-8 py-6 md:py-8 max-w-5xl w-full mx-auto">
+        <div className="px-4 md:px-8 py-6 md:py-8 max-w-5xl w-full mx-auto">
           <MetricsSkeleton />
         </div>
       </div>
@@ -653,6 +683,7 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
 
   const current = metricas[0] || {};
   const prev = metricas[1] || {};
+  const initialEval = chronologicalEvals[0] || current;
 
   const COMP_KEYS = [
     { key:"inbody_score", label:"SCORE INBODY", unit:"pts" },
@@ -682,34 +713,39 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
     { key:"pantorrilla", label:"PANTORRILLA", unit:"cm" },
   ].filter(k => current[k.key] != null && current[k.key] !==""); // Solo mostrar los que tienen datos
 
-  // ── Selección de métricas principales (Top 4) y secundarias ──
-  const preferredPrimaryKeys = [
-    "peso",
-    "grasa_pct",
-    current.inbody_smm != null && current.inbody_smm !== ""
-      ? "inbody_smm"
+  // ── KPI principal de masa magra / muscular (elige el mejor campo disponible) ──
+  const leanKpiDef =
+    current.masa_libre_grasa != null && current.masa_libre_grasa !== ""
+      ? { key: "masa_libre_grasa", label: "Masa Magra", unit: "kg" }
+      : current.inbody_smm != null && current.inbody_smm !== ""
+      ? { key: "inbody_smm", label: "Masa Muscular", unit: "kg" }
       : current.calc_masa_muscular != null && current.calc_masa_muscular !== ""
-      ? "calc_masa_muscular"
-      : "musculo_pct",
-    current.imc != null && current.imc !== "" ? "imc" : "inbody_score"
-  ];
+      ? { key: "calc_masa_muscular", label: "Masa Muscular", unit: "kg" }
+      : { key: "musculo_pct", label: "Masa Muscular", unit: "%" };
 
-  const primaryKeys = [];
-  preferredPrimaryKeys.forEach(pk => {
-    const found = COMP_KEYS.find(k => k.key === pk);
-    if (found && !primaryKeys.some(p => p.key === found.key)) {
-      primaryKeys.push(found);
+  // Todas las métricas complementarias que no están en las 3 tarjetas corporales principales
+  const featuredKpiKeys = new Set(["peso", "grasa_pct", leanKpiDef.key]);
+  const secondaryKeys = COMP_KEYS.filter(k => !featuredKpiKeys.has(k.key));
+
+  // Referencia activa para los deltas del bloque KPI (vs Anterior o vs Inicial)
+  const hasPrevEval = metricas.length > 1;
+  const kpiRefEval = kpiCompareMode === "initial" ? initialEval : prev;
+  const kpiRefLabel = kpiCompareMode === "initial" ? "Inicial" : "Anterior";
+  const kpiCanCompare = hasPrevEval && kpiRefEval && kpiRefEval.id !== current.id;
+  const kpiLockedDelta = isEstandar && kpiCompareMode === "prev" && hasPrevEval;
+
+  const isPlanExpanded = (ciclo, idx) => {
+    if (Object.prototype.hasOwnProperty.call(expandedPlans, ciclo.id)) {
+      return expandedPlans[ciclo.id];
     }
-  });
+    const hasAnyActive = ciclos.some((x) => x.activo);
+    return hasAnyActive ? Boolean(ciclo.activo) : idx === 0;
+  };
 
-  // Completar hasta 4 si alguna preferida no está registrada
-  COMP_KEYS.forEach(k => {
-    if (primaryKeys.length < 4 && !primaryKeys.some(p => p.key === k.key)) {
-      primaryKeys.push(k);
-    }
-  });
-
-  const secondaryKeys = COMP_KEYS.filter(k => !primaryKeys.some(p => p.key === k.key));
+  const togglePlanExpanded = (ciclo, idx) => {
+    const currentlyOpen = isPlanExpanded(ciclo, idx);
+    setExpandedPlans((prevMap) => ({ ...prevMap, [ciclo.id]: !currentlyOpen }));
+  };
 
   const GROUP_LABELS = {
     pecho: "Pecho",
@@ -774,21 +810,22 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
 
   return (
     <div className="flex-1 flex flex-col bg-[#F7F9FC] min-h-full">
-      {/* HEADER ESTÁNDAR */}
-      <div className="px-4 md:px-8 py-3 md:pt-8 md:pb-6 bg-white border-b border-[#F0F4FA] flex flex-col sm:flex-row sm:items-end justify-between gap-3 md:gap-4">
-        <div>
-          <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
-            Mi Seguimiento
-          </p>
-          <h1 className="text-lg md:text-2xl font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
-            Mis Resultados
-          </h1>
-          <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
-            {current.fecha ? `Última evaluación: ${fmtDate(current.fecha)}` : "Aún no hay evaluaciones registradas"}
-          </p>
-        </div>
+      {/* HEADER BLANCO UNIFICADO (ESTÁNDAR FLUX 42px) */}
+      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0]">
+        {/* Fila 1: Título + Descargar PDF */}
+        <div className="flex items-center sm:items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
+              Mi Seguimiento
+            </p>
+            <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
+              Mis Resultados
+            </h1>
+            <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
+              {current.fecha ? `Última evaluación: ${fmtDate(current.fecha)}` : "Aún no hay evaluaciones registradas"}
+            </p>
+          </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
           {metricas.length > 0 && (
             <button
               type="button"
@@ -799,7 +836,7 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
                 }
                 generateProgresoPDF(cliente, metricas, brand);
               }}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border border-[#E2E8F0] bg-white hover:bg-gray-50 text-[#0B1929] transition-all shadow-2xs cursor-pointer"
+              className="h-[38px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold border border-[#E2E8F0] bg-white hover:bg-gray-50 text-[#0B1929] transition-all shadow-2xs cursor-pointer flex items-center gap-1.5 shrink-0"
               title="Descargar reporte PDF completo de evaluaciones"
             >
               <FileText className="w-4 h-4 text-[var(--brand-primary)]" />
@@ -812,610 +849,49 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
               )}
             </button>
           )}
+        </div>
 
-          <div className="flex bg-[#F0F4FA] p-1 rounded-xl w-max">
+        {/* Fila 2: Switch 3 pestañas + Controles contextuales */}
+        <div className="mt-3 md:mt-5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 md:gap-3">
+          <div className="grid grid-cols-3 sm:inline-flex bg-[#F0F4FA] p-1 rounded-xl h-[42px] w-full sm:w-max">
             <button
+              type="button"
               onClick={() => setView('metricas')}
-              className={`px-5 py-2 rounded-lg text-sm font-bold transition-all ${view === 'metricas' ? 'bg-white text-[var(--brand-primary)] shadow-sm' : 'text-[#6B7A8D] hover:text-[#0B1929]'}`}
+              className={`px-3 sm:px-5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center ${
+                view === 'metricas' ? 'bg-white text-[var(--brand-primary)] shadow-sm' : 'text-[#6B7A8D] hover:text-[#0B1929]'
+              }`}
             >
               Métricas
             </button>
             <button
+              type="button"
+              onClick={() => setView('muscular')}
+              className={`px-3 sm:px-5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                view === 'muscular' ? 'bg-white text-[var(--brand-primary)] shadow-sm' : 'text-[#6B7A8D] hover:text-[#0B1929]'
+              }`}
+            >
+              <span>Muscular</span>
+              {isEstandar && <Lock className="w-3 h-3 text-amber-500 shrink-0" />}
+            </button>
+            <button
+              type="button"
               onClick={() => setView('galeria')}
-              className={`px-5 py-2 rounded-lg text-sm font-bold transition-all ${view === 'galeria' ? 'bg-white text-[var(--brand-primary)] shadow-sm' : 'text-[#6B7A8D] hover:text-[#0B1929]'}`}
+              className={`px-3 sm:px-5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center ${
+                view === 'galeria' ? 'bg-white text-[var(--brand-primary)] shadow-sm' : 'text-[#6B7A8D] hover:text-[#0B1929]'
+              }`}
             >
               Galería
             </button>
           </div>
-        </div>
-      </div>
 
-      <div className="px-0 md:px-8 py-0 md:py-8 pb-28 md:pb-8 max-w-5xl w-full mx-auto space-y-0 md:space-y-8">
-        {view === 'metricas' && (
-          <>
-          {/* ── RESUMEN DE TRANSFORMACIÓN TOTAL ACUMULADA ── */}
-          {kpiStats && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 bg-white md:bg-transparent border-b md:border-0 border-[#E2E8F0] md:gap-3 px-0 md:px-0">
-              {/* Peso Total */}
-              <div className="bg-white md:rounded-2xl border-r border-b lg:border-b md:border border-[#E2E8F0] p-3.5 md:p-4 shadow-none md:shadow-sm">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[10px] md:text-xs font-bold text-[#6B7A8D] uppercase tracking-wider flex items-center gap-1.5">
-                    <Scale className="w-3.5 h-3.5 text-[var(--brand-primary)]" /> Peso Corporal
-                  </span>
-                  {kpiStats.weightDelta !== null && (
-                    <span
-                      className={`text-[10px] md:text-xs font-bold px-1.5 md:px-2 py-0.5 rounded-full flex items-center gap-0.5 ${
-                        kpiStats.weightDelta < 0
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-blue-50 text-[var(--brand-primary)]"
-                      }`}
-                    >
-                      {kpiStats.weightDelta > 0 ? (
-                        <ArrowUp className="w-3 h-3" />
-                      ) : (
-                        <ArrowDown className="w-3 h-3" />
-                      )}
-                      {Math.abs(kpiStats.weightDelta)} kg
-                    </span>
-                  )}
-                </div>
-                <div className="text-xl sm:text-2xl font-black text-[#0B1929] font-['Rajdhani']">
-                  {kpiStats.current.peso || "—"}{" "}
-                  <span className="text-xs text-[#6B7A8D] font-normal">kg actual</span>
-                </div>
-                <div className="text-[11px] text-[#6B7A8D] mt-0.5">
-                  Inicial: {kpiStats.initial.peso || "—"} kg ({fmtDate(kpiStats.initial.fecha)})
-                </div>
-              </div>
-
-              {/* % Grasa Total */}
-              <div className="bg-white md:rounded-2xl border-b lg:border-b md:border border-[#E2E8F0] p-3.5 md:p-4 shadow-none md:shadow-sm">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[10px] md:text-xs font-bold text-[#6B7A8D] uppercase tracking-wider flex items-center gap-1.5">
-                    <Activity className="w-3.5 h-3.5 text-amber-500" /> % Grasa
-                  </span>
-                  {kpiStats.fatDelta !== null && (
-                    <span
-                      className={`text-[10px] md:text-xs font-bold px-1.5 md:px-2 py-0.5 rounded-full flex items-center gap-0.5 ${
-                        kpiStats.fatDelta < 0
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-amber-50 text-amber-700"
-                      }`}
-                    >
-                      {kpiStats.fatDelta > 0 ? (
-                        <ArrowUp className="w-3 h-3" />
-                      ) : (
-                        <ArrowDown className="w-3 h-3" />
-                      )}
-                      {Math.abs(kpiStats.fatDelta)}%
-                    </span>
-                  )}
-                </div>
-                <div className="text-xl sm:text-2xl font-black text-[#0B1929] font-['Rajdhani']">
-                  {kpiStats.current.grasa_pct ? `${kpiStats.current.grasa_pct}%` : "—"}{" "}
-                  <span className="text-xs text-[#6B7A8D] font-normal">actual</span>
-                </div>
-                <div className="text-[11px] text-[#6B7A8D] mt-0.5">
-                  Inicial: {kpiStats.initial.grasa_pct ? `${kpiStats.initial.grasa_pct}%` : "—"}
-                </div>
-              </div>
-
-              {/* Masa Magra Total */}
-              <div className="bg-white md:rounded-2xl border-r md:border border-[#E2E8F0] p-3.5 md:p-4 shadow-none md:shadow-sm">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[10px] md:text-xs font-bold text-[#6B7A8D] uppercase tracking-wider flex items-center gap-1.5">
-                    <BicepsFlexed className="w-3.5 h-3.5 text-emerald-600" /> Masa Magra
-                  </span>
-                  {kpiStats.lbmDelta !== null && (
-                    <span
-                      className={`text-[10px] md:text-xs font-bold px-1.5 md:px-2 py-0.5 rounded-full flex items-center gap-0.5 ${
-                        kpiStats.lbmDelta > 0
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-slate-100 text-[#6B7A8D]"
-                      }`}
-                    >
-                      {kpiStats.lbmDelta > 0 ? (
-                        <ArrowUp className="w-3 h-3" />
-                      ) : (
-                        <ArrowDown className="w-3 h-3" />
-                      )}
-                      {Math.abs(kpiStats.lbmDelta)} kg
-                    </span>
-                  )}
-                </div>
-                <div className="text-xl sm:text-2xl font-black text-[#0B1929] font-['Rajdhani']">
-                  {kpiStats.current.masa_libre_grasa || "—"}{" "}
-                  <span className="text-xs text-[#6B7A8D] font-normal">kg actual</span>
-                </div>
-                <div className="text-[11px] text-[#6B7A8D] mt-0.5">
-                  Inicial: {kpiStats.initial.masa_libre_grasa || "—"} kg
-                </div>
-              </div>
-
-              {/* Planes y Evaluaciones */}
-              <div className="bg-white md:rounded-2xl border-0 md:border border-[#E2E8F0] p-3.5 md:p-4 shadow-none md:shadow-sm">
-                <span className="text-[10px] md:text-xs font-bold text-[#6B7A8D] uppercase tracking-wider flex items-center gap-1.5 mb-1">
-                  <Layers className="w-3.5 h-3.5 text-purple-600" /> Etapas
-                </span>
-                <div className="text-xl sm:text-2xl font-black text-[#0B1929] font-['Rajdhani']">
-                  {kpiStats.totalPlanes}{" "}
-                  <span className="text-xs text-[#6B7A8D] font-normal">
-                    {kpiStats.totalPlanes === 1 ? "plan" : "planes"}
-                  </span>
-                </div>
-                <div className="text-[11px] text-[#6B7A8D] mt-0.5">
-                  {kpiStats.totalEvals} evaluación{kpiStats.totalEvals !== 1 ? "es" : ""} completada{kpiStats.totalEvals !== 1 ? "s" : ""}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {COMP_KEYS.length > 0 ? (
-            <>
-              {/* ── TOP 4 MÉTRICAS DESTACADAS ── */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 bg-white md:bg-transparent border-b md:border-0 border-[#E2E8F0] md:gap-3 px-0 md:px-0">
-                {primaryKeys.map((k, kIdx) => {
-                  const val = current[k.key];
-                  const hasPrev = metricas.length > 1;
-                  const d = (!isEstandar && hasPrev) ? delta(current, prev, k.key) : null;
-                  let colorClass = "text-[#6B7A8D]";
-                  let Icon = Minus;
-                  let sign = "";
-                  
-                  if (d !== null) {
-                    const isImprovement = k.key.includes("grasa") || k.key.includes("cintura") || k.key.includes("cadera") || k.key.includes("icc") ? d < 0 : d > 0;
-                    colorClass = isImprovement ? "text-emerald-600 bg-emerald-50 border-emerald-100" : "text-rose-600 bg-rose-50 border-rose-100";
-                    Icon = d > 0 ? TrendingUp : TrendingDown;
-                    sign = d > 0 ? "+" : "";
-                  }
-
-                  const mobileBorders = [
-                    kIdx % 2 === 0 ? "border-r" : "",
-                    kIdx < 2 ? "border-b" : "",
-                  ].filter(Boolean).join(" ");
-
-                  return (
-                    <div 
-                      key={k.key} 
-                      className={`bg-white md:rounded-2xl p-3.5 md:p-5 shadow-none md:shadow-sm ${mobileBorders} md:border border-[#E2E8F0] flex flex-col justify-between hover:border-[#CBD5E1] transition-all`}
-                    >
-                      <div className="flex items-center justify-between gap-1 mb-1.5">
-                        <p className="text-[10px] md:text-[11px] font-bold text-[#6B7A8D] tracking-wider uppercase truncate">
-                          {k.label}
-                        </p>
-                        {k.key === "peso" && <Scale className="w-3.5 h-3.5 text-[#9BA5B0] shrink-0" />}
-                        {k.key.includes("grasa") && <Activity className="w-3.5 h-3.5 text-[#9BA5B0] shrink-0" />}
-                        {(k.key.includes("musculo") || k.key.includes("smm")) && <BicepsFlexed className="w-3.5 h-3.5 text-[#9BA5B0] shrink-0" />}
-                        {k.key === "imc" && <Ruler className="w-3.5 h-3.5 text-[#9BA5B0] shrink-0" />}
-                      </div>
-                      
-                      <div className="flex items-baseline gap-1 my-1">
-                        <span className="text-2xl md:text-3xl font-black text-[#0B1929] font-['Rajdhani'] tracking-tight">
-                          {val}
-                        </span>
-                        {k.unit && (
-                          <span className="text-xs font-bold text-[#9BA5B0]">
-                            {k.unit}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="mt-2 pt-2 border-t border-[#F8FAFC] flex items-center justify-between">
-                        {d !== null ? (
-                          <div className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border ${colorClass}`}>
-                            <Icon size={12} />
-                            <span>{sign}{d.toFixed(1)} {k.unit}</span>
-                          </div>
-                        ) : (
-                          <span className="text-[11px] text-[#9BA5B0]">Registro base</span>
-                        )}
-                        {isEstandar && hasPrev && (
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); openPaywall("metricas"); }}
-                            className="text-[10px] text-amber-600 hover:text-amber-700 font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                          >
-                            <Sparkles className="w-3 h-3 text-amber-500" /> Premium
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* ── ACORDEÓN DESPLEGABLE: MEDIDAS ADICIONALES ── */}
-              {secondaryKeys.length > 0 && (
-                <div className="bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] shadow-none md:shadow-sm overflow-hidden transition-all">
-                  <button
-                    type="button"
-                    onClick={() => setShowAllMetrics(prev => !prev)}
-                    className="w-full px-4 md:px-5 py-3.5 flex items-center justify-between text-left hover:bg-gray-50/80 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2.5 sm:gap-3">
-                      <div className="hidden sm:flex w-7 h-7 rounded-lg bg-[#F0F4FA] items-center justify-center text-[var(--brand-primary)]">
-                        <Layers className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <span className="text-xs md:text-sm font-bold text-[#0B1929]">
-                          {showAllMetrics ? "Ocultar medidas complementarias" : "Ver más medidas y composición"}
-                        </span>
-                        <span className="text-[11px] text-[#6B7A8D] ml-2 font-normal">
-                          ({secondaryKeys.length} {secondaryKeys.length === 1 ? "métrica" : "métricas"})
-                        </span>
-                      </div>
-                    </div>
-                    <div className={`w-7 h-7 rounded-lg bg-[#F0F4FA] flex items-center justify-center text-[#6B7A8D] transition-transform duration-200 ${showAllMetrics ? "rotate-180" : ""}`}>
-                      <ChevronDown className="w-4 h-4" />
-                    </div>
-                  </button>
-
-                  {showAllMetrics && (
-                    <div className="px-4 py-3 md:p-4 md:pt-2 border-t border-[#F0F4FA] bg-[#F8FAFC]/60 md:bg-[#F8FAFC]">
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 md:gap-2.5 pt-1 md:pt-2">
-                        {secondaryKeys.map(k => {
-                          const val = current[k.key];
-                          const hasPrev = metricas.length > 1;
-                          const d = (!isEstandar && hasPrev) ? delta(current, prev, k.key) : null;
-                          let colorClass = "text-[#6B7A8D]";
-                          let Icon = Minus;
-                          let sign = "";
-                          
-                          if (d !== null) {
-                            const isImprovement = k.key.includes("grasa") || k.key.includes("cintura") || k.key.includes("cadera") || k.key.includes("icc") ? d < 0 : d > 0;
-                            colorClass = isImprovement ? "text-emerald-600" : "text-rose-600";
-                            Icon = d > 0 ? TrendingUp : TrendingDown;
-                            sign = d > 0 ? "+" : "";
-                          }
-
-                          return (
-                            <div 
-                              key={k.key} 
-                              className="bg-white/80 md:bg-white rounded-xl p-2.5 md:p-3 border-0 md:border md:border-[#E2E8F0] shadow-none md:shadow-2xs text-center flex flex-col justify-between"
-                            >
-                              <p className="text-[10px] font-bold text-[#6B7A8D] tracking-wide uppercase truncate mb-1">
-                                {k.label}
-                              </p>
-                              <div className="text-base md:text-lg font-bold text-[#0B1929] font-['Rajdhani']">
-                                {val} {k.unit && <span className="text-[10px] font-normal text-[#9BA5B0]">{k.unit}</span>}
-                              </div>
-                              {d !== null ? (
-                                <div className={`flex items-center justify-center gap-0.5 text-[10px] font-bold mt-1 ${colorClass}`}>
-                                  <Icon size={11} />
-                                  <span>{sign}{d.toFixed(1)}{k.unit}</span>
-                                </div>
-                              ) : (
-                                <div className="text-[10px] text-transparent select-none mt-1">—</div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-            {/* GRÁFICAS DE EVOLUCIÓN Y SOMATOCARTA */}
-            <EvolutionCharts
-              metricas={allLinkedMetricas}
-              isLocked={isEstandar}
-              brandColor={brand?.color_primario}
-              onUnlock={() => openPaywall("metricas")}
-            />
-
-            {/* ── DESGLOSE HISTÓRICO PLAN A PLAN ── */}
-            {ciclos.length > 0 && (
-              <div className="bg-white rounded-none md:rounded-3xl px-4 py-4 md:p-7 border-b md:border border-[#E2E8F0] shadow-none md:shadow-sm space-y-3 md:space-y-5">
-                <div className="flex items-center justify-between gap-3 md:border-b md:border-[#F0F4FA] md:pb-3.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="hidden sm:flex w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 items-center justify-center shrink-0">
-                      <Layers className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="text-sm sm:text-base font-bold text-[#0B1929]">
-                        Evolución Plan a Plan
-                      </h3>
-                      <p className="hidden md:block text-xs text-[#6B7A8D]">
-                        Detalle de las evaluaciones registradas en cada plan de entrenamiento y nutrición
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-[11px] md:text-xs font-bold text-[#6B7A8D] bg-gray-50 border border-[#E2E8F0] px-2.5 md:px-3 py-1 rounded-xl shrink-0">
-                    {ciclos.length} {ciclos.length === 1 ? "plan" : "planes"}
-                  </span>
-                </div>
-
-                <div className="divide-y divide-[#E2E8F0] md:divide-y-0 md:space-y-4">
-                  {ciclos.map((c, cIdx) => {
-                    const planEvals = allLinkedMetricas.filter(
-                      (m) => String(m.ciclo_id) === String(c.id)
-                    );
-                    const isCurrent = c.activo;
-                    const firstEval = planEvals[planEvals.length - 1];
-                    const lastEval = planEvals[0];
-                    const weightDelta =
-                      firstEval?.peso && lastEval?.peso && firstEval.id !== lastEval.id
-                        ? (Number(lastEval.peso) - Number(firstEval.peso)).toFixed(1)
-                        : null;
-
-                    return (
-                      <div
-                        key={c.id}
-                        className={`pt-3.5 pb-3.5 first:pt-1 last:pb-0 md:rounded-2xl md:border md:p-5 transition-all ${
-                          isCurrent
-                            ? "md:border-[var(--brand-primary)]/40 md:bg-blue-50/20 md:shadow-xs"
-                            : "md:border-[#E2E8F0] md:bg-white md:hover:border-gray-300"
-                        }`}
-                      >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2.5 md:mb-3.5">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span
-                              className={`px-2.5 py-0.5 rounded-full text-[10px] md:text-xs font-bold ${
-                                isCurrent
-                                  ? "bg-[var(--brand-primary)] text-white shadow-2xs"
-                                  : "bg-gray-100 text-[#6B7A8D]"
-                              }`}
-                            >
-                              {isCurrent ? "Plan Activo" : `Plan #${ciclos.length - cIdx}`}
-                            </span>
-                            <h4 className="text-xs sm:text-base font-bold text-[#0B1929]">
-                              {c.nombre?.split("|")[0]}
-                            </h4>
-                            {c.created_at && (
-                              <span className="hidden sm:flex text-xs text-[#6B7A8D] items-center gap-1">
-                                <Calendar className="w-3 h-3 text-[#94A3B8]" />
-                                {fmtDate(c.created_at)}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-2.5 text-xs">
-                            <span className="text-[#6B7A8D] font-medium">
-                              {planEvals.length} evaluación{planEvals.length !== 1 ? "es" : ""}
-                            </span>
-                            {weightDelta !== null && (
-                              <span
-                                className={`font-bold px-2 py-0.5 rounded-md ${
-                                  Number(weightDelta) < 0
-                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                    : "bg-blue-50 text-[var(--brand-primary)] border border-blue-200"
-                                }`}
-                              >
-                                Δ {Number(weightDelta) > 0 ? `+${weightDelta}` : weightDelta} kg
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Evaluaciones de este plan */}
-                        {planEvals.length === 0 ? (
-                          <div className="text-xs text-[#94A3B8] italic py-2 md:py-3 md:bg-white/60 md:rounded-xl md:px-4 md:border md:border-dashed md:border-[#E2E8F0]">
-                            Sin evaluaciones corporales registradas durante este plan.
-                          </div>
-                        ) : (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 divide-y divide-[#F0F4FA] md:divide-y-0 md:gap-3 pt-1.5 md:pt-2 md:border-t md:border-[#F0F4FA]">
-                            {planEvals.map((ev) => (
-                              <div
-                                key={ev.id}
-                                className="py-2.5 first:pt-1 last:pb-0 md:bg-white md:border md:border-[#E2E8F0] md:rounded-xl md:p-3.5 flex flex-col justify-between gap-2 md:gap-2.5 md:hover:shadow-xs transition-shadow"
-                              >
-                                <div className="flex items-center justify-between gap-2 flex-wrap">
-                                  <span className="text-xs font-bold text-[#0B1929] flex items-center gap-1.5">
-                                    <Calendar className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
-                                    {fmtDate(ev.fecha)}
-                                  </span>
-                                  <div className="flex items-center gap-1 flex-wrap">
-                                    {ev.eval_objetivo && (() => {
-                                      const g = getGoalPresetInfo(ev.eval_objetivo);
-                                      return g ? (
-                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md">
-                                          <Target className="w-2.5 h-2.5" /> {g.title}
-                                        </span>
-                                      ) : null;
-                                    })()}
-                                    {ev.metodo_evaluacion && (
-                                      <span className="text-[10px] font-bold text-[#6B7A8D] bg-gray-50 border border-[#E2E8F0] px-2 py-0.5 rounded-md">
-                                        {getMetodoLabel(ev.metodo_evaluacion)}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-
-                                <div className="grid grid-cols-3 gap-2 text-center py-1 bg-[#F8FAFC] rounded-lg border-0 md:border md:border-[#E2E8F0]/60">
-                                  <div>
-                                    <span className="text-[10px] text-[#6B7A8D] block">Peso</span>
-                                    <span className="text-xs font-bold text-[#0B1929]">
-                                      {ev.peso ? `${ev.peso} kg` : "—"}
-                                    </span>
-                                  </div>
-                                  <div>
-                                    <span className="text-[10px] text-[#6B7A8D] block">Grasa</span>
-                                    <span className="text-xs font-bold text-[#0B1929]">
-                                      {ev.grasa_pct ? `${ev.grasa_pct}%` : "—"}
-                                    </span>
-                                  </div>
-                                  <div>
-                                    <span className="text-[10px] text-[#6B7A8D] block">M. Magra</span>
-                                    <span className="text-xs font-bold text-emerald-700">
-                                      {ev.masa_libre_grasa ? `${ev.masa_libre_grasa} kg` : "—"}
-                                    </span>
-                                  </div>
-                                </div>
-
-                                {/* Check-in de Sensaciones */}
-                                {Boolean(
-                                  ev.checkin_energia ||
-                                    ev.checkin_saciedad ||
-                                    ev.checkin_observaciones
-                                ) && (
-                                  <div className="text-[11px] text-[#6B7A8D] pt-1 md:bg-blue-50/50 md:rounded-lg md:p-2 md:border md:border-blue-100/60 space-y-1">
-                                    <div className="flex items-center justify-between font-bold text-[#0B1929]">
-                                      <span>Check-in consulta</span>
-                                      <span className="flex items-center gap-2">
-                                        {ev.checkin_energia && (
-                                          <span className="inline-flex items-center gap-1">
-                                            <Zap className="w-3 h-3 text-amber-500 fill-amber-500" />
-                                            <span>{ev.checkin_energia}/5</span>
-                                          </span>
-                                        )}
-                                        {ev.checkin_saciedad && (
-                                          <span className="inline-flex items-center gap-1">
-                                            <Flame className="w-3 h-3 text-emerald-500 fill-emerald-500" />
-                                            <span>{ev.checkin_saciedad}/5</span>
-                                          </span>
-                                        )}
-                                      </span>
-                                    </div>
-                                    {ev.checkin_observaciones && (
-                                      <p className="line-clamp-2 italic text-[#475569]">
-                                        "{ev.checkin_observaciones}"
-                                      </p>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-          </>
-        ) : (
-          <div className="bg-white rounded-none md:rounded-3xl p-8 text-center shadow-none md:shadow-sm border-b md:border border-[#E2E8F0]">
-            <Scale className="w-12 h-12 text-[#9BA5B0] mx-auto mb-4" />
-            <h3 className="text-lg font-bold text-[#0B1929] mb-2">Sin métricas de composición</h3>
-            <p className="text-sm text-[#6B7A8D]">{isSelfManaged ? "Aún no has registrado ninguna evaluación física." : "Tu nutriólogo aún no ha registrado evaluaciones físicas."}</p>
-          </div>
-        )}
-
-        {/* EVALUACIÓN MUSCULAR (Simétrico) */}
-        <div className="relative">
-          {isEstandar && (
-            <div
-              onClick={() => openPaywall("metricas")}
-              className="absolute inset-0 z-50 backdrop-blur-md bg-white/85 rounded-none md:rounded-3xl flex flex-col items-center justify-center p-6 text-center border-b md:border border-[#E2E8F0] shadow-none md:shadow-sm animate-in fade-in cursor-pointer hover:bg-white/95 transition-all active:scale-[0.99]"
-            >
-              <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200/80 flex items-center justify-center mb-3 shadow-xs">
-                <Lock size={28} className="text-amber-600" />
-              </div>
-              <h3 className="text-lg sm:text-xl font-bold text-[#0B1929] mb-1.5">Desarrollo Muscular Premium</h3>
-              <p className="text-[#6B7A8D] text-xs sm:text-sm max-w-sm mb-4 leading-relaxed">
-                Descubre qué músculos han crecido más, obtén tu rango de atleta y visualiza tu mapa de calor según tu entrenamiento real.
-              </p>
-              <span className="text-xs uppercase tracking-wider font-bold text-amber-800 bg-amber-50 border border-amber-200/90 px-4 py-2 rounded-xl shadow-2xs flex items-center gap-1.5 hover:bg-amber-100 transition-colors">
-                <Sparkles className="w-4 h-4 text-amber-600" /> Toca para desbloquear con FLUX Pro
-              </span>
-            </div>
-          )}
-          <div className={`bg-white rounded-none md:rounded-3xl px-4 py-5 md:p-8 shadow-none md:shadow-sm border-b md:border border-[#E2E8F0] overflow-hidden relative ${isEstandar ? 'pointer-events-none select-none opacity-40 blur-sm' : ''}`}>
-          
-          <h2 className="text-base md:text-lg font-bold text-[#0B1929] mb-4 md:mb-2 relative z-10">Desarrollo Muscular</h2>
-          <p className="hidden md:block text-sm text-[#9BA5B0] mb-8 relative z-10">Progreso de fuerza estimado según tu historial de entrenamiento.</p>
-          
-          <div className="flex flex-col lg:flex-row items-center justify-between gap-6 lg:gap-10 relative z-10">
-            <div className="flex flex-row justify-center drop-shadow-[0_0_15px_rgba(59,130,246,0.25)] w-full lg:w-[340px] shrink-0">
-              <div className="flex justify-center gap-2 md:gap-4 w-full max-w-[340px] mx-auto">
-                  <div className="w-1/2 flex justify-center">
-                    <Model 
-                      bodyType={currentBodyType}
-                      data={getBodyData(groupAvg)} 
-                      bodyColor={MODEL_BODY_COLOR}
-                      highlightedColors={MODEL_HIGHLIGHT_COLORS}
-                      style={{ width: '100%', maxWidth: '10.5rem', padding: '0.25rem' }} 
-                      type="anterior"
-                    />
-                  </div>
-                  <div className="w-1/2 flex justify-center">
-                    <Model 
-                      bodyType={currentBodyType}
-                      data={getBodyData(groupAvg)} 
-                      bodyColor={MODEL_BODY_COLOR}
-                      highlightedColors={MODEL_HIGHLIGHT_COLORS}
-                      style={{ width: '100%', maxWidth: '10.5rem', padding: '0.25rem' }} 
-                      type="posterior"
-                    />
-                  </div>
-                </div>
-            </div>
-
-            <div className="md:bg-[#F8FAFC] md:border md:border-[#E2E8F0] md:rounded-2xl p-0 md:p-5 w-full flex-1">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-[11px] font-bold text-[#6B7A8D] tracking-widest uppercase">RANGOS ALCANZADOS</p>
-                <span className="hidden sm:inline text-[10px] font-semibold text-[#9BA5B0]">Según tu rutina activa</span>
-              </div>
-              {Object.keys(groupAvg).length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 md:gap-2.5">
-                  {Object.entries(groupAvg).sort((a,b)=>b[1]-a[1]).map(([g, pct]) => {
-                    const rank = getRank(pct);
-                    const label = GROUP_LABELS[g] || g.replace(/_/g, " ");
-                    return (
-                      <div key={g} className="bg-[#F8FAFC] md:bg-white border-0 md:border md:border-[#E2E8F0] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-none md:shadow-[0_1px_2px_rgba(11,25,41,0.02)]">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: rank.color }} />
-                          <span className="text-xs md:text-sm font-semibold text-[#0B1929] truncate capitalize">{label}</span>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <p className="text-xs font-bold whitespace-nowrap leading-tight" style={{ color: rank.color }}>{rank.name}</p>
-                          <p className="text-[10px] font-mono text-[#6B7A8D] leading-tight mt-0.5">{pct} XP</p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="text-sm text-[#6B7A8D] text-center py-4">Aún no hay suficiente historial para calcular avances.</p>
-              )}
-            </div>
-          </div>
-
-          {/* Leyenda de rangos */}
-          <div className="mt-6 md:mt-8 pt-5 md:pt-6 border-t border-[#E2E8F0]">
-            <p className="text-[10px] font-bold text-[#6B7A8D] tracking-widest text-center mb-3 md:mb-4">ESCALA DE EVOLUCIÓN</p>
-            <div className="flex flex-wrap justify-center gap-2 md:gap-3">
-              {[...RANKS].slice(1).reverse().map(r => (
-                <div key={r.name} className="flex items-center gap-1.5 bg-[#F8FAFC] px-2.5 md:px-3 py-1 md:py-1.5 rounded-full border-0 md:border md:border-[#E2E8F0]">
-                  <div className="w-2 h-2 rounded-full" style={{ background: r.color }} />
-                  <span className="text-[10px] font-bold text-[#0B1929] uppercase">{r.name}</span>
-                  <span className="text-[10px] font-semibold text-[#9BA5B0]">{r.min} XP</span>
-                </div>
-              ))}
-            </div>
-            
-            <div className="mt-5 pt-4 border-t border-[#F0F4FA] md:mt-6 md:bg-blue-50 md:border md:border-blue-100 md:rounded-xl md:p-5 flex gap-3 text-left max-w-2xl mx-auto">
-              <div className="hidden sm:block text-[var(--brand-primary)] shrink-0">
-                <TrendingUp size={20} />
-              </div>
-              <div>
-                <h4 className="text-xs md:text-sm font-bold text-[#0B1929] mb-1">¿Cómo ganar puntos de experiencia (XP)?</h4>
-                <p className="text-xs text-[#6B7A8D] leading-relaxed">
-                  Tu XP sube de dos maneras:<br/>
-                  <strong className="text-[#0B1929]">1. Consistencia:</strong> Ganas <strong>+10 XP</strong> por cada semana que entrenes un músculo.<br/>
-                  <strong className="text-[#0B1929]">2. Sobrecarga Progresiva:</strong> Ganas XP extra equivalente al <strong>% de fuerza estimada (1RM)</strong> que hayas mejorado respecto a tu mejor marca.<br/>
-                  <span className="text-amber-600 font-bold mt-1 block">¡Pero cuidado! Si dejas de entrenar un músculo durante una semana, perderás -15 XP en esa zona.</span>
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-        </div>
-        </>
-        )}
-
-        {view === 'galeria' && (
-          <div className="space-y-3 md:space-y-6">
-            {/* ── BARRA DE HERRAMIENTAS Y FILTROS ESTILO INSTAGRAM ── */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] shadow-none md:shadow-xs">
-              {/* Filtros por pestaña/píldora */}
+          {/* Controles integrados de Galería dentro del header blanco */}
+          {view === 'galeria' && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-2 w-full lg:w-auto">
               <div className="flex items-center gap-1.5 overflow-x-auto scroll-hide">
                 <button
+                  type="button"
                   onClick={() => setGalleryFilter('todas')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                  className={`h-[34px] px-3 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                     galleryFilter === 'todas'
                       ? 'bg-[#0B1929] text-white shadow-xs'
                       : 'bg-[#F0F4FA] text-[#6B7A8D] hover:text-[#0B1929]'
@@ -1426,8 +902,9 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
 
                 {evalCount > 0 && (
                   <button
+                    type="button"
                     onClick={() => setGalleryFilter('evaluaciones')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                    className={`h-[34px] flex items-center gap-1.5 px-3 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                       galleryFilter === 'evaluaciones'
                         ? 'bg-[var(--brand-primary)] text-white shadow-xs'
                         : 'bg-[#F0F4FA] text-[#6B7A8D] hover:text-[#0B1929]'
@@ -1439,8 +916,9 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
                 )}
 
                 <button
+                  type="button"
                   onClick={() => setGalleryFilter('personales')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                  className={`h-[34px] flex items-center gap-1.5 px-3 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                     galleryFilter === 'personales'
                       ? 'bg-emerald-600 text-white shadow-xs'
                       : 'bg-[#F0F4FA] text-[#6B7A8D] hover:text-[#0B1929]'
@@ -1451,12 +929,12 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
                 </button>
               </div>
 
-              {/* Botones de acción principales */}
-              <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
                 {unifiedPhotos.length >= 2 && (
                   <button
+                    type="button"
                     onClick={() => setShowComparator(prev => !prev)}
-                    className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    className={`h-[38px] md:h-[42px] flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                       showComparator
                         ? 'bg-[var(--brand-primary)] text-white shadow-sm'
                         : 'bg-white border border-[#E2E8F0] text-[#0B1929] hover:bg-gray-50'
@@ -1468,9 +946,10 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
                 )}
 
                 <button
+                  type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploadingPersonal}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#0B1929] text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 shadow-sm"
+                  className="h-[38px] md:h-[42px] flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 rounded-xl text-xs font-bold bg-[#0B1929] text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 shadow-sm"
                 >
                   <Camera size={14} />
                   <span>{uploadingPersonal ? 'Subiendo...' : 'Subir Foto'}</span>
@@ -1486,18 +965,700 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
                 />
               </div>
             </div>
+          )}
+        </div>
+      </div>
 
+      <div className="px-0 md:px-8 py-0 md:py-8 pb-28 md:pb-8 max-w-5xl w-full mx-auto space-y-0 md:space-y-6">
+        {view === 'metricas' && (
+          <>
+            {COMP_KEYS.length > 0 && kpiStats ? (
+              <>
+                {/* ── BLOQUE UNIFICADO DE 4 KPIs INTELIGENTES ── */}
+                <div className="bg-white md:bg-transparent border-t md:border-t-0 border-b md:border-b-0 border-[#E2E8F0]">
+                  {/* Barra compacta de comparación (vs Anterior / vs Inicial) */}
+                  {hasPrevEval && (
+                    <div className="px-4 md:px-0 py-2.5 md:pt-0 md:pb-3 flex items-center justify-between gap-2 border-b md:border-b-0 border-[#F0F4FA]">
+                      <span className="text-[11px] font-bold text-[#6B7A8D] uppercase tracking-wider">
+                        Resumen corporal
+                      </span>
+                      <div className="inline-flex bg-[#F0F4FA] p-0.5 rounded-lg">
+                        <button
+                          type="button"
+                          onClick={() => setKpiCompareMode('prev')}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                            kpiCompareMode === 'prev'
+                              ? 'bg-white text-[var(--brand-primary)] shadow-2xs'
+                              : 'text-[#6B7A8D] hover:text-[#0B1929]'
+                          }`}
+                        >
+                          vs Anterior
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setKpiCompareMode('initial')}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                            kpiCompareMode === 'initial'
+                              ? 'bg-white text-[var(--brand-primary)] shadow-2xs'
+                              : 'text-[#6B7A8D] hover:text-[#0B1929]'
+                          }`}
+                        >
+                          vs Inicial
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {(() => {
+                    const pesoDelta = !kpiLockedDelta && kpiCanCompare ? delta(current, kpiRefEval, "peso") : null;
+                    const grasaDelta = !kpiLockedDelta && kpiCanCompare ? delta(current, kpiRefEval, "grasa_pct") : null;
+                    const leanDelta = !kpiLockedDelta && kpiCanCompare ? delta(current, kpiRefEval, leanKpiDef.key) : null;
+
+                    return (
+                      <div className="grid grid-cols-2 lg:grid-cols-4 md:gap-3">
+                        {/* 1. Peso Corporal (semántica neutra/informativa) */}
+                        <div className="bg-white md:rounded-2xl border-r border-b lg:border-b md:border border-[#E2E8F0] p-3.5 md:p-4 shadow-none md:shadow-sm flex flex-col justify-between">
+                          <div className="flex items-center justify-between gap-1 mb-1">
+                            <span className="text-[10px] md:text-xs font-bold text-[#6B7A8D] uppercase tracking-wider flex items-center gap-1.5 truncate">
+                              <Scale className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" /> Peso
+                            </span>
+                            {pesoDelta !== null ? (
+                              <span
+                                className={`text-[10px] md:text-xs font-bold px-1.5 md:px-2 py-0.5 rounded-full flex items-center gap-0.5 shrink-0 ${
+                                  pesoDelta === 0
+                                    ? "bg-slate-100 text-[#6B7A8D]"
+                                    : "bg-blue-50 text-[var(--brand-primary)]"
+                                }`}
+                              >
+                                {pesoDelta > 0 ? <ArrowUp className="w-3 h-3" /> : pesoDelta < 0 ? <ArrowDown className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
+                                {Math.abs(pesoDelta).toFixed(1)} kg
+                              </span>
+                            ) : kpiLockedDelta ? (
+                              <button
+                                type="button"
+                                onClick={() => openPaywall("metricas")}
+                                className="text-[10px] text-amber-600 font-bold flex items-center gap-0.5 cursor-pointer"
+                              >
+                                <Sparkles className="w-3 h-3" /> Pro
+                              </button>
+                            ) : null}
+                          </div>
+                          <div className="text-2xl md:text-3xl font-black text-[#0B1929] font-['Rajdhani'] leading-tight my-0.5">
+                            {current.peso ?? "—"}{" "}
+                            <span className="text-xs text-[#6B7A8D] font-semibold">kg</span>
+                          </div>
+                          <div className="text-[11px] text-[#6B7A8D] truncate">
+                            {kpiCanCompare && kpiRefEval?.peso != null
+                              ? `${kpiRefLabel}: ${kpiRefEval.peso} kg (${fmtDate(kpiRefEval.fecha)})`
+                              : "Registro base"}
+                          </div>
+                        </div>
+
+                        {/* 2. % Grasa Corporal */}
+                        <div className="bg-white md:rounded-2xl border-b lg:border-b md:border border-[#E2E8F0] p-3.5 md:p-4 shadow-none md:shadow-sm flex flex-col justify-between">
+                          <div className="flex items-center justify-between gap-1 mb-1">
+                            <span className="text-[10px] md:text-xs font-bold text-[#6B7A8D] uppercase tracking-wider flex items-center gap-1.5 truncate">
+                              <Activity className="w-3.5 h-3.5 text-amber-500 shrink-0" /> % Grasa
+                            </span>
+                            {grasaDelta !== null ? (
+                              <span
+                                className={`text-[10px] md:text-xs font-bold px-1.5 md:px-2 py-0.5 rounded-full flex items-center gap-0.5 shrink-0 ${
+                                  grasaDelta < 0
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : grasaDelta > 0
+                                    ? "bg-amber-50 text-amber-700"
+                                    : "bg-slate-100 text-[#6B7A8D]"
+                                }`}
+                              >
+                                {grasaDelta > 0 ? <ArrowUp className="w-3 h-3" /> : grasaDelta < 0 ? <ArrowDown className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
+                                {Math.abs(grasaDelta).toFixed(1)}%
+                              </span>
+                            ) : kpiLockedDelta ? (
+                              <button
+                                type="button"
+                                onClick={() => openPaywall("metricas")}
+                                className="text-[10px] text-amber-600 font-bold flex items-center gap-0.5 cursor-pointer"
+                              >
+                                <Sparkles className="w-3 h-3" /> Pro
+                              </button>
+                            ) : null}
+                          </div>
+                          <div className="text-2xl md:text-3xl font-black text-[#0B1929] font-['Rajdhani'] leading-tight my-0.5">
+                            {current.grasa_pct != null && current.grasa_pct !== "" ? `${current.grasa_pct}` : "—"}
+                            {current.grasa_pct != null && current.grasa_pct !== "" && (
+                              <span className="text-xs text-[#6B7A8D] font-semibold ml-0.5">%</span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-[#6B7A8D] truncate">
+                            {kpiCanCompare && kpiRefEval?.grasa_pct != null
+                              ? `${kpiRefLabel}: ${kpiRefEval.grasa_pct}%`
+                              : "Registro base"}
+                          </div>
+                        </div>
+
+                        {/* 3. Masa Magra / Masa Muscular */}
+                        <div className="bg-white md:rounded-2xl border-r md:border border-[#E2E8F0] p-3.5 md:p-4 shadow-none md:shadow-sm flex flex-col justify-between">
+                          <div className="flex items-center justify-between gap-1 mb-1">
+                            <span className="text-[10px] md:text-xs font-bold text-[#6B7A8D] uppercase tracking-wider flex items-center gap-1.5 truncate">
+                              <BicepsFlexed className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> {leanKpiDef.label}
+                            </span>
+                            {leanDelta !== null ? (
+                              <span
+                                className={`text-[10px] md:text-xs font-bold px-1.5 md:px-2 py-0.5 rounded-full flex items-center gap-0.5 shrink-0 ${
+                                  leanDelta > 0
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : leanDelta < 0
+                                    ? "bg-rose-50 text-rose-600"
+                                    : "bg-slate-100 text-[#6B7A8D]"
+                                }`}
+                              >
+                                {leanDelta > 0 ? <ArrowUp className="w-3 h-3" /> : leanDelta < 0 ? <ArrowDown className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
+                                {Math.abs(leanDelta).toFixed(1)} {leanKpiDef.unit}
+                              </span>
+                            ) : kpiLockedDelta ? (
+                              <button
+                                type="button"
+                                onClick={() => openPaywall("metricas")}
+                                className="text-[10px] text-amber-600 font-bold flex items-center gap-0.5 cursor-pointer"
+                              >
+                                <Sparkles className="w-3 h-3" /> Pro
+                              </button>
+                            ) : null}
+                          </div>
+                          <div className="text-2xl md:text-3xl font-black text-[#0B1929] font-['Rajdhani'] leading-tight my-0.5">
+                            {current[leanKpiDef.key] != null && current[leanKpiDef.key] !== "" ? current[leanKpiDef.key] : "—"}
+                            {current[leanKpiDef.key] != null && current[leanKpiDef.key] !== "" && (
+                              <span className="text-xs text-[#6B7A8D] font-semibold ml-1">{leanKpiDef.unit}</span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-[#6B7A8D] truncate">
+                            {kpiCanCompare && kpiRefEval?.[leanKpiDef.key] != null
+                              ? `${kpiRefLabel}: ${kpiRefEval[leanKpiDef.key]} ${leanKpiDef.unit}`
+                              : "Registro base"}
+                          </div>
+                        </div>
+
+                        {/* 4. Etapas y Evaluaciones */}
+                        <div className="bg-white md:rounded-2xl border-0 md:border border-[#E2E8F0] p-3.5 md:p-4 shadow-none md:shadow-sm flex flex-col justify-between">
+                          <span className="text-[10px] md:text-xs font-bold text-[#6B7A8D] uppercase tracking-wider flex items-center gap-1.5 mb-1">
+                            <Layers className="w-3.5 h-3.5 text-purple-600 shrink-0" /> Etapas
+                          </span>
+                          <div className="text-2xl md:text-3xl font-black text-[#0B1929] font-['Rajdhani'] leading-tight my-0.5">
+                            {kpiStats.totalPlanes}{" "}
+                            <span className="text-xs text-[#6B7A8D] font-semibold">
+                              {kpiStats.totalPlanes === 1 ? "plan" : "planes"}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#6B7A8D] truncate">
+                            {kpiStats.totalEvals} evaluación{kpiStats.totalEvals !== 1 ? "es" : ""} completada{kpiStats.totalEvals !== 1 ? "s" : ""}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                {/* ── ACORDEÓN DESPLEGABLE: MEDIDAS ADICIONALES ── */}
+                {secondaryKeys.length > 0 && (
+                  <div className="bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] shadow-none md:shadow-sm overflow-hidden transition-all">
+                    <button
+                      type="button"
+                      onClick={() => setShowAllMetrics(prev => !prev)}
+                      className="w-full px-4 md:px-5 py-3.5 flex items-center justify-between text-left hover:bg-gray-50/80 transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="hidden sm:flex w-7 h-7 rounded-lg bg-[#F0F4FA] items-center justify-center text-[var(--brand-primary)]">
+                          <Ruler className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <span className="text-xs md:text-sm font-bold text-[#0B1929]">
+                            {showAllMetrics ? "Ocultar medidas complementarias" : "Ver más medidas y composición"}
+                          </span>
+                          <span className="text-[11px] text-[#6B7A8D] ml-2 font-normal">
+                            ({secondaryKeys.length} {secondaryKeys.length === 1 ? "métrica" : "métricas"})
+                          </span>
+                        </div>
+                      </div>
+                      <div className={`w-7 h-7 rounded-lg bg-[#F0F4FA] flex items-center justify-center text-[#6B7A8D] transition-transform duration-200 ${showAllMetrics ? "rotate-180" : ""}`}>
+                        <ChevronDown className="w-4 h-4" />
+                      </div>
+                    </button>
+
+                    {showAllMetrics && (
+                      <div className="px-4 py-3 md:p-4 md:pt-2 border-t border-[#F0F4FA] bg-[#F8FAFC]/60 md:bg-[#F8FAFC]">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 md:gap-2.5 pt-1 md:pt-2">
+                          {secondaryKeys.map(k => {
+                            const val = current[k.key];
+                            const d = (!kpiLockedDelta && kpiCanCompare) ? delta(current, kpiRefEval, k.key) : null;
+                            let colorClass = "text-[#6B7A8D]";
+                            let Icon = Minus;
+                            let sign = "";
+
+                            if (d !== null && d !== 0) {
+                              const isNeutral = k.key === "peso" || k.key === "imc" || k.key.includes("agua") || k.key.includes("tbw") || k.key.includes("residual") || k.key.includes("osea");
+                              if (isNeutral) {
+                                colorClass = "text-[var(--brand-primary)]";
+                              } else {
+                                const isLowerBetter = k.key.includes("grasa") || k.key.includes("cintura") || k.key.includes("cadera") || k.key.includes("icc") || k.key.includes("ice");
+                                const isImprovement = isLowerBetter ? d < 0 : d > 0;
+                                colorClass = isImprovement ? "text-emerald-600" : "text-rose-600";
+                              }
+                              Icon = d > 0 ? TrendingUp : TrendingDown;
+                              sign = d > 0 ? "+" : "";
+                            }
+
+                            return (
+                              <div
+                                key={k.key}
+                                className="bg-white/90 md:bg-white rounded-xl p-2.5 md:p-3 border border-[#E2E8F0]/70 md:border-[#E2E8F0] shadow-none md:shadow-2xs text-center flex flex-col justify-between"
+                              >
+                                <p className="text-[10px] font-bold text-[#6B7A8D] tracking-wide uppercase truncate mb-1">
+                                  {k.label}
+                                </p>
+                                <div className="text-base md:text-lg font-bold text-[#0B1929] font-['Rajdhani']">
+                                  {val} {k.unit && <span className="text-[10px] font-normal text-[#9BA5B0]">{k.unit}</span>}
+                                </div>
+                                {d !== null ? (
+                                  <div className={`flex items-center justify-center gap-0.5 text-[10px] font-bold mt-1 ${colorClass}`}>
+                                    <Icon size={11} />
+                                    <span>{sign}{d.toFixed(1)}{k.unit}</span>
+                                  </div>
+                                ) : (
+                                  <div className="text-[10px] text-transparent select-none mt-1">—</div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* GRÁFICAS DE EVOLUCIÓN Y SOMATOCARTA */}
+                <EvolutionCharts
+                  metricas={allLinkedMetricas}
+                  isLocked={isEstandar}
+                  brandColor={brand?.color_primario}
+                  onUnlock={() => openPaywall("metricas")}
+                />
+
+                {/* ── DESGLOSE HISTÓRICO PLAN A PLAN (ACORDEÓN POR PLAN) ── */}
+                {ciclos.length > 0 && (
+                  <div className="bg-white rounded-none md:rounded-3xl px-4 py-4 md:p-7 border-b md:border border-[#E2E8F0] shadow-none md:shadow-sm space-y-3 md:space-y-4">
+                    <div className="flex items-center justify-between gap-3 md:border-b md:border-[#F0F4FA] md:pb-3.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="hidden sm:flex w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 items-center justify-center shrink-0">
+                          <Layers className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="text-sm sm:text-base font-bold text-[#0B1929]">
+                            Evolución Plan a Plan
+                          </h3>
+                          <p className="hidden md:block text-xs text-[#6B7A8D]">
+                            Toca cualquier plan anterior para ver sus evaluaciones y check-ins
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-[11px] md:text-xs font-bold text-[#6B7A8D] bg-gray-50 border border-[#E2E8F0] px-2.5 md:px-3 py-1 rounded-xl shrink-0">
+                        {ciclos.length} {ciclos.length === 1 ? "plan" : "planes"}
+                      </span>
+                    </div>
+
+                    <div className="divide-y divide-[#E2E8F0] md:divide-y-0 md:space-y-3">
+                      {ciclos.map((c, cIdx) => {
+                        const planEvals = allLinkedMetricas.filter(
+                          (m) => String(m.ciclo_id) === String(c.id)
+                        );
+                        const isCurrent = c.activo;
+                        const expanded = isPlanExpanded(c, cIdx);
+                        const firstEval = planEvals[planEvals.length - 1];
+                        const lastEval = planEvals[0];
+                        const weightDelta =
+                          firstEval?.peso && lastEval?.peso && firstEval.id !== lastEval.id
+                            ? Number((Number(lastEval.peso) - Number(firstEval.peso)).toFixed(1))
+                            : null;
+                        const fatDelta =
+                          firstEval?.grasa_pct && lastEval?.grasa_pct && firstEval.id !== lastEval.id
+                            ? Number((Number(lastEval.grasa_pct) - Number(firstEval.grasa_pct)).toFixed(1))
+                            : null;
+
+                        return (
+                          <div
+                            key={c.id}
+                            className={`pt-3 pb-3 first:pt-1 last:pb-0 md:rounded-2xl md:border md:p-4 transition-all ${
+                              isCurrent
+                                ? "md:border-[var(--brand-primary)]/40 md:bg-blue-50/20 md:shadow-xs"
+                                : "md:border-[#E2E8F0] md:bg-white md:hover:border-gray-300"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => togglePlanExpanded(c, cIdx)}
+                              className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left cursor-pointer"
+                            >
+                              <div className="flex items-center gap-2 flex-wrap min-w-0">
+                                <span
+                                  className={`px-2.5 py-0.5 rounded-full text-[10px] md:text-xs font-bold shrink-0 ${
+                                    isCurrent
+                                      ? "bg-[var(--brand-primary)] text-white shadow-2xs"
+                                      : "bg-gray-100 text-[#6B7A8D]"
+                                  }`}
+                                >
+                                  {isCurrent ? "Plan Activo" : `Plan #${ciclos.length - cIdx}`}
+                                </span>
+                                <h4 className="text-xs sm:text-base font-bold text-[#0B1929] truncate">
+                                  {c.nombre?.split("|")[0]}
+                                </h4>
+                                {c.created_at && (
+                                  <span className="hidden sm:flex text-xs text-[#6B7A8D] items-center gap-1 shrink-0">
+                                    <Calendar className="w-3 h-3 text-[#94A3B8]" />
+                                    {fmtDate(c.created_at)}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center justify-between sm:justify-end gap-2 text-xs shrink-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="text-[#6B7A8D] font-medium">
+                                    {planEvals.length} eval{planEvals.length !== 1 ? "s" : ""}
+                                  </span>
+                                  {weightDelta !== null && (
+                                    <span className="font-bold px-2 py-0.5 rounded-md bg-blue-50 text-[var(--brand-primary)] border border-blue-200/80">
+                                      {weightDelta > 0 ? `+${weightDelta}` : weightDelta} kg
+                                    </span>
+                                  )}
+                                  {fatDelta !== null && (
+                                    <span
+                                      className={`font-bold px-2 py-0.5 rounded-md border ${
+                                        fatDelta < 0
+                                          ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
+                                          : "bg-amber-50 text-amber-700 border-amber-200/80"
+                                      }`}
+                                    >
+                                      {fatDelta > 0 ? `+${fatDelta}` : fatDelta}% grasa
+                                    </span>
+                                  )}
+                                </div>
+                                <div className={`w-7 h-7 rounded-lg bg-[#F0F4FA] flex items-center justify-center text-[#6B7A8D] transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}>
+                                  <ChevronDown className="w-4 h-4" />
+                                </div>
+                              </div>
+                            </button>
+
+                            {/* Evaluaciones de este plan (desplegable) */}
+                            {expanded && (
+                              <div className="mt-3 pt-2.5 border-t border-[#F0F4FA]">
+                                {planEvals.length === 0 ? (
+                                  <div className="text-xs text-[#94A3B8] italic py-2 md:py-3 md:bg-white/60 md:rounded-xl md:px-4 md:border md:border-dashed md:border-[#E2E8F0]">
+                                    Sin evaluaciones corporales registradas durante este plan.
+                                  </div>
+                                ) : (
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 divide-y divide-[#F0F4FA] md:divide-y-0 md:gap-3">
+                                    {planEvals.map((ev) => (
+                                      <div
+                                        key={ev.id}
+                                        className="py-2.5 first:pt-1 last:pb-0 md:bg-white md:border md:border-[#E2E8F0] md:rounded-xl md:p-3.5 flex flex-col justify-between gap-2 md:gap-2.5 md:hover:shadow-xs transition-shadow"
+                                      >
+                                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                                          <span className="text-xs font-bold text-[#0B1929] flex items-center gap-1.5">
+                                            <Calendar className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                                            {fmtDate(ev.fecha)}
+                                          </span>
+                                          <div className="flex items-center gap-1 flex-wrap">
+                                            {ev.eval_objetivo && (() => {
+                                              const g = getGoalPresetInfo(ev.eval_objetivo);
+                                              return g ? (
+                                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md">
+                                                  <Target className="w-2.5 h-2.5" /> {g.title}
+                                                </span>
+                                              ) : null;
+                                            })()}
+                                            {ev.metodo_evaluacion && (
+                                              <span className="text-[10px] font-bold text-[#6B7A8D] bg-gray-50 border border-[#E2E8F0] px-2 py-0.5 rounded-md">
+                                                {getMetodoLabel(ev.metodo_evaluacion)}
+                                              </span>
+                                            )}
+                                          </div>
+                                        </div>
+
+                                        <div className="grid grid-cols-3 gap-2 text-center py-1 bg-[#F8FAFC] rounded-lg border-0 md:border md:border-[#E2E8F0]/60">
+                                          <div>
+                                            <span className="text-[10px] text-[#6B7A8D] block">Peso</span>
+                                            <span className="text-xs font-bold text-[#0B1929]">
+                                              {ev.peso ? `${ev.peso} kg` : "—"}
+                                            </span>
+                                          </div>
+                                          <div>
+                                            <span className="text-[10px] text-[#6B7A8D] block">Grasa</span>
+                                            <span className="text-xs font-bold text-[#0B1929]">
+                                              {ev.grasa_pct ? `${ev.grasa_pct}%` : "—"}
+                                            </span>
+                                          </div>
+                                          <div>
+                                            <span className="text-[10px] text-[#6B7A8D] block">M. Magra</span>
+                                            <span className="text-xs font-bold text-emerald-700">
+                                              {ev.masa_libre_grasa ? `${ev.masa_libre_grasa} kg` : "—"}
+                                            </span>
+                                          </div>
+                                        </div>
+
+                                        {/* Check-in de Sensaciones */}
+                                        {Boolean(
+                                          ev.checkin_energia ||
+                                            ev.checkin_saciedad ||
+                                            ev.checkin_observaciones
+                                        ) && (
+                                          <div className="text-[11px] text-[#6B7A8D] pt-1 md:bg-blue-50/50 md:rounded-lg md:p-2 md:border md:border-blue-100/60 space-y-1">
+                                            <div className="flex items-center justify-between font-bold text-[#0B1929]">
+                                              <span>Check-in consulta</span>
+                                              <span className="flex items-center gap-2">
+                                                {ev.checkin_energia && (
+                                                  <span className="inline-flex items-center gap-1">
+                                                    <Zap className="w-3 h-3 text-amber-500 fill-amber-500" />
+                                                    <span>{ev.checkin_energia}/5</span>
+                                                  </span>
+                                                )}
+                                                {ev.checkin_saciedad && (
+                                                  <span className="inline-flex items-center gap-1">
+                                                    <Flame className="w-3 h-3 text-emerald-500 fill-emerald-500" />
+                                                    <span>{ev.checkin_saciedad}/5</span>
+                                                  </span>
+                                                )}
+                                              </span>
+                                            </div>
+                                            {ev.checkin_observaciones && (
+                                              <p className="line-clamp-2 italic text-[#475569]">
+                                                "{ev.checkin_observaciones}"
+                                              </p>
+                                            )}
+                                          </div>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="bg-white rounded-none md:rounded-3xl p-8 text-center shadow-none md:shadow-sm border-t md:border border-[#E2E8F0]">
+                <Scale className="w-12 h-12 text-[#9BA5B0] mx-auto mb-4" />
+                <h3 className="text-lg font-bold text-[#0B1929] mb-2">Sin métricas de composición</h3>
+                <p className="text-sm text-[#6B7A8D]">
+                  {isSelfManaged ? "Aún no has registrado ninguna evaluación física." : "Tu nutriólogo aún no ha registrado evaluaciones físicas."}
+                </p>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ── PESTAÑA DEDICADA: DESARROLLO MUSCULAR ── */}
+        {view === 'muscular' && (
+          <div className="relative">
+            {isEstandar && (
+              <div
+                onClick={() => openPaywall("metricas")}
+                className="absolute inset-0 z-50 backdrop-blur-md bg-white/85 rounded-none md:rounded-3xl flex flex-col items-center justify-center p-6 text-center border-t md:border border-[#E2E8F0] shadow-none md:shadow-sm animate-in fade-in cursor-pointer hover:bg-white/95 transition-all active:scale-[0.99]"
+              >
+                <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200/80 flex items-center justify-center mb-3 shadow-xs">
+                  <Lock size={28} className="text-amber-600" />
+                </div>
+                <h3 className="text-lg sm:text-xl font-bold text-[#0B1929] mb-1.5">Desarrollo Muscular Premium</h3>
+                <p className="text-[#6B7A8D] text-xs sm:text-sm max-w-sm mb-4 leading-relaxed">
+                  Descubre qué músculos han crecido más, obtén tu rango de atleta y visualiza tu mapa de calor según tu entrenamiento real.
+                </p>
+                <span className="text-xs uppercase tracking-wider font-bold text-amber-800 bg-amber-50 border border-amber-200/90 px-4 py-2 rounded-xl shadow-2xs flex items-center gap-1.5 hover:bg-amber-100 transition-colors">
+                  <Sparkles className="w-4 h-4 text-amber-600" /> Toca para desbloquear con FLUX Pro
+                </span>
+              </div>
+            )}
+
+            <div className={`bg-white rounded-none md:rounded-3xl px-4 py-5 md:p-8 shadow-none md:shadow-sm border-t md:border border-[#E2E8F0] overflow-hidden relative ${isEstandar ? 'pointer-events-none select-none opacity-40 blur-sm' : ''}`}>
+              {/* Resumen superior compacto */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 md:mb-7 pb-4 border-b border-[#F0F4FA] relative z-10">
+                <div>
+                  <h2 className="text-base md:text-lg font-bold text-[#0B1929]">Desarrollo Muscular</h2>
+                  <p className="text-xs md:text-sm text-[#6B7A8D] mt-0.5">
+                    Progreso de fuerza y consistencia según tu historial de entrenamiento.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  {muscleSummary.totalCount > 0 && (
+                    <div className="inline-flex items-center gap-2 bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-1.5 rounded-xl">
+                      <Award className="w-4 h-4 shrink-0" style={{ color: muscleSummary.rank.color }} />
+                      <div className="leading-tight">
+                        <span className="text-[10px] font-bold text-[#6B7A8D] uppercase block">Nivel promedio</span>
+                        <span className="text-xs font-bold" style={{ color: muscleSummary.rank.color }}>
+                          {muscleSummary.rank.name} · {muscleSummary.avgXp} XP
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {muscleSummary.totalCount > 0 && (
+                    <div className="inline-flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-1.5 rounded-xl text-xs font-bold text-[#0B1929]">
+                      <span>{muscleSummary.activeCount}/{muscleSummary.totalCount}</span>
+                      <span className="text-[11px] font-normal text-[#6B7A8D]">activos</span>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setShowXpHelp(prev => !prev)}
+                    className={`h-[34px] px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                      showXpHelp
+                        ? "bg-blue-50 border-blue-200 text-[var(--brand-primary)]"
+                        : "bg-white border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929]"
+                    }`}
+                  >
+                    <HelpCircle className="w-3.5 h-3.5" />
+                    <span>¿Cómo ganar XP?</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Explicación colapsable de XP */}
+              {showXpHelp && (
+                <div className="mb-6 bg-blue-50/70 border border-blue-100 rounded-2xl p-4 flex gap-3 text-left relative z-10 animate-in fade-in">
+                  <div className="hidden sm:block text-[var(--brand-primary)] shrink-0 mt-0.5">
+                    <TrendingUp size={18} />
+                  </div>
+                  <div className="space-y-2 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-xs md:text-sm font-bold text-[#0B1929]">¿Cómo ganar puntos de experiencia (XP)?</h4>
+                      <button
+                        type="button"
+                        onClick={() => setShowXpHelp(false)}
+                        className="text-[#6B7A8D] hover:text-[#0B1929] cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <p className="text-xs text-[#6B7A8D] leading-relaxed">
+                      <strong className="text-[#0B1929]">1. Consistencia:</strong> Ganas <strong>+10 XP</strong> por cada semana que entrenes un músculo.<br />
+                      <strong className="text-[#0B1929]">2. Sobrecarga Progresiva:</strong> Ganas XP extra equivalente al <strong>% de fuerza estimada (1RM)</strong> que mejores respecto a tu marca anterior.<br />
+                      <span className="text-amber-600 font-bold mt-1 block">Si dejas de entrenar un músculo durante una semana completa, perderás -15 XP en esa zona.</span>
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-col lg:flex-row items-center lg:items-start justify-between gap-6 lg:gap-10 relative z-10">
+                <div className="flex flex-row justify-center drop-shadow-[0_0_15px_rgba(59,130,246,0.22)] w-full lg:w-[340px] shrink-0">
+                  <div className="flex justify-center gap-2 md:gap-4 w-full max-w-[340px] mx-auto">
+                    <div className="w-1/2 flex justify-center">
+                      <Model
+                        bodyType={currentBodyType}
+                        data={getBodyData(groupAvg)}
+                        bodyColor={MODEL_BODY_COLOR}
+                        highlightedColors={MODEL_HIGHLIGHT_COLORS}
+                        style={{ width: '100%', maxWidth: '10.5rem', padding: '0.25rem' }}
+                        type="anterior"
+                      />
+                    </div>
+                    <div className="w-1/2 flex justify-center">
+                      <Model
+                        bodyType={currentBodyType}
+                        data={getBodyData(groupAvg)}
+                        bodyColor={MODEL_BODY_COLOR}
+                        highlightedColors={MODEL_HIGHLIGHT_COLORS}
+                        style={{ width: '100%', maxWidth: '10.5rem', padding: '0.25rem' }}
+                        type="posterior"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="md:bg-[#F8FAFC] md:border md:border-[#E2E8F0] md:rounded-2xl p-0 md:p-5 w-full flex-1">
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="text-[11px] font-bold text-[#6B7A8D] tracking-widest uppercase">RANGOS POR GRUPO</p>
+                    <span className="hidden sm:inline text-[10px] font-semibold text-[#9BA5B0]">Según tu rutina activa</span>
+                  </div>
+                  {Object.keys(groupAvg).length > 0 ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {Object.entries(groupAvg).sort((a, b) => b[1] - a[1]).map(([g, xp]) => {
+                        const rank = getRank(xp);
+                        const nextRank = getNextRank(xp);
+                        const pctToNext = nextRank
+                          ? Math.min(100, Math.max(0, Math.round(((xp - rank.min) / (nextRank.min - rank.min)) * 100)))
+                          : 100;
+                        const remaining = nextRank ? Math.max(0, nextRank.min - xp) : 0;
+                        const label = GROUP_LABELS[g] || g.replace(/_/g, " ");
+                        return (
+                          <div key={g} className="bg-[#F8FAFC] md:bg-white border border-[#E2E8F0]/70 md:border-[#E2E8F0] rounded-xl px-3.5 py-2.5 shadow-none md:shadow-[0_1px_2px_rgba(11,25,41,0.02)] space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: rank.color }} />
+                                <span className="text-xs md:text-sm font-semibold text-[#0B1929] truncate capitalize">{label}</span>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <span className="text-xs font-bold whitespace-nowrap" style={{ color: rank.color }}>{rank.name}</span>
+                                <span className="text-[10px] font-mono text-[#6B7A8D] ml-1.5">{xp} XP</span>
+                              </div>
+                            </div>
+
+                            {/* Barra de progreso al siguiente rango */}
+                            <div>
+                              <div className="h-1.5 w-full rounded-full bg-[#E2E8F0] overflow-hidden">
+                                <div
+                                  className="h-full rounded-full transition-all duration-500"
+                                  style={{ width: `${pctToNext}%`, background: rank.color }}
+                                />
+                              </div>
+                              <div className="flex items-center justify-between text-[10px] text-[#94A3B8] mt-1">
+                                <span>{nextRank ? `Faltan ${remaining} XP` : "Rango máximo"}</span>
+                                {nextRank && <span className="font-semibold text-[#6B7A8D]">{nextRank.name}</span>}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-[#6B7A8D] text-center py-6">Aún no hay suficiente historial de entrenamiento para calcular avances.</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Leyenda compacta de rangos */}
+              <div className="mt-6 md:mt-8 pt-5 border-t border-[#E2E8F0]">
+                <p className="text-[10px] font-bold text-[#6B7A8D] tracking-widest text-center mb-3">ESCALA DE EVOLUCIÓN</p>
+                <div className="flex flex-wrap justify-center gap-1.5 md:gap-2.5">
+                  {[...RANKS].slice(1).reverse().map(r => (
+                    <div key={r.name} className="flex items-center gap-1.5 bg-[#F8FAFC] px-2.5 py-1 rounded-full border border-[#E2E8F0]/80">
+                      <div className="w-2 h-2 rounded-full" style={{ background: r.color }} />
+                      <span className="text-[10px] font-bold text-[#0B1929] uppercase">{r.name}</span>
+                      <span className="text-[10px] font-semibold text-[#9BA5B0]">{r.min} XP</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── PESTAÑA GALERÍA ── */}
+        {view === 'galeria' && (
+          <div className="space-y-3 md:space-y-6 pt-3 md:pt-0">
             {/* ── BANNER DE SUBIDA OPTIMISTA ── */}
             {uploadingPersonal && (
-              <div className="flex items-center gap-2.5 bg-blue-50 border border-blue-200 text-blue-700 px-4 py-2.5 rounded-2xl text-xs font-bold animate-pulse">
-                <UploadCloud size={17} className="animate-bounce" />
+              <div className="mx-3 md:mx-0 flex items-center gap-2.5 bg-blue-50 border border-blue-200 text-blue-700 px-4 py-2.5 rounded-2xl text-xs font-bold animate-pulse">
+                <UploadCloud size={17} className="animate-bounce shrink-0" />
                 <span>Subiendo y comprimiendo tus fotos de forma segura en tu galería privada...</span>
               </div>
             )}
 
             {/* ── SECCIÓN COMPARADOR ANTES VS DESPUÉS ── */}
             {showComparator && unifiedPhotos.length >= 2 && (
-              <div ref={comparatorRef} className="animate-fadeIn">
+              <div ref={comparatorRef} className="px-3 md:px-0 animate-fadeIn">
                 <BeforeAfterComparator
                   photos={unifiedPhotos}
                   brand={brand}
@@ -1509,94 +1670,143 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
               </div>
             )}
 
-            {/* ── GRID DE FOTOS ESTILO INSTAGRAM ── */}
-            {filteredPhotos.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 md:gap-4.5 px-3 md:px-0">
-                {filteredPhotos.map((p, idx) => (
-                  <div
-                    key={p.id}
-                    onClick={() => setLightboxIndex(idx)}
-                    className="relative aspect-[4/5] rounded-2xl overflow-hidden cursor-pointer border border-[#E2E8F0] shadow-2xs hover:shadow-lg transition-all duration-300 group bg-gray-100"
-                  >
-                    <CachedImage
-                      src={p.url}
-                      alt={p.label}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      fallback={
-                        p.type === 'evaluacion' ? (
-                          <ImageIcon size={32} className="text-[#9BA5B0] m-auto" />
-                        ) : (
-                          <Camera size={32} className="text-[#9BA5B0] m-auto" />
-                        )
-                      }
-                    />
+            {/* ── GRID DE FOTOS LIMPIO ── */}
+            {paginatedPhotos.length > 0 ? (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 md:gap-4 px-3 md:px-0">
+                  {paginatedPhotos.map((p, localIdx) => {
+                    const globalIdx = (safeGalleryPage - 1) * PHOTOS_PER_PAGE + localIdx;
+                    return (
+                      <div
+                        key={p.id}
+                        onClick={() => setLightboxIndex(globalIdx)}
+                        className="relative aspect-[4/5] rounded-2xl overflow-hidden cursor-pointer border border-[#E2E8F0] shadow-2xs hover:shadow-lg transition-all duration-300 group bg-gray-100"
+                      >
+                        <CachedImage
+                          src={p.url}
+                          alt={p.label}
+                          loading="lazy"
+                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          fallback={
+                            p.type === 'evaluacion' ? (
+                              <ImageIcon size={32} className="text-[#9BA5B0] m-auto" />
+                            ) : (
+                              <Camera size={32} className="text-[#9BA5B0] m-auto" />
+                            )
+                          }
+                        />
 
-                    {/* Gradiente oscuro inferior y superior para legibilidad */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent opacity-85 group-hover:opacity-95 transition-opacity pointer-events-none" />
+                        {/* Gradiente inferior para legibilidad */}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent opacity-85 group-hover:opacity-95 transition-opacity pointer-events-none" />
 
-                    {/* Insignias superiores */}
-                    <div className="absolute top-2.5 inset-x-2.5 flex items-center justify-between gap-1.5 z-10">
-                      {/* Tipo de foto */}
-                      {p.type === 'evaluacion' ? (
-                        <span className="bg-blue-600/90 backdrop-blur-xs text-white text-[9px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 shadow-sm">
-                          <Stethoscope size={10} />
-                          <span>{isSelfManaged ? 'Evaluación' : 'Nutriólogo'}</span>
-                        </span>
-                      ) : (
-                        <span className="bg-emerald-600/90 backdrop-blur-xs text-white text-[9px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 shadow-sm">
-                          <Lock size={10} />
-                          <span>Privada</span>
-                        </span>
-                      )}
+                        {/* Insignia superior + acciones hover solo en escritorio */}
+                        <div className="absolute top-2.5 inset-x-2.5 flex items-center justify-between gap-1.5 z-10">
+                          {p.type === 'evaluacion' ? (
+                            <span className="bg-blue-600/90 backdrop-blur-xs text-white text-[9px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 shadow-sm">
+                              <Stethoscope size={10} />
+                              <span>{isSelfManaged ? 'Evaluación' : 'Nutriólogo'}</span>
+                            </span>
+                          ) : (
+                            <span className="bg-emerald-600/90 backdrop-blur-xs text-white text-[9px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 shadow-sm">
+                              <Lock size={10} />
+                              <span>Privada</span>
+                            </span>
+                          )}
 
-                      {/* Acciones flotantes en hover */}
-                      <div className="flex items-center gap-1 opacity-90 sm:opacity-0 group-hover:opacity-100 transition-opacity">
+                          {/* Acciones flotantes solo en hover de escritorio (en móvil se abren desde el visor fullscreen) */}
+                          <div className="hidden sm:flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleStartComparisonWithPhoto(p);
+                              }}
+                              title="Comparar esta foto"
+                              className="w-7 h-7 rounded-full bg-white/95 hover:bg-white text-[#0B1929] flex items-center justify-center shadow-md transition-all cursor-pointer"
+                            >
+                              <Sparkles size={12} className="text-[var(--brand-primary)]" />
+                            </button>
+                            {p.type === 'personal' && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handlePersonalDelete(p.url);
+                                }}
+                                title="Eliminar foto"
+                                className="w-7 h-7 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition-all cursor-pointer"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Información inferior */}
+                        <div className="absolute bottom-2.5 inset-x-2.5 z-10 text-white">
+                          <p className="text-xs font-bold truncate drop-shadow-xs">
+                            {p.fecha ? fmtDate(p.fecha) : p.label}
+                          </p>
+                          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                            {p.peso && (
+                              <span className="text-[10px] font-bold bg-white/20 backdrop-blur-xs px-1.5 py-0.5 rounded text-slate-100">
+                                {p.peso} kg
+                              </span>
+                            )}
+                            {p.grasa_pct && (
+                              <span className="text-[10px] font-semibold text-slate-200">
+                                {p.grasa_pct}% grasa
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Paginación numerada (24 fotos por página) */}
+                {galleryTotalPages > 1 && (
+                  <div className="flex items-center justify-center gap-1.5 pt-2 pb-4 px-3 md:px-0">
+                    <button
+                      type="button"
+                      onClick={() => setGalleryPage((p) => Math.max(1, p - 1))}
+                      disabled={safeGalleryPage <= 1}
+                      className="h-9 px-3 rounded-xl text-xs font-bold border border-[#E2E8F0] bg-white text-[#0B1929] hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Anterior</span>
+                    </button>
+
+                    <div className="flex items-center gap-1">
+                      {Array.from({ length: galleryTotalPages }, (_, i) => i + 1).map((pageNum) => (
                         <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleStartComparisonWithPhoto(p);
-                          }}
-                          title="Comparar esta foto"
-                          className="w-7 h-7 rounded-full bg-white/95 hover:bg-white text-[#0B1929] flex items-center justify-center shadow-md transition-all cursor-pointer"
+                          key={pageNum}
+                          type="button"
+                          onClick={() => setGalleryPage(pageNum)}
+                          className={`w-9 h-9 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                            pageNum === safeGalleryPage
+                              ? "bg-[#0B1929] text-white shadow-xs"
+                              : "bg-white border border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929]"
+                          }`}
                         >
-                          <Sparkles size={12} className="text-[var(--brand-primary)]" />
+                          {pageNum}
                         </button>
-                        {p.type === 'personal' && (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handlePersonalDelete(p.url);
-                            }}
-                            title="Eliminar foto"
-                            className="w-7 h-7 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition-all cursor-pointer"
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        )}
-                      </div>
+                      ))}
                     </div>
 
-                    {/* Información inferior */}
-                    <div className="absolute bottom-2.5 inset-x-2.5 z-10 text-white">
-                      <p className="text-xs font-bold truncate drop-shadow-xs">
-                        {p.fecha ? fmtDate(p.fecha) : p.label}
-                      </p>
-                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                        {p.peso && (
-                          <span className="text-[10px] font-bold bg-white/20 backdrop-blur-xs px-1.5 py-0.2 rounded text-slate-100">
-                            {p.peso} kg
-                          </span>
-                        )}
-                        {p.grasa_pct && (
-                          <span className="text-[10px] font-semibold text-slate-200">
-                            {p.grasa_pct}% grasa
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setGalleryPage((p) => Math.min(galleryTotalPages, p + 1))}
+                      disabled={safeGalleryPage >= galleryTotalPages}
+                      className="h-9 px-3 rounded-xl text-xs font-bold border border-[#E2E8F0] bg-white text-[#0B1929] hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1"
+                    >
+                      <span className="hidden sm:inline">Siguiente</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                ))}
-              </div>
+                )}
+              </>
             ) : (
               /* Estado vacío elegante */
               <div className="bg-white border border-[#E2E8F0] rounded-3xl p-10 text-center max-w-md mx-auto shadow-sm">
