@@ -244,6 +244,9 @@ public class FluxStepsHelper {
         for (int i = 0; i < keys.size() - MAX_DAYS; i++) obj.remove(keys.get(i));
     }
 
+    private static final Object LIVE_LOCK = new Object();
+    private static final Object SNAPSHOT_GUARD = new Object();
+    private static boolean snapshotInFlight = false;
     private static SensorEventListener liveListener = null;
     private static long lastLiveCallbackMs = 0L;
 
@@ -272,12 +275,21 @@ public class FluxStepsHelper {
             return false;
         }
 
+        JSONObject days = loadJson(p, KEY_DAYS);
+        String todayStr = dayKey(now);
+
         long delta;
         long fromMs;
         boolean rebooted = boot >= 0 && lastBoot >= 0 && boot != lastBoot;
         if (last < 0L) {
-            // Primera lectura: si el teléfono arrancó hoy, todo el acumulado pertenece a hoy.
-            delta = bootMs >= startOfToday() ? cur : 0L;
+            // Primera lectura local: si el teléfono arrancó hoy, descontar cualquier conteo ya restaurado
+            // desde la nube para hoy y así nunca duplicar pasos tras reinstalar la app el mismo día.
+            if (bootMs >= startOfToday()) {
+                long existingToday = days.optLong(todayStr, 0L);
+                delta = Math.max(0L, cur - existingToday);
+            } else {
+                delta = 0L;
+            }
             fromMs = now;
         } else if (rebooted || cur < last) {
             // El contador se reinició (reboot): lo acumulado desde el arranque es nuevo.
@@ -298,7 +310,6 @@ public class FluxStepsHelper {
         boolean changed = delta > 0L || last < 0L;
         if (delta > 0L) {
             try {
-                JSONObject days = loadJson(p, KEY_DAYS);
                 JSONObject est = loadJson(p, KEY_EST_DAYS);
                 distribute(days, est, fromMs, now, delta);
                 prune(days);
@@ -312,73 +323,97 @@ public class FluxStepsHelper {
         return changed;
     }
 
+    private static synchronized boolean shouldSkipSnapshot(Context ctx, boolean force) {
+        SharedPreferences p = prefs(ctx);
+        if (p.getBoolean(KEY_PAUSED, false)) return true;
+        if (!force) {
+            long now = System.currentTimeMillis();
+            long lastMs = p.getLong(KEY_LAST_MS, 0L);
+            if (lastMs > 0L && now >= lastMs && now - lastMs < MIN_SNAPSHOT_GAP_MS) return true;
+        }
+        return false;
+    }
+
     /** Toma una instantánea del sensor y atribuye el delta de pasos a los días correspondientes. */
     public static void snapshot(Context ctx) {
         snapshot(ctx, false);
     }
 
-    /** Toma una instantánea del sensor; si force=true omite la ventana mínima entre lecturas. */
-    public static synchronized void snapshot(Context ctx, boolean force) {
-        if (!isSupported(ctx) || !hasPermission(ctx)) return;
-        SharedPreferences p = prefs(ctx);
-        // Sin sesión activa no se acumulan pasos (no sabemos a quién pertenecen).
-        if (p.getBoolean(KEY_PAUSED, false)) return;
+    /**
+     * Toma una instantánea del sensor fuera del monitor global de clase para nunca bloquear
+     * el hilo principal de UI mientras espera respuesta del coprocesador.
+     */
+    public static void snapshot(Context ctx, boolean force) {
+        if (ctx == null || !isSupported(ctx) || !hasPermission(ctx)) return;
+        if (shouldSkipSnapshot(ctx, force)) return;
 
-        long now = System.currentTimeMillis();
-        long lastMs = p.getLong(KEY_LAST_MS, 0L);
-        if (!force && lastMs > 0L && now >= lastMs && now - lastMs < MIN_SNAPSHOT_GAP_MS) return;
-
-        float total = readCounter(ctx);
-        if (total < 0f) return;
-        applyCounterReading(ctx, total);
+        synchronized (SNAPSHOT_GUARD) {
+            if (snapshotInFlight) return;
+            snapshotInFlight = true;
+        }
+        try {
+            float total = readCounter(ctx);
+            if (total >= 0f) {
+                applyCounterReading(ctx, total);
+            }
+        } finally {
+            synchronized (SNAPSHOT_GUARD) {
+                snapshotInFlight = false;
+            }
+        }
     }
 
     /** Escucha continua ligera mientras la pestaña de Pasos está abierta en primer plano. */
-    public static synchronized void startLiveSensor(Context ctx, final Runnable onStepUpdated) {
+    public static void startLiveSensor(Context ctx, final Runnable onStepUpdated) {
         if (ctx == null || !isSupported(ctx) || !hasPermission(ctx) || isPaused(ctx)) return;
         final Context appCtx = ctx.getApplicationContext();
-        stopLiveSensor(appCtx);
-        try {
-            SensorManager sm = (SensorManager) appCtx.getSystemService(Context.SENSOR_SERVICE);
-            if (sm == null) return;
-            Sensor sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
-            if (sensor == null) return;
+        synchronized (LIVE_LOCK) {
+            stopLiveSensor(appCtx);
+            try {
+                SensorManager sm = (SensorManager) appCtx.getSystemService(Context.SENSOR_SERVICE);
+                if (sm == null) return;
+                Sensor sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
+                if (sensor == null) return;
 
-            liveListener = new SensorEventListener() {
-                @Override
-                public void onSensorChanged(SensorEvent event) {
-                    if (event == null || event.values == null || event.values.length == 0) return;
-                    boolean changed = applyCounterReading(appCtx, event.values[0]);
-                    if (changed && onStepUpdated != null) {
-                        long now = System.currentTimeMillis();
-                        if (now - lastLiveCallbackMs >= 350L) {
-                            lastLiveCallbackMs = now;
-                            onStepUpdated.run();
+                liveListener = new SensorEventListener() {
+                    @Override
+                    public void onSensorChanged(SensorEvent event) {
+                        if (event == null || event.values == null || event.values.length == 0) return;
+                        boolean changed = applyCounterReading(appCtx, event.values[0]);
+                        if (changed && onStepUpdated != null) {
+                            long now = System.currentTimeMillis();
+                            if (now - lastLiveCallbackMs >= 350L) {
+                                lastLiveCallbackMs = now;
+                                onStepUpdated.run();
+                            }
                         }
                     }
-                }
 
-                @Override
-                public void onAccuracyChanged(Sensor s, int accuracy) {}
-            };
-            sm.registerListener(liveListener, sensor, SensorManager.SENSOR_DELAY_UI, 0);
-            try {
-                sm.flush(liveListener);
-            } catch (Exception ignored) {}
-        } catch (Exception e) {
-            Log.w(TAG, "Error iniciando sensor en vivo: " + e.getMessage());
+                    @Override
+                    public void onAccuracyChanged(Sensor s, int accuracy) {}
+                };
+                sm.registerListener(liveListener, sensor, SensorManager.SENSOR_DELAY_UI, 0);
+                try {
+                    sm.flush(liveListener);
+                } catch (Exception ignored) {}
+            } catch (Exception e) {
+                Log.w(TAG, "Error iniciando sensor en vivo: " + e.getMessage());
+            }
         }
     }
 
     /** Detiene la escucha en vivo al salir de la pestaña de Pasos o pasar la app a segundo plano. */
-    public static synchronized void stopLiveSensor(Context ctx) {
-        if (liveListener == null || ctx == null) return;
-        try {
-            SensorManager sm = (SensorManager) ctx.getApplicationContext().getSystemService(Context.SENSOR_SERVICE);
-            if (sm != null) sm.unregisterListener(liveListener);
-        } catch (Exception ignored) {
-        } finally {
-            liveListener = null;
+    public static void stopLiveSensor(Context ctx) {
+        if (ctx == null) return;
+        synchronized (LIVE_LOCK) {
+            if (liveListener == null) return;
+            try {
+                SensorManager sm = (SensorManager) ctx.getApplicationContext().getSystemService(Context.SENSOR_SERVICE);
+                if (sm != null) sm.unregisterListener(liveListener);
+            } catch (Exception ignored) {
+            } finally {
+                liveListener = null;
+            }
         }
     }
 

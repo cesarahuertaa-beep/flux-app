@@ -96,6 +96,7 @@ export const requestNativeBatteryUnrestricted = () =>
 export const openNativeAppSettings = () => safe(() => nativeBridge().openAppSettings(), null);
 export const requestNativeStepsPermission = () => safe(() => nativeBridge().requestPermission(), null);
 export const startNativeSteps = () => safe(() => nativeBridge().start(), null);
+export const nativeLiveStepsSupported = () => safe(() => typeof nativeBridge()?.startLive === "function", false);
 export const startNativeLiveSteps = () => safe(() => nativeBridge()?.startLive?.(), null);
 export const stopNativeLiveSteps = () => safe(() => nativeBridge()?.stopLive?.(), null);
 /** Solicita una lectura al sensor (asíncrona); al terminar la app emite el evento 'flux:steps-updated'. */

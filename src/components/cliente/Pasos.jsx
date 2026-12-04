@@ -13,6 +13,7 @@ import {
   openNativeAppSettings,
   requestNativeStepsPermission,
   startNativeSteps,
+  nativeLiveStepsSupported,
   startNativeLiveSteps,
   stopNativeLiveSteps,
   refreshNativeSteps,
@@ -216,17 +217,25 @@ export default function Pasos({
   // Sensor en tiempo real mientras la pestaña Pasos está abierta + respaldo periódico
   useEffect(() => {
     if (!native || !supported || !permission || !isActive) return undefined;
-    startNativeLiveSteps();
+    const hasLive = nativeLiveStepsSupported();
+    if (hasLive) {
+      startNativeLiveSteps();
+    }
     refreshNativeSteps();
-    const retryAfterGap = setTimeout(() => {
-      if (document.visibilityState === "visible") refreshNativeSteps();
-    }, 5200);
-    const t = setInterval(() => {
-      if (document.visibilityState === "visible") refreshNativeSteps();
-    }, 8000);
+    const retryAfterGap = !hasLive
+      ? setTimeout(() => {
+          if (document.visibilityState === "visible") refreshNativeSteps();
+        }, 5200)
+      : null;
+    const t = setInterval(
+      () => {
+        if (document.visibilityState === "visible") refreshNativeSteps();
+      },
+      hasLive ? 30000 : 8000
+    );
     return () => {
-      stopNativeLiveSteps();
-      clearTimeout(retryAfterGap);
+      if (hasLive) stopNativeLiveSteps();
+      if (retryAfterGap) clearTimeout(retryAfterGap);
       clearInterval(t);
     };
   }, [native, supported, permission, isActive]);
@@ -314,6 +323,13 @@ export default function Pasos({
         setPermission(true);
         setPermissionBlocked(false);
         setRequesting(false);
+        if (clienteId) {
+          setNativeSnapshot({
+            ownerId: clienteId,
+            days: getNativeHistory(),
+            est: getNativeEstimatedDays(),
+          });
+        }
       } else if (tries >= 15) {
         clearInterval(pollRef.current);
         pollRef.current = null;
@@ -321,7 +337,7 @@ export default function Pasos({
         setRequesting(false);
       }
     }, 1000);
-  }, [permissionBlocked]);
+  }, [permissionBlocked, clienteId]);
 
   // Al entrar a la pestaña de Pasos en app nativa sin permiso concedido, solicitar permiso directo al sistema operativo
   useEffect(() => {

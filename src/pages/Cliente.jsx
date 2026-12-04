@@ -8,7 +8,7 @@ import { getCurrentCycleWeekInfo, getCycleServices } from "../utils/helpers";
 import { fetchClientExerciseHistoryData } from "../utils/routineHelpers";
 import BloqueadoPaciente from "../components/BloqueadoPaciente";
 import { UtensilsCrossed, Dumbbell, User, CalendarDays, Camera, ShoppingBag, MapPin, Trophy, Activity, ClipboardList, X, Footprints } from "lucide-react";
-import { enrichMetrica } from "../lib/bodyComposition";
+import { enrichMetrica, linkMetricasToCiclos } from "../lib/bodyComposition";
 import { extractCycleStepGoal, normalizeStepGoal } from "../lib/steps";
 import { ListSkeleton } from "../components/ui/Skeleton";
 
@@ -60,6 +60,41 @@ const offlineAwareNutriUpsert = (records) =>
   dbUpsert("nutricion_progreso?on_conflict=cliente_id,dia_id,semana", records, {
     headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
   });
+
+const resolveActiveStepGoal = (ciclosList, rawMetricasList) => {
+  const cs = Array.isArray(ciclosList) ? ciclosList : [];
+  const activeCycle = cs.find((c) => c.activo) || cs[0] || null;
+  const rawMets = Array.isArray(rawMetricasList) ? rawMetricasList : [];
+  const enriched = rawMets.map((m) => enrichMetrica(m));
+  const linked = linkMetricasToCiclos(enriched, cs);
+
+  const sortLatestFirst = (arr) =>
+    [...arr].sort((a, b) => {
+      const getT = (m) => {
+        const f = m?.fecha ? `${String(m.fecha).split("T")[0]}T12:00:00` : m?.created_at;
+        const t = new Date(f || 0).getTime();
+        return Number.isNaN(t) ? 0 : t;
+      };
+      const diff = getT(b) - getT(a);
+      if (diff !== 0) return diff;
+      return new Date(b?.created_at || 0).getTime() - new Date(a?.created_at || 0).getTime();
+    });
+
+  if (activeCycle?.id) {
+    const forCycle = sortLatestFirst(linked.filter((m) => String(m?.ciclo_id) === String(activeCycle.id)));
+    if (forCycle.length > 0) {
+      const evalGoal = normalizeStepGoal(forCycle[0]?.eval_meta_pasos);
+      if (evalGoal) return evalGoal;
+    }
+    return extractCycleStepGoal(activeCycle);
+  }
+
+  if (cs.length === 0 && linked.length > 0) {
+    const latest = sortLatestFirst(linked)[0];
+    return normalizeStepGoal(latest?.eval_meta_pasos);
+  }
+  return null;
+};
 
 export default function ClienteView({ session, onLogout, isAtletaMode, onBackToAdmin, onChangeRole, onRolesUpdated, multiRoles, isEmbedded, embeddedTab, isEmbeddedVisible = true }) {
   const { data: cliente } = session;
@@ -206,25 +241,13 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
   });
   const [metaPasos, setMetaPasos] = useState(() => {
     const cs = cliente?.id ? dbPeek(`ciclos?cliente_id=eq.${cliente.id}&order=created_at.desc`) : null;
-    const activeCycle = Array.isArray(cs) ? (cs.find((c) => c.activo) || cs[0] || null) : null;
     const met = cliente?.id
-      ? dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc,created_at.desc&limit=5`) ||
+      ? dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc,created_at.desc&limit=20`) ||
+        dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc,created_at.desc&limit=5`) ||
         dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc&limit=1`) ||
         dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc`)
       : null;
-    if (Array.isArray(met)) {
-      if (activeCycle?.id) {
-        const forCycle = met.find((m) => String(m?.ciclo_id) === String(activeCycle.id) && normalizeStepGoal(enrichMetrica(m)?.eval_meta_pasos));
-        if (forCycle) return normalizeStepGoal(enrichMetrica(forCycle).eval_meta_pasos);
-      }
-      const fromCycle = extractCycleStepGoal(activeCycle);
-      if (fromCycle) return fromCycle;
-      for (const m of met) {
-        const v = normalizeStepGoal(enrichMetrica(m)?.eval_meta_pasos);
-        if (v) return v;
-      }
-    }
-    return extractCycleStepGoal(activeCycle);
+    return resolveActiveStepGoal(cs, met);
   });
 
   const [clinicalRec, setClinicalRec] = useState(() =>
@@ -256,7 +279,7 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
       // Consultas paralelas iniciales
       const [cs, met, npRows] = await Promise.all([
         fetcher(`ciclos?cliente_id=eq.${cliente.id}&order=created_at.desc`).catch(() => []),
-        fetcher(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc,created_at.desc&limit=5`).catch(() => []),
+        fetcher(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc,created_at.desc&limit=20`).catch(() => []),
         fetcher(`nutricion_progreso?cliente_id=eq.${cliente.id}&limit=1000`).catch(() => [])
       ]);
 
@@ -285,26 +308,7 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
       if (resolvedEstatura) {
         setUltimaEstatura(resolvedEstatura);
       }
-      let resolvedMetaPasos = null;
-      if (ciclo?.id) {
-        const forCycle = metList.find((m) => String(m?.ciclo_id) === String(ciclo.id) && normalizeStepGoal(enrichMetrica(m)?.eval_meta_pasos));
-        if (forCycle) {
-          resolvedMetaPasos = normalizeStepGoal(enrichMetrica(forCycle).eval_meta_pasos);
-        }
-      }
-      if (!resolvedMetaPasos) {
-        resolvedMetaPasos = extractCycleStepGoal(ciclo);
-      }
-      if (!resolvedMetaPasos) {
-        for (const m of metList) {
-          const v = normalizeStepGoal(enrichMetrica(m)?.eval_meta_pasos);
-          if (v) {
-            resolvedMetaPasos = v;
-            break;
-          }
-        }
-      }
-      setMetaPasos(resolvedMetaPasos);
+      setMetaPasos(resolveActiveStepGoal(cs, metList));
 
       if (Array.isArray(npRows)) {
         const npMap = {};
