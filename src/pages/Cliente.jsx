@@ -188,6 +188,22 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
     const withPeso = Array.isArray(met) ? met.find((m) => parseFloat(m?.peso) > 0) : null;
     return withPeso ? parseFloat(withPeso.peso) : null;
   });
+  const [ultimaEstatura, setUltimaEstatura] = useState(() => {
+    const met = cliente?.id
+      ? dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc,created_at.desc&limit=5`) ||
+        dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc&limit=1`) ||
+        dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc`)
+      : null;
+    if (Array.isArray(met)) {
+      for (const m of met) {
+        const h = parseFloat(enrichMetrica(m)?.estatura);
+        if (h > 0) return h;
+      }
+    }
+    const rec = cliente?.id ? peekClinicalRecord(cliente.id) : null;
+    const hRec = parseFloat(rec?.anamnesis?.estatura);
+    return hRec > 0 ? hRec : null;
+  });
   const [metaPasos, setMetaPasos] = useState(() => {
     const cs = cliente?.id ? dbPeek(`ciclos?cliente_id=eq.${cliente.id}&order=created_at.desc`) : null;
     const activeCycle = Array.isArray(cs) ? (cs.find((c) => c.activo) || cs[0] || null) : null;
@@ -212,7 +228,7 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
   });
 
   const [clinicalRec, setClinicalRec] = useState(() =>
-    cliente?.id && cliente?.nutriologo_id ? peekClinicalRecord(cliente.id) : null
+    cliente?.id ? peekClinicalRecord(cliente.id) : null
   );
   const [showIntakeForms, setShowIntakeForms] = useState(false);
 
@@ -222,11 +238,13 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
     }
     const fetcher = forceFresh ? dbGetFresh : dbGet;
     try {
-      if (!isEmbedded && cliente?.nutriologo_id) {
+      if (cliente?.id) {
         fetchClinicalRecord(cliente.id).then((rec) => {
           if (rec) setClinicalRec(rec);
         }).catch(() => {});
+      }
 
+      if (!isEmbedded && cliente?.nutriologo_id) {
         const nutriProfile = await fetcher(`profiles?id=eq.${cliente.nutriologo_id}&select=bloqueado`);
         if (nutriProfile && nutriProfile[0]?.bloqueado) {
           setNutriologoBloqueado(true);
@@ -250,6 +268,22 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
       const latestWithPeso = metList.find((m) => parseFloat(m?.peso) > 0);
       if (latestWithPeso?.peso) {
         setUltimoPeso(parseFloat(latestWithPeso.peso));
+      }
+      let resolvedEstatura = null;
+      for (const m of metList) {
+        const h = parseFloat(enrichMetrica(m)?.estatura);
+        if (h > 0) {
+          resolvedEstatura = h;
+          break;
+        }
+      }
+      if (!resolvedEstatura) {
+        const rec = peekClinicalRecord(cliente.id);
+        const hRec = parseFloat(rec?.anamnesis?.estatura);
+        if (hRec > 0) resolvedEstatura = hRec;
+      }
+      if (resolvedEstatura) {
+        setUltimaEstatura(resolvedEstatura);
       }
       let resolvedMetaPasos = null;
       if (ciclo?.id) {
@@ -703,8 +737,11 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
               <Pasos
                 cliente={cliente}
                 isActive={(!isEmbedded || isEmbeddedVisible) && tab === "pasos"}
-                ultimoPeso={ultimoPeso}
+                ultimoPeso={ultimoPeso || parseFloat(clinicalRec?.anamnesis?.peso) || null}
+                ultimaEstatura={ultimaEstatura || parseFloat(clinicalRec?.anamnesis?.estatura) || null}
+                sexoFallback={clinicalRec?.anamnesis?.genero || clinicalRec?.anamnesis?.sexo || null}
                 metaPasos={metaPasos}
+                isSelfManaged={cliente?.nutriologo_id === null || isAtletaMode || isEmbedded}
               />
             </div>
           )}

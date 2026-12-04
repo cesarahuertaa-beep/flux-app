@@ -145,6 +145,14 @@ export const toDateKey = (d = new Date()) => {
   return `${y}-${m}-${day}`;
 };
 
+export const fromDateKey = (dateKey) => {
+  if (typeof dateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+    const [y, m, d] = dateKey.split("-").map(Number);
+    return new Date(y, m - 1, d, 12, 0, 0);
+  }
+  return new Date();
+};
+
 export const addDays = (d, n) => {
   const x = new Date(d);
   x.setDate(x.getDate() + n);
@@ -300,8 +308,8 @@ export function nearestActivityFactor(value) {
 }
 
 /** Promedio de pasos de los últimos `days` días con datos (excluye hoy si está incompleto). */
-export function averageSteps(history, days = 7, includeToday = false) {
-  const today = new Date();
+export function averageSteps(history, days = 7, includeToday = false, refDateKey = null) {
+  const today = fromDateKey(refDateKey);
   const vals = [];
   for (let i = includeToday ? 0 : 1; i < days + (includeToday ? 0 : 1); i++) {
     const v = history?.[toDateKey(addDays(today, -i))];
@@ -315,9 +323,9 @@ export function averageSteps(history, days = 7, includeToday = false) {
  * Racha de días consecutivos que cumplen la meta. Si hoy aún no la alcanza, cuenta desde ayer
  * para no "romper" la racha antes de que termine el día.
  */
-export function computeStreak(history, goal) {
+export function computeStreak(history, goal, refDateKey = null) {
   const g = Number(goal) > 0 ? Number(goal) : DEFAULT_STEP_GOAL;
-  const today = new Date();
+  const today = fromDateKey(refDateKey);
   let cursor = 0;
   if (!(history?.[toDateKey(today)] >= g)) cursor = 1;
   let streak = 0;

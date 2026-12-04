@@ -25,6 +25,7 @@ import {
   averageSteps,
   computeStreak,
   toDateKey,
+  fromDateKey,
   addDays,
 } from "../../lib/steps";
 
@@ -84,7 +85,15 @@ function StatTile({ icon, label, value, unit }) {
   );
 }
 
-export default function Pasos({ cliente, isActive = true, ultimoPeso = null, metaPasos = null }) {
+export default function Pasos({
+  cliente,
+  isActive = true,
+  ultimoPeso = null,
+  ultimaEstatura = null,
+  sexoFallback = null,
+  metaPasos = null,
+  isSelfManaged = false,
+}) {
   const clienteId = cliente?.id;
   const platform = useMemo(() => getStepsPlatform(), []);
   const native = isNativeStepsAvailable();
@@ -100,14 +109,41 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
   const [estimatedDays, setEstimatedDays] = useState(() => (native ? getNativeEstimatedDays() : {}));
   const [cloudHistory, setCloudHistory] = useState({});
   const [requesting, setRequesting] = useState(false);
+  const [todayKey, setTodayKey] = useState(() => toDateKey());
   const pollRef = useRef(null);
   const autoRequestedRef = useRef(false);
 
-  const hasSpecialist = Boolean(cliente?.nutriologo_id);
+  const effectiveSelfManaged = Boolean(
+    isSelfManaged ||
+      !cliente?.nutriologo_id ||
+      cliente?.objetivo === "Mi entrenamiento personal" ||
+      (cliente?.auth_id && cliente?.nutriologo_id && String(cliente.auth_id) === String(cliente.nutriologo_id))
+  );
+  const hasSpecialist = Boolean(cliente?.nutriologo_id) && !effectiveSelfManaged;
   const specialistGoal = Number(metaPasos) > 0 ? Number(metaPasos) : null;
   const goal = specialistGoal || DEFAULT_STEP_GOAL;
 
   const history = useMemo(() => mergeStepHistories(cloudHistory, nativeHistory), [cloudHistory, nativeHistory]);
+
+  // Detectar cambio de día al cruzar medianoche mientras la pestaña permanece abierta
+  useEffect(() => {
+    const checkDate = () => {
+      const next = toDateKey();
+      setTodayKey((prev) => (prev === next ? prev : next));
+    };
+    checkDate();
+    const timer = setInterval(checkDate, 30000);
+    const onVis = () => {
+      if (document.visibilityState === "visible") checkDate();
+    };
+    window.addEventListener("focus", checkDate);
+    window.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", checkDate);
+      window.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
 
   // Asegurar que el puente nativo tenga asignado el cliente activo (paciente, civil o perfil atleta de especialista)
   useEffect(() => {
@@ -119,17 +155,30 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
   useEffect(() => {
     let active = true;
     if (!clienteId) return undefined;
-    fetchCloudSteps(clienteId, 42, { force: isActive }).then((h) => {
-      if (!active) return;
-      setCloudHistory(h);
-      if (native && h && Object.keys(h).length > 0) {
-        mergeNativeCloudHistory(clienteId, h);
-        setNativeHistory(getNativeHistory());
-        setEstimatedDays(getNativeEstimatedDays());
-      }
-    });
+    const loadCloud = (forceFetch) => {
+      fetchCloudSteps(clienteId, 42, { force: forceFetch }).then((h) => {
+        if (!active) return;
+        setCloudHistory(h);
+        if (native && h && Object.keys(h).length > 0) {
+          mergeNativeCloudHistory(clienteId, h);
+          setNativeHistory(getNativeHistory());
+          setEstimatedDays(getNativeEstimatedDays());
+        }
+      });
+    };
+    loadCloud(isActive);
+
+    const onCacheOrSync = (e) => {
+      const table = e?.detail?.table;
+      if (table && table !== "pasos_diarios" && table !== "*") return;
+      if (isActive) loadCloud(false);
+    };
+    window.addEventListener("flux:cache-updated", onCacheOrSync);
+    window.addEventListener("flux:synced", onCacheOrSync);
     return () => {
       active = false;
+      window.removeEventListener("flux:cache-updated", onCacheOrSync);
+      window.removeEventListener("flux:synced", onCacheOrSync);
     };
   }, [clienteId, isActive, native]);
 
@@ -224,7 +273,9 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
       } else if (tries >= 15) {
         clearInterval(pollRef.current);
         pollRef.current = null;
-        setPermissionBlocked(nativeStepsPermissionBlocked());
+        const blocked = nativeStepsPermissionBlocked();
+        setPermissionBlocked(blocked);
+        setPermissionDenied(!blocked);
         setRequesting(false);
       }
     }, 1000);
@@ -238,19 +289,18 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
   }, [isActive, native, supported, permission, permissionBlocked, handleRequestPermission]);
 
   // ── Datos derivados ──
-  const todayKey = toDateKey();
   const todaySteps = history[todayKey] || 0;
-  const sexo = normalizeSexo(cliente?.genero || cliente?.sexo || "M");
+  const sexo = normalizeSexo(cliente?.genero || cliente?.sexo || sexoFallback || "M");
   const metrics = computeStepMetrics({
     steps: todaySteps,
     pesoKg: ultimoPeso || cliente?.peso,
-    estaturaCm: cliente?.estatura,
+    estaturaCm: ultimaEstatura || cliente?.estatura,
     sexo,
   });
 
   const week = useMemo(() => {
     const out = [];
-    const baseDate = new Date();
+    const baseDate = fromDateKey(todayKey);
     for (let i = 6; i >= 0; i--) {
       const d = addDays(baseDate, -i);
       const key = toDateKey(d);
@@ -269,11 +319,12 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
   const weekMax = Math.max(goal, ...week.map((d) => d.steps), 1);
 
   // Si aún no hay días previos cerrados pero hoy ya registró pasos, incluir hoy para no mostrar "Sin datos" el día 1
-  const closedStats = averageSteps(history, 7, false);
-  const { avg: avg7, daysWithData } =
-    closedStats.daysWithData > 0 ? closedStats : averageSteps(history, 7, true);
+  const { avg: avg7, daysWithData } = useMemo(() => {
+    const closedStats = averageSteps(history, 7, false, todayKey);
+    return closedStats.daysWithData > 0 ? closedStats : averageSteps(history, 7, true, todayKey);
+  }, [history, todayKey]);
   const avgLevel = classifySteps(avg7);
-  const streak = computeStreak(history, goal);
+  const streak = useMemo(() => computeStreak(history, goal, todayKey), [history, goal, todayKey]);
   const daysHitGoal = week.filter((d) => d.steps >= goal).length;
   const bestDay = Object.entries(history).reduce(
     (best, [k, v]) => (v > best.steps ? { key: k, steps: v } : best),
@@ -281,7 +332,7 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
   );
 
   const calendar = useMemo(() => {
-    const today = new Date();
+    const today = fromDateKey(todayKey);
     const dow = (today.getDay() + 6) % 7; // lunes=0
     const start = addDays(today, -(dow + 35));
     const cells = [];
@@ -299,7 +350,7 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
     return cells;
   }, [history, todayKey]);
 
-  const hasAnyData = Object.keys(history).length > 0;
+  const hasAnyData = useMemo(() => Object.values(history).some((v) => Number(v) > 0), [history]);
   const showTracking = native && supported && permission;
 
   const cellStyle = (c) => {
@@ -420,9 +471,14 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
               <h3 className="text-xs font-bold text-[#0B1929] uppercase tracking-wider flex items-center gap-1.5">
                 <TrendingUp className="w-3.5 h-3.5 text-[var(--brand-primary)]" /> Últimos 7 días
               </h3>
-              <span className="text-[11px] font-semibold text-[#6B7A8D]">
-                {daysHitGoal}/7 días con meta cumplida
-              </span>
+              <div className="flex items-center gap-2 text-[11px] font-semibold text-[#6B7A8D]">
+                <span className="inline-flex items-center gap-1 text-emerald-600 font-bold">
+                  <span className="w-3 border-t border-dashed border-emerald-500" />
+                  <span>Meta {fmt(goal)}</span>
+                </span>
+                <span className="text-[#CBD5E1]">·</span>
+                <span>{daysHitGoal}/7 cumplidos</span>
+              </div>
             </div>
 
             {/* Fila superior: etiquetas de conteo separadas del área proporcional de barras */}
@@ -437,13 +493,9 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
             {/* Área proporcional 0..weekMax donde barra 100% coincide exacto con la línea de Meta */}
             <div className="relative h-32">
               <div
-                className="absolute left-0 right-0 border-t border-dashed border-emerald-400/70 z-10 pointer-events-none"
+                className="absolute left-0 right-0 border-t border-dashed border-emerald-400/80 z-10 pointer-events-none"
                 style={{ bottom: `${Math.min(100, (goal / weekMax) * 100)}%` }}
-              >
-                <span className="absolute -top-3.5 right-0 text-[9px] font-bold text-emerald-600 bg-white/90 px-1 rounded">
-                  Meta {fmt(goal)}
-                </span>
-              </div>
+              />
               <div className="absolute inset-0 flex items-end justify-between gap-2">
                 {week.map((d) => {
                   const h = Math.min(100, Math.max(d.steps > 0 ? 4 : 0, (d.steps / weekMax) * 100));

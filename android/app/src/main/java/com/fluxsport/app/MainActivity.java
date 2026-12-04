@@ -981,8 +981,30 @@ public class MainActivity extends BridgeActivity {
                             new String[]{Manifest.permission.ACTIVITY_RECOGNITION},
                             5502
                         );
-                    } catch (Exception ignored) {}
+                    } catch (Exception e) {
+                        try {
+                            JSONObject detail = new JSONObject();
+                            detail.put("granted", FluxStepsHelper.hasPermission(getApplicationContext()));
+                            detail.put("permanentlyDenied", false);
+                            emitStepsWebEvent("flux:steps-permission-result", detail.toString());
+                        } catch (Exception ignored) {}
+                    }
                 });
+            } else {
+                boolean granted = FluxStepsHelper.hasPermission(getApplicationContext());
+                if (granted) {
+                    scheduleStepsWorker();
+                    new Thread(() -> {
+                        FluxStepsHelper.snapshot(getApplicationContext());
+                        emitStepsWebEvent("flux:steps-updated", null);
+                    }).start();
+                }
+                try {
+                    JSONObject detail = new JSONObject();
+                    detail.put("granted", granted);
+                    detail.put("permanentlyDenied", false);
+                    emitStepsWebEvent("flux:steps-permission-result", detail.toString());
+                } catch (Exception ignored) {}
             }
         }
 

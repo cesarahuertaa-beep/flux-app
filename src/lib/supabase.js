@@ -423,11 +423,12 @@ const RELATED_TABLES = {
   citas: ["citas", "disponibilidad", "citas_ratings", "notificaciones"],
   citas_ratings: ["citas_ratings", "citas", "directorio_nutriologos_publicos"],
   profiles: ["profiles", "directorio_nutriologos_publicos"],
-  clientes: ["clientes", "ciclos", "metricas_progreso", "progreso", "nutricion_progreso", "rutina_sesiones"],
+  clientes: ["clientes", "ciclos", "metricas_progreso", "progreso", "nutricion_progreso", "rutina_sesiones", "pasos_diarios"],
   metricas_progreso: ["metricas_progreso", "clientes"],
   progreso: ["progreso"],
   rutina_sesiones: ["rutina_sesiones"],
   nutricion_progreso: ["nutricion_progreso"],
+  pasos_diarios: ["pasos_diarios"],
   pagos_manuales: ["pagos_manuales", "profiles", "clientes", "comisiones"],
   solicitudes_profesionales: ["solicitudes_profesionales", "profiles"],
   productos: ["productos"],
@@ -682,7 +683,7 @@ const queueMutation = async (method, path, body, prefer) => {
   const table = path.split("?")[0];
   await addMutation({ method, path, body: body ?? null, prefer: prefer ?? null, table });
   applyOptimistic(method, path, body);
-  if (method === "POST" && (table === "progreso" || table === "nutricion_progreso")) {
+  if (method === "POST" && (table === "progreso" || table === "nutricion_progreso" || table === "pasos_diarios")) {
     try { const b = JSON.parse(body); applyOptimisticUpsert(path, Array.isArray(b) ? b : [b]); } catch { /* ignore */ }
   }
   invalidateCache(table);
@@ -780,7 +781,7 @@ const q = async (path, opts = {}, onBackgroundUpdate = null) => {
 
     if ((opts.headers?.Prefer?.includes("return=minimal") || headers.Prefer?.includes("return=minimal")) && r.ok) {
       if (!isGet) {
-        if (method === "POST" && (table === "progreso" || table === "nutricion_progreso")) {
+        if (method === "POST" && (table === "progreso" || table === "nutricion_progreso" || table === "pasos_diarios")) {
           // applyOptimisticUpsert ya inyectó las filas en queryCache con invalidated=false;
           // solo notificamos localmente (0 bytes de GET extra) y por WebSocket a otros dispositivos
           emitCacheUpdate("*", table, null);
@@ -891,14 +892,14 @@ const q = async (path, opts = {}, onBackgroundUpdate = null) => {
     // En mutaciones (PATCH / DELETE / Upsert de progreso), actualizar optimísticamente la caché local de inmediato
     if (method === "PATCH" || method === "DELETE") {
       applyOptimistic(method, path, opts.body);
-    } else if (method === "POST" && (table === "progreso" || table === "nutricion_progreso")) {
+    } else if (method === "POST" && (table === "progreso" || table === "nutricion_progreso" || table === "pasos_diarios")) {
       try {
         const b = typeof opts.body === "string" ? JSON.parse(opts.body) : opts.body;
         applyOptimisticUpsert(path, Array.isArray(b) ? b : [b]);
       } catch { /* ignore */ }
     }
-    // Marcar entradas relacionadas como obsoletas (salvo progreso/nutricion_progreso que ya quedaron actualizadas en memoria)
-    if (!(method === "POST" && (table === "progreso" || table === "nutricion_progreso"))) {
+    // Marcar entradas relacionadas como obsoletas (salvo progreso/nutricion_progreso/pasos_diarios que ya quedaron actualizadas en memoria)
+    if (!(method === "POST" && (table === "progreso" || table === "nutricion_progreso" || table === "pasos_diarios"))) {
       const targets = table ? (RELATED_TABLES[table] || [table]) : null;
       for (const [key, entry] of queryCache.entries()) {
         const keyTable = key.split("?")[0];
