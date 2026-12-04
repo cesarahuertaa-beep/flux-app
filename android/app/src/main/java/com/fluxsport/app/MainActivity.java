@@ -74,6 +74,7 @@ public class MainActivity extends BridgeActivity {
     private static volatile long activeTimerEndMs = 0L;
     private static volatile String activeTimerColor = "#00B4D8";
     private static volatile boolean isTimerRunning = false;
+    private volatile boolean liveStepsRequested = false;
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -257,6 +258,9 @@ public class MainActivity extends BridgeActivity {
         hideFloatingTimerOverlay();
         notifyWebViewSyncComplete();
         syncStepsStateOnResume();
+        if (liveStepsRequested && FluxStepsHelper.isSupported(this) && FluxStepsHelper.hasPermission(this)) {
+            FluxStepsHelper.startLiveSensor(getApplicationContext(), () -> emitStepsWebEvent("flux:steps-updated", null));
+        }
         if (appUpdateManager != null) {
             try {
                 appUpdateManager.getAppUpdateInfo().addOnSuccessListener(appUpdateInfo -> {
@@ -286,9 +290,10 @@ public class MainActivity extends BridgeActivity {
         if (isTimerRunning && activeTimerEndMs > System.currentTimeMillis()) {
             showFloatingTimerOverlay();
         }
-        // Guardar lectura de pasos al salir de la app
+        // Detener listener de primer plano y guardar lectura de pasos al salir de la app
+        FluxStepsHelper.stopLiveSensor(getApplicationContext());
         if (FluxStepsHelper.isSupported(this) && FluxStepsHelper.hasPermission(this)) {
-            new Thread(() -> FluxStepsHelper.snapshot(getApplicationContext())).start();
+            new Thread(() -> FluxStepsHelper.snapshot(getApplicationContext(), true)).start();
         }
         // Cuando el usuario sale de la app, disparar sincronización inmediata SOLO si hay cambios hechos offline pendientes de subir
         try {
@@ -392,16 +397,25 @@ public class MainActivity extends BridgeActivity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == 5502) {
+            boolean hasResult = grantResults != null && grantResults.length > 0;
             boolean granted = FluxStepsHelper.hasPermission(this);
-            boolean permanentlyDenied = !granted
+            boolean explicitlyDenied = hasResult && grantResults[0] == PackageManager.PERMISSION_DENIED && !granted;
+            boolean permanentlyDenied = explicitlyDenied
                 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                 && !ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.ACTIVITY_RECOGNITION);
-            FluxStepsHelper.setPermissionBlocked(getApplicationContext(), permanentlyDenied);
+            if (granted) {
+                FluxStepsHelper.setPermissionBlocked(getApplicationContext(), false);
+            } else if (explicitlyDenied) {
+                FluxStepsHelper.setPermissionBlocked(getApplicationContext(), permanentlyDenied);
+            }
 
             if (granted) {
                 scheduleStepsWorker();
+                if (liveStepsRequested) {
+                    FluxStepsHelper.startLiveSensor(getApplicationContext(), () -> emitStepsWebEvent("flux:steps-updated", null));
+                }
                 new Thread(() -> {
-                    FluxStepsHelper.snapshot(getApplicationContext());
+                    FluxStepsHelper.snapshot(getApplicationContext(), true);
                     emitStepsWebEvent("flux:steps-updated", null);
                 }).start();
                 if (!FluxStepsHelper.isIgnoringBatteryOptimizations(getApplicationContext())) {
@@ -412,7 +426,7 @@ public class MainActivity extends BridgeActivity {
             try {
                 JSONObject detail = new JSONObject();
                 detail.put("granted", granted);
-                detail.put("permanentlyDenied", permanentlyDenied);
+                detail.put("permanentlyDenied", FluxStepsHelper.isPermissionBlocked(getApplicationContext()));
                 emitStepsWebEvent("flux:steps-permission-result", detail.toString());
             } catch (Exception ignored) {}
         }
@@ -1036,6 +1050,20 @@ public class MainActivity extends BridgeActivity {
             scheduleStepsWorker();
         }
 
+        /** Activa la lectura fluida en tiempo real mientras la pestaña de Pasos está visible. */
+        @JavascriptInterface
+        public void startLive() {
+            liveStepsRequested = true;
+            FluxStepsHelper.startLiveSensor(getApplicationContext(), () -> emitStepsWebEvent("flux:steps-updated", null));
+        }
+
+        /** Desactiva la lectura en tiempo real al salir de la pestaña de Pasos. */
+        @JavascriptInterface
+        public void stopLive() {
+            liveStepsRequested = false;
+            FluxStepsHelper.stopLiveSensor(getApplicationContext());
+        }
+
         /**
          * Toma una lectura del sensor en un hilo aparte (no bloquea la interfaz) y avisa a la web
          * con el evento 'flux:steps-updated' cuando el historial ya está actualizado.
@@ -1043,7 +1071,7 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void refresh() {
             new Thread(() -> {
-                FluxStepsHelper.snapshot(getApplicationContext());
+                FluxStepsHelper.snapshot(getApplicationContext(), true);
                 emitStepsWebEvent("flux:steps-updated", null);
             }).start();
         }

@@ -90,7 +90,7 @@ public class FluxSyncWorker extends Worker {
                     // Consultar primero los pasos recientes en la nube para nunca sobrescribir un conteo mayor
                     JSONArray cloudArr = fetchJsonArray(
                         supaUrl, supaKey, accessToken,
-                        "pasos_diarios?cliente_id=eq." + stepsClientId + "&order=fecha.desc&limit=45&select=fecha,pasos"
+                        "pasos_diarios?cliente_id=eq." + stepsClientId + "&order=fecha.desc&limit=125&select=fecha,pasos"
                     );
                     if (cloudArr != null && cloudArr.length() > 0) {
                         JSONObject cloudDays = new JSONObject();

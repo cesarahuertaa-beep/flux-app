@@ -244,20 +244,17 @@ public class FluxStepsHelper {
         for (int i = 0; i < keys.size() - MAX_DAYS; i++) obj.remove(keys.get(i));
     }
 
-    /** Toma una instantánea del sensor y atribuye el delta de pasos a los días correspondientes. */
-    public static synchronized void snapshot(Context ctx) {
-        if (!isSupported(ctx) || !hasPermission(ctx)) return;
+    private static SensorEventListener liveListener = null;
+    private static long lastLiveCallbackMs = 0L;
+
+    /** Procesa una lectura acumulada del sensor y la suma al historial diario. */
+    private static synchronized boolean applyCounterReading(Context ctx, float total) {
+        if (total < 0f) return false;
         SharedPreferences p = prefs(ctx);
-        // Sin sesión activa no se acumulan pasos (no sabemos a quién pertenecen).
-        if (p.getBoolean(KEY_PAUSED, false)) return;
+        if (p.getBoolean(KEY_PAUSED, false)) return false;
 
         long now = System.currentTimeMillis();
         long lastMs = p.getLong(KEY_LAST_MS, 0L);
-        if (lastMs > 0L && now >= lastMs && now - lastMs < MIN_SNAPSHOT_GAP_MS) return;
-
-        float total = readCounter(ctx);
-        if (total < 0f) return;
-
         long cur = (long) total;
         long last = p.getLong(KEY_LAST_TOTAL, -1L);
         int boot = currentBootCount(ctx);
@@ -272,7 +269,7 @@ public class FluxStepsHelper {
         // Cambio de usuario en el teléfono: fijar nueva base sin heredar pasos del anterior.
         if (p.getBoolean(KEY_REBASELINE, false)) {
             ed.putBoolean(KEY_REBASELINE, false).apply();
-            return;
+            return false;
         }
 
         long delta;
@@ -295,20 +292,94 @@ public class FluxStepsHelper {
         if (delta > MAX_STEPS_PER_DAY * spanDays) {
             Log.w(TAG, "Delta de pasos descartado por inconsistente: " + delta);
             ed.apply();
-            return;
+            return false;
         }
 
-        try {
-            JSONObject days = loadJson(p, KEY_DAYS);
-            JSONObject est = loadJson(p, KEY_EST_DAYS);
-            distribute(days, est, fromMs, now, delta);
-            prune(days);
-            prune(est);
-            ed.putString(KEY_DAYS, days.toString()).putString(KEY_EST_DAYS, est.toString());
-        } catch (Exception e) {
-            Log.w(TAG, "Error guardando pasos: " + e.getMessage());
+        boolean changed = delta > 0L || last < 0L;
+        if (delta > 0L) {
+            try {
+                JSONObject days = loadJson(p, KEY_DAYS);
+                JSONObject est = loadJson(p, KEY_EST_DAYS);
+                distribute(days, est, fromMs, now, delta);
+                prune(days);
+                prune(est);
+                ed.putString(KEY_DAYS, days.toString()).putString(KEY_EST_DAYS, est.toString());
+            } catch (Exception e) {
+                Log.w(TAG, "Error guardando pasos: " + e.getMessage());
+            }
         }
         ed.apply();
+        return changed;
+    }
+
+    /** Toma una instantánea del sensor y atribuye el delta de pasos a los días correspondientes. */
+    public static void snapshot(Context ctx) {
+        snapshot(ctx, false);
+    }
+
+    /** Toma una instantánea del sensor; si force=true omite la ventana mínima entre lecturas. */
+    public static synchronized void snapshot(Context ctx, boolean force) {
+        if (!isSupported(ctx) || !hasPermission(ctx)) return;
+        SharedPreferences p = prefs(ctx);
+        // Sin sesión activa no se acumulan pasos (no sabemos a quién pertenecen).
+        if (p.getBoolean(KEY_PAUSED, false)) return;
+
+        long now = System.currentTimeMillis();
+        long lastMs = p.getLong(KEY_LAST_MS, 0L);
+        if (!force && lastMs > 0L && now >= lastMs && now - lastMs < MIN_SNAPSHOT_GAP_MS) return;
+
+        float total = readCounter(ctx);
+        if (total < 0f) return;
+        applyCounterReading(ctx, total);
+    }
+
+    /** Escucha continua ligera mientras la pestaña de Pasos está abierta en primer plano. */
+    public static synchronized void startLiveSensor(Context ctx, final Runnable onStepUpdated) {
+        if (ctx == null || !isSupported(ctx) || !hasPermission(ctx) || isPaused(ctx)) return;
+        final Context appCtx = ctx.getApplicationContext();
+        stopLiveSensor(appCtx);
+        try {
+            SensorManager sm = (SensorManager) appCtx.getSystemService(Context.SENSOR_SERVICE);
+            if (sm == null) return;
+            Sensor sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
+            if (sensor == null) return;
+
+            liveListener = new SensorEventListener() {
+                @Override
+                public void onSensorChanged(SensorEvent event) {
+                    if (event == null || event.values == null || event.values.length == 0) return;
+                    boolean changed = applyCounterReading(appCtx, event.values[0]);
+                    if (changed && onStepUpdated != null) {
+                        long now = System.currentTimeMillis();
+                        if (now - lastLiveCallbackMs >= 350L) {
+                            lastLiveCallbackMs = now;
+                            onStepUpdated.run();
+                        }
+                    }
+                }
+
+                @Override
+                public void onAccuracyChanged(Sensor s, int accuracy) {}
+            };
+            sm.registerListener(liveListener, sensor, SensorManager.SENSOR_DELAY_UI, 0);
+            try {
+                sm.flush(liveListener);
+            } catch (Exception ignored) {}
+        } catch (Exception e) {
+            Log.w(TAG, "Error iniciando sensor en vivo: " + e.getMessage());
+        }
+    }
+
+    /** Detiene la escucha en vivo al salir de la pestaña de Pasos o pasar la app a segundo plano. */
+    public static synchronized void stopLiveSensor(Context ctx) {
+        if (liveListener == null || ctx == null) return;
+        try {
+            SensorManager sm = (SensorManager) ctx.getApplicationContext().getSystemService(Context.SENSOR_SERVICE);
+            if (sm != null) sm.unregisterListener(liveListener);
+        } catch (Exception ignored) {
+        } finally {
+            liveListener = null;
+        }
     }
 
     public static long getToday(Context ctx) {
@@ -364,6 +435,7 @@ public class FluxStepsHelper {
 
     /** Al cerrar sesión: dejar de acumular pasos hasta que alguien vuelva a iniciar sesión. */
     public static synchronized void pauseForLogout(Context ctx) {
+        stopLiveSensor(ctx);
         prefs(ctx).edit().putBoolean(KEY_PAUSED, true).apply();
         cancelBackgroundTracking(ctx);
     }

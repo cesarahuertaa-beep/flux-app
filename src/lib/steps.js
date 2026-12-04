@@ -7,7 +7,16 @@ import { dbGet, dbGetFresh, dbUpsert } from "./supabase";
 import { ACTIVITY_FACTORS } from "./bodyComposition";
 
 export const DEFAULT_STEP_GOAL = 8000;
+export const MIN_STEP_GOAL = 1000;
+export const MAX_STEP_GOAL = 100000;
 export const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.fluxsport.app";
+
+/** Valida que una meta diaria de pasos esté en el rango clínico permitido [1000..100000]. */
+export function normalizeStepGoal(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < MIN_STEP_GOAL || n > MAX_STEP_GOAL) return null;
+  return Math.round(n);
+}
 
 /** Lee la meta de pasos diarios guardada en la metadata del ciclo (token `pasos:XXXX` en ciclos.nombre). */
 export function extractCycleStepGoal(cycleOrName) {
@@ -17,8 +26,8 @@ export function extractCycleStepGoal(cycleOrName) {
   for (let i = 5; i < parts.length; i++) {
     const token = (parts[i] || "").trim();
     if (token.startsWith("pasos:")) {
-      const n = Number(token.slice(6));
-      if (Number.isFinite(n) && n >= 1000 && n <= 100000) return Math.round(n);
+      const parsed = normalizeStepGoal(token.slice(6));
+      if (parsed) return parsed;
     }
   }
   return null;
@@ -31,9 +40,9 @@ export function withCycleStepGoal(cycleName, goal) {
   while (parts.length < 5) parts.push("");
   const base = parts.slice(0, 5);
   const extras = parts.slice(5).filter((t) => !(t || "").trim().startsWith("pasos:"));
-  const cleanGoal = Number(goal);
-  if (Number.isFinite(cleanGoal) && cleanGoal >= 1000 && cleanGoal <= 100000) {
-    extras.unshift(`pasos:${Math.round(cleanGoal)}`);
+  const cleanGoal = normalizeStepGoal(goal);
+  if (cleanGoal) {
+    extras.unshift(`pasos:${cleanGoal}`);
   }
   return [...base, ...extras].join("|");
 }
@@ -87,6 +96,8 @@ export const requestNativeBatteryUnrestricted = () =>
 export const openNativeAppSettings = () => safe(() => nativeBridge().openAppSettings(), null);
 export const requestNativeStepsPermission = () => safe(() => nativeBridge().requestPermission(), null);
 export const startNativeSteps = () => safe(() => nativeBridge().start(), null);
+export const startNativeLiveSteps = () => safe(() => nativeBridge()?.startLive?.(), null);
+export const stopNativeLiveSteps = () => safe(() => nativeBridge()?.stopLive?.(), null);
 /** Solicita una lectura al sensor (asíncrona); al terminar la app emite el evento 'flux:steps-updated'. */
 export const refreshNativeSteps = () => safe(() => nativeBridge().refresh(), null);
 
@@ -173,7 +184,7 @@ export const getLocalStepGoal = (clienteId) => {
 export const setLocalStepGoal = (clienteId, goal) => {
   if (!clienteId) return;
   try {
-    const clean = Math.max(1000, Math.min(50000, Math.round(Number(goal) || DEFAULT_STEP_GOAL)));
+    const clean = Math.max(MIN_STEP_GOAL, Math.min(MAX_STEP_GOAL, Math.round(Number(goal) || DEFAULT_STEP_GOAL)));
     localStorage.setItem(goalKey(clienteId), String(clean));
   } catch {
     // Ignore storage quota errors
@@ -243,7 +254,7 @@ export async function syncStepsToCloud(clienteId, nativeHistory, cloudHistory = 
   }
 }
 
-export async function fetchCloudSteps(clienteId, days = 35, { force = false } = {}) {
+export async function fetchCloudSteps(clienteId, days = 120, { force = false } = {}) {
   if (!clienteId) return {};
   try {
     const from = toDateKey(addDays(new Date(), -(days - 1)));

@@ -26,6 +26,9 @@ import {
   averageSteps,
   suggestFafWithSteps,
   DEFAULT_STEP_GOAL,
+  MIN_STEP_GOAL,
+  MAX_STEP_GOAL,
+  normalizeStepGoal,
   extractCycleStepGoal,
 } from "../../lib/steps";
 import { createPortal } from "react-dom";
@@ -2165,7 +2168,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
           faf_proyectado_etapa: liveSmartMacros.fafInfo?.label || "Moderado (3 a 5 días/semana)",
           faf_notas: form.eval_faf_notas || "",
           pasos_promedio_7d: patientStepsStats?.avg || 0,
-          meta_pasos_diarios: form.eval_meta_pasos || DEFAULT_STEP_GOAL,
+          meta_pasos_diarios: normalizeStepGoal(form.eval_meta_pasos) || DEFAULT_STEP_GOAL,
           plan_meta_peso: liveWeightGoalPlan
             ? `Meta: ${form.eval_peso_objetivo} kg en ${form.eval_semanas_objetivo || 4} semanas (${liveWeightGoalPlan.message})`
             : "",
@@ -2308,10 +2311,10 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
     return { value: 1.725, days, label: `${days} días programados (Activo/Intenso)` };
   }, [routineDaysCount, form.dias_ejercicio_actual]);
 
-  const patientStepsStats = useMemo(
-    () => averageSteps(patientStepsHistory, 7, false),
-    [patientStepsHistory]
-  );
+  const patientStepsStats = useMemo(() => {
+    const closed = averageSteps(patientStepsHistory, 7, false);
+    return closed.daysWithData > 0 ? closed : averageSteps(patientStepsHistory, 7, true);
+  }, [patientStepsHistory]);
 
   const neatFafSuggestion = useMemo(() => {
     if (!patientStepsStats || patientStepsStats.avg <= 0) return null;
@@ -5766,11 +5769,20 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                         <input
                           type="number"
                           step="500"
-                          min="1000"
-                          max="35000"
+                          min={MIN_STEP_GOAL}
+                          max={MAX_STEP_GOAL}
                           disabled={isReadOnly}
                           value={form.eval_meta_pasos || ""}
                           onChange={(e) => updForm("eval_meta_pasos", e.target.value)}
+                          onBlur={(e) => {
+                            const raw = String(e.target.value ?? "").trim();
+                            if (!raw) return;
+                            const n = Number(raw);
+                            if (Number.isFinite(n)) {
+                              const clamped = Math.max(MIN_STEP_GOAL, Math.min(MAX_STEP_GOAL, Math.round(n)));
+                              if (String(clamped) !== raw) updForm("eval_meta_pasos", String(clamped));
+                            }
+                          }}
                           placeholder={String(DEFAULT_STEP_GOAL)}
                           className="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2 text-xs font-bold text-[#0B1929] placeholder-[#94A3B8] focus:outline-none focus:border-[var(--brand-primary)] focus:bg-white transition-colors"
                         />
@@ -5884,9 +5896,38 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
 
                   {/* Factor de Actividad Física (FAF) Proyectado */}
                   <div className="pt-1 md:pt-2 border-t-0 md:border-t md:border-[#F0F4FA]">
-                    <label className="block text-xs font-bold text-[#6B7A8D] mb-1.5">
-                      Factor de Actividad Física (FAF) Proyectado
-                    </label>
+                    <div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
+                      <label className="block text-xs font-bold text-[#6B7A8D]">
+                        Factor de Actividad Física (FAF) Proyectado
+                      </label>
+                      {neatFafSuggestion && patientStepsStats?.avg > 0 && (() => {
+                        const currentFafNum = Number(form.eval_faf) || liveSmartMacros.faf;
+                        const isApplied = Math.abs(currentFafNum - neatFafSuggestion.suggested.value) < 0.02;
+                        return (
+                          <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[#0B1929] font-semibold">
+                              <Footprints className="w-3 h-3 text-emerald-600 shrink-0" />
+                              <span>NEAT 7d: {patientStepsStats.avg.toLocaleString("es-MX")} pasos/día ({neatFafSuggestion.stepsLevel.label})</span>
+                            </span>
+                            {!isReadOnly && (
+                              <button
+                                type="button"
+                                onClick={() => updForm("eval_faf", String(neatFafSuggestion.suggested.value))}
+                                className={`px-2 py-0.5 rounded-lg border font-bold transition-colors cursor-pointer ${
+                                  isApplied
+                                    ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                                    : "bg-white border-[#CBD5E1] text-[var(--brand-primary)] hover:border-[var(--brand-primary)]"
+                                }`}
+                              >
+                                {isApplied
+                                  ? `✓ FAF ${neatFafSuggestion.suggested.value}`
+                                  : `Usar sugerido (${neatFafSuggestion.suggested.value})`}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
                       {ACTIVITY_FACTORS.map((f) => {
                         const currentFafNum = Number(form.eval_faf) || liveSmartMacros.faf;

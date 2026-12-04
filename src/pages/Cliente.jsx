@@ -9,7 +9,7 @@ import { fetchClientExerciseHistoryData } from "../utils/routineHelpers";
 import BloqueadoPaciente from "../components/BloqueadoPaciente";
 import { UtensilsCrossed, Dumbbell, User, CalendarDays, Camera, ShoppingBag, MapPin, Trophy, Activity, ClipboardList, X, Footprints } from "lucide-react";
 import { enrichMetrica } from "../lib/bodyComposition";
-import { extractCycleStepGoal } from "../lib/steps";
+import { extractCycleStepGoal, normalizeStepGoal } from "../lib/steps";
 import { ListSkeleton } from "../components/ui/Skeleton";
 
 import { peekClinicalRecord, fetchClinicalRecord } from "../lib/clinicalRecord";
@@ -214,14 +214,14 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
       : null;
     if (Array.isArray(met)) {
       if (activeCycle?.id) {
-        const forCycle = met.find((m) => String(m?.ciclo_id) === String(activeCycle.id) && Number(enrichMetrica(m)?.eval_meta_pasos) > 0);
-        if (forCycle) return Number(enrichMetrica(forCycle).eval_meta_pasos);
+        const forCycle = met.find((m) => String(m?.ciclo_id) === String(activeCycle.id) && normalizeStepGoal(enrichMetrica(m)?.eval_meta_pasos));
+        if (forCycle) return normalizeStepGoal(enrichMetrica(forCycle).eval_meta_pasos);
       }
       const fromCycle = extractCycleStepGoal(activeCycle);
       if (fromCycle) return fromCycle;
       for (const m of met) {
-        const v = Number(enrichMetrica(m)?.eval_meta_pasos);
-        if (v > 0) return v;
+        const v = normalizeStepGoal(enrichMetrica(m)?.eval_meta_pasos);
+        if (v) return v;
       }
     }
     return extractCycleStepGoal(activeCycle);
@@ -287,9 +287,9 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
       }
       let resolvedMetaPasos = null;
       if (ciclo?.id) {
-        const forCycle = metList.find((m) => String(m?.ciclo_id) === String(ciclo.id) && Number(enrichMetrica(m)?.eval_meta_pasos) > 0);
+        const forCycle = metList.find((m) => String(m?.ciclo_id) === String(ciclo.id) && normalizeStepGoal(enrichMetrica(m)?.eval_meta_pasos));
         if (forCycle) {
-          resolvedMetaPasos = Number(enrichMetrica(forCycle).eval_meta_pasos);
+          resolvedMetaPasos = normalizeStepGoal(enrichMetrica(forCycle).eval_meta_pasos);
         }
       }
       if (!resolvedMetaPasos) {
@@ -297,8 +297,8 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
       }
       if (!resolvedMetaPasos) {
         for (const m of metList) {
-          const v = Number(enrichMetrica(m)?.eval_meta_pasos);
-          if (v > 0) {
+          const v = normalizeStepGoal(enrichMetrica(m)?.eval_meta_pasos);
+          if (v) {
             resolvedMetaPasos = v;
             break;
           }
