@@ -184,13 +184,14 @@ export default function ClinicalAiSummaryCard({
             <Sparkles className={`w-4 h-4 ${loadingAi ? "animate-spin" : ""}`} />
           </div>
           <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <h3 className="text-sm font-bold text-[#0B1929] tracking-tight">
+            <h3 className="text-xs sm:text-sm font-bold text-[#0B1929] tracking-tight truncate">
               Resumen Clínico Inteligente
             </h3>
             {loadingAi && (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-50/90 border border-indigo-200/80 px-2.5 py-0.5 rounded-full shadow-2xs animate-pulse">
-                <RefreshCw className="w-3 h-3 animate-spin text-indigo-600" />
-                <span>Auditando con IA en segundo plano...</span>
+              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-indigo-700 bg-indigo-50/90 border border-indigo-200/80 px-2 py-0.5 rounded-full shadow-2xs animate-pulse">
+                <RefreshCw className="w-3 h-3 animate-spin text-indigo-600 shrink-0" />
+                <span className="hidden sm:inline">Auditando con IA en segundo plano...</span>
+                <span className="sm:hidden">Auditando...</span>
               </span>
             )}
           </div>

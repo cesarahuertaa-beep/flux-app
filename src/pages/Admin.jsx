@@ -1833,22 +1833,8 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       )}
       
       {!isCivil && (tab === "mi_entrenamiento" || visitedTabs.has("mi_entrenamiento")) && (
-        <div className={tab === "mi_entrenamiento" ? "flex-1 flex flex-col bg-[#F7F9FC]" : "hidden"}>
-          <SubComponentWrapper
-            title="Mi Plan"
-            subtitle="Gestiona tu propio plan de alimentación, rutinas y evaluaciones"
-            action={
-              <button
-                type="button"
-                onClick={() => window.dispatchEvent(new CustomEvent("flux:open-expediente", { detail: { isMiPlan: true, clienteId: myShadowClient?.id } }))}
-                className="sm:hidden flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer shrink-0"
-                title="Abrir Expediente Clínico Integral"
-              >
-                <ClipboardList size={14} className="text-[var(--brand-primary)]" />
-                <span>Expediente</span>
-              </button>
-            }
-          >
+        <div className={tab === "mi_entrenamiento" ? "flex-1 min-h-full flex flex-col w-full min-w-0 max-w-full bg-white md:bg-[#F7F9FC]" : "hidden"}>
+          <Suspense fallback={<div className="p-6 md:p-8 w-full"><ListSkeleton rows={4} /></div>}>
             {myShadowClient ? (
               <ProgramarCliente
                 key={`mi_plan_${myShadowClient.id}`}
@@ -1858,12 +1844,13 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                 setMsg={setMsg}
                 biblioteca={biblioteca}
                 isMiPlan={true}
+                miPlanEyebrow="Mi Seguimiento"
                 profileId={myId}
               />
             ) : (
-              <ListSkeleton rows={4} />
+              <div className="p-6 md:p-8 w-full"><ListSkeleton rows={4} /></div>
             )}
-          </SubComponentWrapper>
+          </Suspense>
         </div>
       )}
 
@@ -2367,23 +2354,8 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
     
       {/* ════════════ CIVIL PREMIUM TABS ════════════ */}
       {isCivil && (tab === "mi_plan" || visitedTabs.has("mi_plan")) && (
-        <div className={tab === "mi_plan" ? "flex-1 flex flex-col bg-[#F7F9FC]" : "hidden"}>
-          <SubComponentWrapper
-            title="Mi Plan"
-            subtitle="Configura tus propios ciclos de alimentación, rutinas y evaluaciones"
-            eyebrow="Atleta Independiente"
-            action={
-              <button
-                type="button"
-                onClick={() => window.dispatchEvent(new CustomEvent("flux:open-expediente", { detail: { isMiPlan: true, clienteId: (civilClientState || clienteData)?.id } }))}
-                className="sm:hidden flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer shrink-0"
-                title="Abrir Expediente Clínico Integral"
-              >
-                <ClipboardList size={14} className="text-[var(--brand-primary)]" />
-                <span>Expediente</span>
-              </button>
-            }
-          >
+        <div className={tab === "mi_plan" ? "flex-1 min-h-full flex flex-col w-full min-w-0 max-w-full bg-white md:bg-[#F7F9FC]" : "hidden"}>
+          <Suspense fallback={<div className="p-6 md:p-8 w-full"><ListSkeleton rows={4} /></div>}>
             {(civilClientState || clienteData) ? (
               <ProgramarCliente
                 key={`civil_plan_${(civilClientState || clienteData)?.id || "civil"}`}
@@ -2393,12 +2365,13 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                 setMsg={setMsg}
                 biblioteca={biblioteca}
                 isMiPlan={true}
+                miPlanEyebrow="Atleta Independiente"
                 profileId={myId || (civilClientState || clienteData)?.auth_id || (civilClientState || clienteData)?.id}
               />
             ) : (
-              <ListSkeleton rows={4} />
+              <div className="p-6 md:p-8 w-full"><ListSkeleton rows={4} /></div>
             )}
-          </SubComponentWrapper>
+          </Suspense>
         </div>
       )}
 

@@ -17,7 +17,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { SortableItem } from "../SortableItem";
-import { RefreshCw, ChevronDown, Trash2, Calendar, Activity, CheckCircle2, AlertCircle, ShieldAlert, AlertTriangle, Save, Edit2, Plus, Search, FileText, Download, Lock, X, Utensils, Dumbbell, BarChart2, Camera, Image as ImageIcon, Bookmark, Calculator, ArrowLeft, ArrowUp, User, Check, ClipboardList, RotateCcw, MessageCircle, Copy, TrendingUp, Sparkles, Flame, Target, Droplets, Pill, Clock, Loader2, ListOrdered, Trophy, Link2, Unlink2, SlidersHorizontal, Timer, Footprints } from "lucide-react";
+import { RefreshCw, ChevronDown, Trash2, Calendar, Activity, CheckCircle2, AlertCircle, ShieldAlert, AlertTriangle, Save, Edit2, Plus, Search, FileText, Download, Lock, X, Utensils, Dumbbell, BarChart2, Camera, Image as ImageIcon, Bookmark, Calculator, ArrowLeft, ArrowRight, ArrowUp, User, Check, ClipboardList, RotateCcw, MessageCircle, Copy, TrendingUp, Sparkles, Flame, Target, Droplets, Pill, Clock, Loader2, ListOrdered, Trophy, Link2, Unlink2, SlidersHorizontal, Timer, Footprints } from "lucide-react";
 import { EjercicioSelector } from "./EjercicioSelector";
 import { GRUPO_LABELS, normalizeMuscleGroup } from "../../lib/constants";
 import { ConfirmModal } from "../ui/ConfirmModal";
@@ -45,7 +45,7 @@ import {
   computeSupersetMetadata,
   formatRestLabel,
 } from "../../utils/routineHelpers";
-import { formatShortName } from "../../utils/helpers";
+import { formatShortName, getCurrentCycleWeekInfo } from "../../utils/helpers";
 import { useBrand } from "../BrandContext";
 import { useBackButton } from "../../lib/backButtonHandler";
 import { CachedImage } from "../../lib/mediaCache";
@@ -158,7 +158,7 @@ const parseCycleData = (cycle, fallbackServicios = { nutricion: true, entrenamie
   return { nombreBase, semanas, dias, servicios, enfoque };
 };
 
-export function ProgramarCliente({ clientes, selected, setSelected, onBackToList, onEditClient = null, setMsg, biblioteca, isMiPlan, profileId, templateWorkspace = null }) {
+export function ProgramarCliente({ clientes, selected, setSelected, onBackToList, onEditClient = null, setMsg, biblioteca, isMiPlan, miPlanEyebrow = "Mi Seguimiento", profileId, templateWorkspace = null }) {
   const brand = useBrand();
   const isTemplateMode = Boolean(templateWorkspace);
   const templateType = templateWorkspace?.type || "nutri";
@@ -5377,9 +5377,43 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
   const sexoStr = rawSexo ? (normalizeSexo(rawSexo) === "M" ? "Masculino" : "Femenino") : null;
   const pesoStr = latestMetrica?.peso ? `${latestMetrica.peso} kg` : (selected?.peso ? `${selected.peso} kg` : null);
 
+  // Metadatos reales del ciclo seleccionado (Punto 2: fechas, vigencia, enfoque y pasos)
+  const selectedCycleMeta = useMemo(() => {
+    if (!cicloSel) return null;
+    const parsed = parseCycleData(cicloSel, serviciosActivos);
+    const startStr = cicloSel.fecha_inicio || (cicloSel.created_at ? String(cicloSel.created_at).slice(0, 10) : "");
+    const endStr = startStr ? addDaysToDate(startStr, Math.max(1, parsed.dias || parsed.semanas * 7) - 1) : "";
+    const weekInfo = startStr ? getCurrentCycleWeekInfo(startStr) : null;
+    const totalWeeks = Math.max(1, parsed.semanas || 4);
+    let statusLabel = null;
+    let statusTone = "neutral";
+    if (weekInfo) {
+      if (weekInfo.isFuture) {
+        statusLabel = "Inicia pronto";
+        statusTone = "blue";
+      } else if (weekInfo.currentCycleWeek > totalWeeks) {
+        statusLabel = "Finalizado";
+        statusTone = "amber";
+      } else {
+        statusLabel = `Semana ${weekInfo.currentCycleWeek} de ${totalWeeks}`;
+        statusTone = "emerald";
+      }
+    }
+    const stepGoal = evalCycleStepGoal || cycleRoutineStepGoal || null;
+    return {
+      nombreBase: parsed.nombreBase,
+      enfoque: parsed.enfoque,
+      startStr,
+      endStr,
+      statusLabel,
+      statusTone,
+      stepGoal,
+    };
+  }, [cicloSel, serviciosActivos, evalCycleStepGoal, cycleRoutineStepGoal]);
+
   return (
     <div className="w-full flex-1 flex flex-col pb-28 md:pb-8">
-      {/* ── Cabecera Taller de Plantilla Personal vs Cabecera cliente / Mi Plan ── */}
+      {/* ── Cabecera Taller de Plantilla Personal vs Cabecera Mi Plan Unificada vs Cabecera Paciente ── */}
       {isTemplateMode ? (
         <div className="mb-0 md:mb-4 bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] p-3.5 sm:p-5 shadow-none md:shadow-sm">
           <div className="flex flex-col md:flex-row md:items-end gap-3">
@@ -5435,6 +5469,380 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               />
             </div>
           </div>
+        </div>
+      ) : isMiPlan ? (
+        /* ── CABECERA BLANCA UNIFICADA PARA MI PLAN (ESTÁNDAR FLUX 42px) ── */
+        <div className="px-4 md:px-8 pt-3 pb-3 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] space-y-3 md:space-y-4">
+          {/* Fila 1: Título + Datos demográficos + Botón único Expediente */}
+          <div className="flex items-start sm:items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
+                {miPlanEyebrow}
+              </p>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] leading-tight" style={{ fontFamily: "DM Sans" }}>
+                  Mi Plan
+                </h1>
+                <div className="hidden md:flex items-center gap-1.5 flex-wrap">
+                  {edadStr && (
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
+                      {edadStr}
+                    </span>
+                  )}
+                  {sexoStr && (
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
+                      {sexoStr}
+                    </span>
+                  )}
+                  {pesoStr && (
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                      {pesoStr}
+                    </span>
+                  )}
+                  {selected?.objetivo && selected.objetivo !== "Mi entrenamiento personal" && (
+                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-50/70 text-[var(--brand-primary)] truncate max-w-[220px]" title={selected.objetivo}>
+                      {selected.objetivo}
+                    </span>
+                  )}
+                </div>
+              </div>
+              {/* Pills demográficos compactos en móvil (1 línea) */}
+              {(edadStr || sexoStr || pesoStr) && (
+                <div className="flex md:hidden items-center gap-1.5 flex-wrap mt-1">
+                  {edadStr && (
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
+                      {edadStr}
+                    </span>
+                  )}
+                  {sexoStr && (
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
+                      {sexoStr}
+                    </span>
+                  )}
+                  {pesoStr && (
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                      {pesoStr}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowExpediente(true)}
+              className="h-[36px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+              title="Abrir Expediente Clínico Integral"
+            >
+              <ClipboardList className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
+              <span>Expediente</span>
+              {clinicalRec?.solicitud_activa && (
+                <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" title="Solicitud activa de llenado" />
+              )}
+            </button>
+          </div>
+
+          {/* Fila 2: Selector de Mis Planes integrado + Metadatos reales (Punto 2) + Botones separados (Punto 4) */}
+          <div className="pt-2.5 md:pt-3 border-t border-[#F0F4FA] space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-[#6B7A8D] uppercase tracking-wider">
+                Mis Planes
+              </span>
+              <div className="flex items-center gap-1.5">
+                {ciclos.filter(c => !c.activo).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPastCycles(p => !p)}
+                    className="h-[34px] md:h-[38px] px-2.5 md:px-3 flex items-center justify-center gap-1 border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#6B7A8D] hover:bg-gray-50 transition-colors cursor-pointer"
+                    title="Ver planes anteriores"
+                  >
+                    <span className="hidden sm:inline">Anteriores ({ciclos.filter(c => !c.activo).length})</span>
+                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showPastCycles ? "rotate-180" : ""}`} />
+                  </button>
+                )}
+                {/* Punto 4: botón de nuevo plan con etiqueta clara también en móvil */}
+                <button
+                  type="button"
+                  onClick={openCreatePlan}
+                  className="h-[34px] md:h-[38px] px-3 text-xs flex items-center justify-center gap-1 rounded-xl border border-[var(--brand-primary)] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/5 transition-colors font-bold cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5 shrink-0" />
+                  <span className="sm:hidden">{ciclos.length === 0 ? "Nuevo" : "Siguiente"}</span>
+                  <span className="hidden sm:inline">{ciclos.length === 0 ? "Crear Primer Plan" : "Siguiente Plan"}</span>
+                </button>
+              </div>
+            </div>
+
+            {ciclos.length === 0 ? (
+              <div className="text-center py-6 px-4 text-[#6B7A8D] text-xs sm:text-[13px] border-2 border-dashed border-[#E2E8F0] rounded-2xl bg-gray-50/50 flex flex-col items-center justify-center gap-2.5">
+                <div className="w-10 h-10 rounded-full bg-blue-50 text-[var(--brand-primary)] flex items-center justify-center">
+                  <Calendar className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="font-semibold text-[#0B1929] text-sm">Aún no tienes un plan activo</p>
+                  <p className="text-[#6B7A8D] mt-0.5">Crea tu primer plan para configurar tus metas, alimentación y rutina.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openCreatePlan}
+                  className="mt-1 h-[38px] px-4 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-bold hover:opacity-90 shadow-sm transition-opacity flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Crear Primer Plan</span>
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Punto 4 (aislado/reversible): Ciclos activos con botones Editar/Eliminar separados */}
+                  {ciclos.filter(c => c.activo).map(c => (
+                    <div key={c.id} className="flex items-center gap-1.5 w-full sm:w-auto flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => { setCicloSel(c); setShowPastCycles(false); }}
+                        className={`flex-1 sm:flex-initial min-w-0 h-[38px] flex items-center gap-2 px-3.5 rounded-xl text-[13px] transition-colors border cursor-pointer ${
+                          cicloSel?.id === c.id
+                            ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] font-bold shadow-2xs"
+                            : "bg-[#0B1929]/5 border-[#E2E8F0] text-[var(--brand-primary)] hover:bg-[#0B1929]/10 font-medium"
+                        }`}
+                      >
+                        <span className="truncate">{c.nombre.split("|")[0]}</span>
+                        <span className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${cicloSel?.id === c.id ? "bg-white" : "bg-green-400"}`} />
+                      </button>
+                      {cicloSel?.id === c.id && !isReadOnly && (
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); openEditPlan(c); }}
+                          title="Editar este plan"
+                          className="w-[38px] h-[38px] rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      {cicloSel?.id === c.id && (
+                        <button
+                          type="button"
+                          onClick={(e) => eliminarCiclo(c, e)}
+                          title="Eliminar este plan"
+                          className="w-[38px] h-[38px] rounded-xl border border-[#E2E8F0] bg-white hover:bg-rose-50 text-[#6B7A8D] hover:text-rose-600 hover:border-rose-200 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+
+                  {/* Ciclos pasados (Acordeón) */}
+                  {ciclos.filter(c => !c.activo).length > 0 && showPastCycles && (
+                    isEstandar ? (
+                      <div
+                        onClick={() => openPaywall("historial")}
+                        className="flex items-center px-4 h-[38px] text-[13px] border border-[#E2E8F0] rounded-xl bg-gray-50/50 relative overflow-hidden min-w-[200px] cursor-pointer hover:bg-slate-100 transition-all"
+                        title="Desbloquear historial de ciclos con FLUX Pro"
+                      >
+                        <div className="absolute inset-0 backdrop-blur-[2px] bg-white/60 z-10 flex flex-col items-center justify-center p-1.5 text-center">
+                          <span className="font-bold text-[#0B1929] text-xs flex items-center gap-1">
+                            <Lock className="w-3 h-3 text-amber-600" /> Historial Bloqueado
+                          </span>
+                        </div>
+                        <div className="opacity-30 blur-[1px] flex gap-2">
+                          <div className="w-20 h-4 bg-gray-300 rounded"></div>
+                          <div className="w-16 h-4 bg-gray-300 rounded"></div>
+                        </div>
+                      </div>
+                    ) : (
+                      ciclos.filter(c => !c.activo).map(c => (
+                        <div key={c.id} className="flex items-center gap-1.5 flex-shrink-0 animate-in fade-in slide-in-from-left-2">
+                          <button
+                            type="button"
+                            onClick={() => setCicloSel(c)}
+                            className={`h-[38px] flex items-center px-3.5 rounded-xl text-[13px] transition-colors border cursor-pointer ${
+                              cicloSel?.id === c.id
+                                ? "bg-[#6B7A8D] text-white border-[#6B7A8D] font-bold"
+                                : "bg-transparent text-[#6B7A8D] border-[#E2E8F0] font-medium hover:bg-gray-50"
+                            }`}
+                          >
+                            {c.nombre.split("|")[0]}
+                          </button>
+                          {cicloSel?.id === c.id && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); openEditPlan(c); }}
+                                title="Editar este plan"
+                                className="w-[38px] h-[38px] rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#6B7A8D] hover:text-[#0B1929] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => eliminarCiclo(c, e)}
+                                title="Eliminar este plan"
+                                className="w-[38px] h-[38px] rounded-xl border border-[#E2E8F0] bg-white hover:bg-rose-50 text-[#6B7A8D] hover:text-rose-600 hover:border-rose-200 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      ))
+                    )
+                  )}
+                </div>
+
+                {/* Punto 2: Tira discreta de metadatos reales del plan seleccionado */}
+                {selectedCycleMeta && (
+                  <div className="flex items-center gap-2 flex-wrap text-[11px] text-[#6B7A8D] pt-0.5">
+                    {selectedCycleMeta.statusLabel && (
+                      <span
+                        className={`font-bold px-2 py-0.5 rounded-md border whitespace-nowrap ${
+                          selectedCycleMeta.statusTone === "emerald"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
+                            : selectedCycleMeta.statusTone === "amber"
+                            ? "bg-amber-50 text-amber-700 border-amber-200/80"
+                            : "bg-blue-50 text-[var(--brand-primary)] border-blue-200/80"
+                        }`}
+                      >
+                        {selectedCycleMeta.statusLabel}
+                      </span>
+                    )}
+                    {selectedCycleMeta.startStr && selectedCycleMeta.endStr && (
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                        <Calendar className="w-3 h-3 text-[#94A3B8]" />
+                        {fmtDate(selectedCycleMeta.startStr)} – {fmtDate(selectedCycleMeta.endStr)}
+                      </span>
+                    )}
+                    {selectedCycleMeta.enfoque && (
+                      <span className="inline-flex items-center gap-1 font-medium text-[#0B1929] bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 rounded-md truncate max-w-[200px]">
+                        <Target className="w-3 h-3 text-[var(--brand-primary)] shrink-0" />
+                        <span className="truncate">{selectedCycleMeta.enfoque}</span>
+                      </span>
+                    )}
+                    {selectedCycleMeta.stepGoal && (
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                        <Footprints className="w-3 h-3 text-[var(--brand-primary)]" />
+                        <span>{selectedCycleMeta.stepGoal.toLocaleString()} pasos/día</span>
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {cicloSel && !cicloSel.activo && (
+                  <div className="mt-1 text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 px-3 py-2 rounded-xl flex items-center gap-2">
+                    <Lock className="w-[14px] h-[14px] shrink-0" />
+                    <span>
+                      Est&aacute;s viendo el historial de <strong className="text-[#0B1929]">{cicloSel.nombre.split("|")[0]}</strong>. Solo lectura — el plan activo es el resaltado.
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Fila 3: Switch principal anclado (Evaluación | Nutrición | Rutina) + Escritorio inline Programar/Tracking + Acceso rápido */}
+          {ciclos.length > 0 && (
+            <div className="pt-1 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+              <div className="grid grid-cols-3 sm:inline-flex gap-1 bg-[#F0F4FA] rounded-xl p-1 h-[42px] w-full sm:w-max">
+                {[
+                  { k: "progreso", ic: <BarChart2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />, lb: "Evaluación" },
+                  ...(serviciosActivos.nutricion ? [{ k: "nutri", ic: <Utensils className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />, lb: "Nutrición" }] : []),
+                  ...(serviciosActivos.entrenamiento ? [{ k: "deporte", ic: <Dumbbell className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />, lb: "Rutina" }] : []),
+                ].map(({ k, ic, lb }) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setSubtab(k)}
+                    className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer ${
+                      subtab === k
+                        ? "bg-white shadow-sm text-[var(--brand-primary)] font-bold"
+                        : "text-[#6B7A8D] hover:text-[#0B1929] font-medium"
+                    }`}
+                  >
+                    {ic} <span>{lb}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Escritorio: Programar | Tracking inline + Acceso rápido a ejecutar (Puntos 3 y 5) */}
+              {subtab === "nutri" && (
+                <div className="hidden md:flex items-center gap-2 shrink-0">
+                  <div className="inline-flex gap-1 bg-[#F0F4FA] rounded-xl p-1 h-[42px]">
+                    <button
+                      type="button"
+                      onClick={() => setNutriView("programar")}
+                      className={`flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        nutriView === "programar"
+                          ? "bg-white shadow-sm text-[var(--brand-primary)]"
+                          : "text-[#6B7A8D] hover:text-[#0B1929]"
+                      }`}
+                    >
+                      <Utensils className="w-3.5 h-3.5" /> Programar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNutriView("tracking")}
+                      className={`flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        nutriView === "tracking"
+                          ? "bg-white shadow-sm text-[var(--brand-primary)]"
+                          : "text-[#6B7A8D] hover:text-[#0B1929]"
+                      }`}
+                    >
+                      <Activity className="w-3.5 h-3.5" /> Tracking
+                    </button>
+                  </div>
+                  {dias.length > 0 && serviciosActivos.nutricion && (
+                    <button
+                      type="button"
+                      onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "nutricion" } }))}
+                      className="h-[42px] px-3.5 rounded-xl text-xs font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <span>Ir a mi dieta</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {subtab === "deporte" && (
+                <div className="hidden md:flex items-center gap-2 shrink-0">
+                  <div className="inline-flex gap-1 bg-[#F0F4FA] rounded-xl p-1 h-[42px]">
+                    <button
+                      type="button"
+                      onClick={() => setEntrenoView("programar")}
+                      className={`flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        entrenoView === "programar"
+                          ? "bg-white shadow-sm text-[var(--brand-primary)]"
+                          : "text-[#6B7A8D] hover:text-[#0B1929]"
+                      }`}
+                    >
+                      <Dumbbell className="w-3.5 h-3.5" /> Programar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEntrenoView("tracking")}
+                      className={`flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        entrenoView === "tracking"
+                          ? "bg-white shadow-sm text-[var(--brand-primary)]"
+                          : "text-[#6B7A8D] hover:text-[#0B1929]"
+                      }`}
+                    >
+                      <Activity className="w-3.5 h-3.5" /> Tracking
+                    </button>
+                  </div>
+                  {rutinas.length > 0 && serviciosActivos.entrenamiento && (
+                    <button
+                      type="button"
+                      onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "entrenamiento" } }))}
+                      className="h-[42px] px-3.5 rounded-xl text-xs font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <span>Ir a entrenar</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : (
       <>
@@ -5552,9 +5960,6 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                       </a>
                     </span>
                   )}
-                  {isMiPlan && (
-                    <span className="text-[#9BA5B0] font-medium">Gestión de objetivos y planificación personal</span>
-                  )}
                 </div>
               </div>
 
@@ -5584,19 +5989,17 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
             </div>
           </div>
 
-          {/* Acciones (Histórico y Expediente): En móvil abajo del correo (solo para pacientes; en Mi Plan móvil ya se muestra arriba a la derecha), en computadora a la derecha de la cabecera */}
-          <div className={`items-center gap-2 pt-1 md:pt-0 shrink-0 ${isMiPlan ? "hidden sm:flex" : "flex"}`}>
-            {!isMiPlan && (
-              <button
-                type="button"
-                onClick={() => setShowHistorico(true)}
-                className="flex-1 md:flex-initial flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl text-xs font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer"
-                title="Abrir progreso histórico plan a plan en pantalla completa"
-              >
-                <TrendingUp className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
-                <span>Histórico</span>
-              </button>
-            )}
+          {/* Acciones (Histórico y Expediente) */}
+          <div className="flex items-center gap-2 pt-1 md:pt-0 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowHistorico(true)}
+              className="flex-1 md:flex-initial flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl text-xs font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer"
+              title="Abrir progreso histórico plan a plan en pantalla completa"
+            >
+              <TrendingUp className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+              <span>Histórico</span>
+            </button>
 
             <button
               type="button"
@@ -5615,7 +6018,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         </div>
       </div>
 
-      {/* ── Resumen Clínico Inteligente IA ── */}
+      {/* ── Resumen Clínico Inteligente IA (Solo vista paciente; en Mi Plan vive dentro de Evaluación) ── */}
       {(clinicalRec?.anamnesis_completada || hasAnamnesisData(clinicalRec?.anamnesis)) && (
         <ClinicalAiSummaryCard
           cliente={selected}
@@ -5624,10 +6027,10 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         />
       )}
 
-      {/* ── Selector de Ciclos ── */}
+      {/* ── Selector de Ciclos (Vista Paciente) ── */}
       <div className="mb-2.5 md:mb-5 bg-white rounded-none md:rounded-xl border-0 md:border border-[#E2E8F0] px-3 py-1.5 sm:px-4 sm:py-3.5 md:p-4 shadow-none md:shadow-sm">
         <div className="flex items-center justify-between gap-2 mb-1.5 sm:mb-3">
-          <span className="text-xs sm:text-[13px] font-bold text-[#0B1929] uppercase tracking-[0.8px]">{isMiPlan ? "Mis Planes" : "Planes del Paciente"}</span>
+          <span className="text-xs sm:text-[13px] font-bold text-[#0B1929] uppercase tracking-[0.8px]">Planes del Paciente</span>
           <div className="flex items-center gap-1.5 sm:gap-2">
             {ciclos.filter(c => !c.activo).length > 0 && (
               <button
@@ -5774,9 +6177,9 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
 
       {/* ── Solo mostrar herramientas inferiores si existe al menos un plan creado (o estamos en Taller de Plantillas) ── */}
       {(ciclos.length > 0 || isTemplateMode) && (
-        <>
-      {/* ── Sub-tabs ── */}
-      {!isTemplateMode && (
+        <div className={isMiPlan && !isTemplateMode ? "flex-1 w-full min-w-0 p-0 md:p-8" : ""}>
+      {/* ── Sub-tabs (Solo vista paciente; en Mi Plan ya vive dentro de la cabecera blanca unificada) ── */}
+      {!isTemplateMode && !isMiPlan && (
       <div className="flex gap-1 mb-3.5 md:mb-4 mx-3 md:mx-0 bg-[#F0F4FA] rounded-xl p-1 w-[calc(100%-1.5rem)] sm:w-max overflow-x-auto scroll-hide">
         {[
           { k:"progreso", ic: <BarChart2 className="w-4 h-4 shrink-0"/>, lb:"Evaluación" },
@@ -5805,32 +6208,69 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
           <div>
             {/* Sub-pestañas: Programar vs Tracking */}
             {!isTemplateMode && (
-            <div className="flex gap-1 mb-3.5 md:mb-4 mx-3 md:mx-0 bg-[#F0F4FA] rounded-xl p-1 w-[calc(100%-1.5rem)] sm:w-max">
-              <button
-                type="button"
-                onClick={() => setNutriView("programar")}
-                className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-[13px] whitespace-nowrap transition-all flex-1 sm:flex-none cursor-pointer ${
-                  nutriView === "programar"
-                    ? "bg-white shadow-sm text-[var(--brand-primary)] font-bold border border-transparent"
-                    : "text-[#6B7A8D] hover:text-[#0B1929] border border-transparent"
-                }`}
-              >
-                <Utensils className="w-3.5 h-3.5" />
-                <span>Programar</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setNutriView("tracking")}
-                className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-[13px] whitespace-nowrap transition-all flex-1 sm:flex-none cursor-pointer ${
-                  nutriView === "tracking"
-                    ? "bg-white shadow-sm text-[var(--brand-primary)] font-bold border border-transparent"
-                    : "text-[#6B7A8D] hover:text-[#0B1929] border border-transparent"
-                }`}
-              >
-                <Activity className="w-3.5 h-3.5" />
-                <span>Tracking</span>
-              </button>
-            </div>
+              isMiPlan ? (
+                /* Móvil Mi Plan: barra contextual compacta (en escritorio vive en la cabecera blanca) */
+                <div className="md:hidden flex items-center justify-between gap-2 px-4 py-2 bg-white border-t border-b border-[#E2E8F0] mb-2">
+                  <button
+                    type="button"
+                    onClick={() => setNutriView(v => v === "programar" ? "tracking" : "programar")}
+                    className={`h-[32px] px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                      nutriView === "tracking"
+                        ? "bg-[var(--brand-primary)] text-white shadow-2xs"
+                        : "bg-[#F0F4FA] text-[#0B1929]"
+                    }`}
+                  >
+                    {nutriView === "tracking" ? (
+                      <>
+                        <Utensils className="w-3.5 h-3.5" />
+                        <span>Volver al editor</span>
+                      </>
+                    ) : (
+                      <>
+                        <Activity className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                        <span>Ver adherencia</span>
+                      </>
+                    )}
+                  </button>
+                  {dias.length > 0 && serviciosActivos.nutricion && (
+                    <button
+                      type="button"
+                      onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "nutricion" } }))}
+                      className="h-[32px] px-3 rounded-lg text-xs font-bold border border-[#E2E8F0] bg-white text-[#0B1929] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>Ir a dieta</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex gap-1 mb-3.5 md:mb-4 mx-3 md:mx-0 bg-[#F0F4FA] rounded-xl p-1 w-[calc(100%-1.5rem)] sm:w-max">
+                  <button
+                    type="button"
+                    onClick={() => setNutriView("programar")}
+                    className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-[13px] whitespace-nowrap transition-all flex-1 sm:flex-none cursor-pointer ${
+                      nutriView === "programar"
+                        ? "bg-white shadow-sm text-[var(--brand-primary)] font-bold border border-transparent"
+                        : "text-[#6B7A8D] hover:text-[#0B1929] border border-transparent"
+                    }`}
+                  >
+                    <Utensils className="w-3.5 h-3.5" />
+                    <span>Programar</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNutriView("tracking")}
+                    className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-[13px] whitespace-nowrap transition-all flex-1 sm:flex-none cursor-pointer ${
+                      nutriView === "tracking"
+                        ? "bg-white shadow-sm text-[var(--brand-primary)] font-bold border border-transparent"
+                        : "text-[#6B7A8D] hover:text-[#0B1929] border border-transparent"
+                    }`}
+                  >
+                    <Activity className="w-3.5 h-3.5" />
+                    <span>Tracking</span>
+                  </button>
+                </div>
+              )
             )}
 
             <div className={isTemplateMode || nutriView === "programar" ? "" : "hidden"}>
@@ -6722,32 +7162,69 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
       <div>
         {/* Sub-pestañas: Programar vs Tracking */}
         {!isTemplateMode && (
-        <div className="flex gap-1 mb-3.5 md:mb-4 mx-3 md:mx-0 bg-[#F0F4FA] rounded-xl p-1 w-[calc(100%-1.5rem)] sm:w-max">
-          <button
-            type="button"
-            onClick={() => setEntrenoView("programar")}
-            className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-[13px] whitespace-nowrap transition-all flex-1 sm:flex-none cursor-pointer ${
-              entrenoView === "programar"
-                ? "bg-white shadow-sm text-[var(--brand-primary)] font-bold border border-transparent"
-                : "text-[#6B7A8D] hover:text-[#0B1929] border border-transparent"
-            }`}
-          >
-            <Dumbbell className="w-3.5 h-3.5" />
-            <span>Programar</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setEntrenoView("tracking")}
-            className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-[13px] whitespace-nowrap transition-all flex-1 sm:flex-none cursor-pointer ${
-              entrenoView === "tracking"
-                ? "bg-white shadow-sm text-[var(--brand-primary)] font-bold border border-transparent"
-                : "text-[#6B7A8D] hover:text-[#0B1929] border border-transparent"
-            }`}
-          >
-            <Activity className="w-3.5 h-3.5" />
-            <span>Tracking</span>
-          </button>
-        </div>
+          isMiPlan ? (
+            /* Móvil Mi Plan: barra contextual compacta (en escritorio vive en la cabecera blanca) */
+            <div className="md:hidden flex items-center justify-between gap-2 px-4 py-2 bg-white border-t border-b border-[#E2E8F0] mb-2">
+              <button
+                type="button"
+                onClick={() => setEntrenoView(v => v === "programar" ? "tracking" : "programar")}
+                className={`h-[32px] px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                  entrenoView === "tracking"
+                    ? "bg-[var(--brand-primary)] text-white shadow-2xs"
+                    : "bg-[#F0F4FA] text-[#0B1929]"
+                }`}
+              >
+                {entrenoView === "tracking" ? (
+                  <>
+                    <Dumbbell className="w-3.5 h-3.5" />
+                    <span>Volver al editor</span>
+                  </>
+                ) : (
+                  <>
+                    <Activity className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                    <span>Ver adherencia</span>
+                  </>
+                )}
+              </button>
+              {rutinas.length > 0 && serviciosActivos.entrenamiento && (
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "entrenamiento" } }))}
+                  className="h-[32px] px-3 rounded-lg text-xs font-bold border border-[#E2E8F0] bg-white text-[#0B1929] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Entrenar</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="flex gap-1 mb-3.5 md:mb-4 mx-3 md:mx-0 bg-[#F0F4FA] rounded-xl p-1 w-[calc(100%-1.5rem)] sm:w-max">
+              <button
+                type="button"
+                onClick={() => setEntrenoView("programar")}
+                className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-[13px] whitespace-nowrap transition-all flex-1 sm:flex-none cursor-pointer ${
+                  entrenoView === "programar"
+                    ? "bg-white shadow-sm text-[var(--brand-primary)] font-bold border border-transparent"
+                    : "text-[#6B7A8D] hover:text-[#0B1929] border border-transparent"
+                }`}
+              >
+                <Dumbbell className="w-3.5 h-3.5" />
+                <span>Programar</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setEntrenoView("tracking")}
+                className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-[13px] whitespace-nowrap transition-all flex-1 sm:flex-none cursor-pointer ${
+                  entrenoView === "tracking"
+                    ? "bg-white shadow-sm text-[var(--brand-primary)] font-bold border border-transparent"
+                    : "text-[#6B7A8D] hover:text-[#0B1929] border border-transparent"
+                }`}
+              >
+                <Activity className="w-3.5 h-3.5" />
+                <span>Tracking</span>
+              </button>
+            </div>
+          )
         )}
 
         <div className={isTemplateMode || entrenoView === "programar" ? "" : "hidden"}>
@@ -7161,23 +7638,33 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     )}
 
     {subtab === "progreso" && (
-      <Suspense fallback={<ListSkeleton rows={4} />}>
-        <ProgresoCliente
-          key={`eval_${selected?.id || "sel"}`}
-          selected={selected}
-          setMsg={setMsg}
-          isMiPlan={isMiPlan}
-          mode="evaluaciones"
-          cicloActivo={cicloSel}
-          initialRutinas={rutinas}
-          initialNutriDias={dias}
-          isReadOnly={isReadOnly}
-          onOpenCreatePlan={openCreatePlan}
-        />
-      </Suspense>
+      <div className="space-y-0 md:space-y-4">
+        {/* Punto 6: Resumen Clínico Inteligente IA dentro de Evaluación en Mi Plan */}
+        {isMiPlan && (clinicalRec?.anamnesis_completada || hasAnamnesisData(clinicalRec?.anamnesis)) && (
+          <ClinicalAiSummaryCard
+            cliente={selected}
+            clinicalRec={clinicalRec}
+            onRecordUpdated={(rec) => setClinicalRec(rec)}
+          />
+        )}
+        <Suspense fallback={<ListSkeleton rows={4} />}>
+          <ProgresoCliente
+            key={`eval_${selected?.id || "sel"}`}
+            selected={selected}
+            setMsg={setMsg}
+            isMiPlan={isMiPlan}
+            mode="evaluaciones"
+            cicloActivo={cicloSel}
+            initialRutinas={rutinas}
+            initialNutriDias={dias}
+            isReadOnly={isReadOnly}
+            onOpenCreatePlan={openCreatePlan}
+          />
+        </Suspense>
+      </div>
     )}
       </>}
-        </>
+        </div>
       )}
 
       {/* ── Modal Inteligente de Plan (Crear y Editar) ── */}
