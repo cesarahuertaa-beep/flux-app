@@ -26,6 +26,7 @@ import {
   averageSteps,
   suggestFafWithSteps,
   DEFAULT_STEP_GOAL,
+  extractCycleStepGoal,
 } from "../../lib/steps";
 import { createPortal } from "react-dom";
 import { dbPeek, dbGet, dbGetFresh, updateQueryCache, invalidateCache, dbPost, dbPatch, dbUpsert, dbDel, storageUpload, storageDelete } from "../../lib/supabase";
@@ -1618,7 +1619,8 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
     base.eval_faf = String(calculatedFaf || 1.375);
     base.eval_faf_notas = "";
     base.eval_semanas_objetivo = String(cycleInfo.semanas || 4);
-    base.eval_meta_pasos = String(DEFAULT_STEP_GOAL);
+    const cycleRoutineGoal = extractCycleStepGoal(cicloActivo);
+    base.eval_meta_pasos = String(cycleRoutineGoal || DEFAULT_STEP_GOAL);
 
     const latestPrev = (allLinkedMetricas && allLinkedMetricas[0]) || (metricas && metricas[0]) || null;
     if (latestPrev?.estatura) {
@@ -1637,10 +1639,8 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
       base.aversiones_alimentos = latestPrev.aversiones_alimentos;
     }
 
-    if (latestPrev) {
-      if (latestPrev.eval_meta_pasos) {
-        base.eval_meta_pasos = String(latestPrev.eval_meta_pasos);
-      }
+    if (!cycleRoutineGoal && latestPrev?.eval_meta_pasos) {
+      base.eval_meta_pasos = String(latestPrev.eval_meta_pasos);
     }
 
     const clin = clinicalRec || peekClinicalRecord(selected?.id);
@@ -2870,7 +2870,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
       filled.eval_semanas_objetivo = String(cycleInfo.semanas || 4);
     }
     if (!filled.eval_meta_pasos) {
-      filled.eval_meta_pasos = String(DEFAULT_STEP_GOAL);
+      filled.eval_meta_pasos = String(extractCycleStepGoal(cicloActivo) || DEFAULT_STEP_GOAL);
     }
 
     // 3. Cruzar check-in del expediente clínico si faltaban observaciones o escalas

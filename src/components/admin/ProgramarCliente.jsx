@@ -17,7 +17,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { SortableItem } from "../SortableItem";
-import { RefreshCw, ChevronDown, Trash2, Calendar, Activity, CheckCircle2, AlertCircle, ShieldAlert, AlertTriangle, Save, Edit2, Plus, Search, FileText, Download, Lock, X, Utensils, Dumbbell, BarChart2, Camera, Image as ImageIcon, Bookmark, Calculator, ArrowLeft, ArrowUp, User, Check, ClipboardList, RotateCcw, MessageCircle, Copy, TrendingUp, Sparkles, Flame, Target, Droplets, Pill, Clock, Loader2, ListOrdered, Trophy, Link2, Unlink2, SlidersHorizontal, Timer } from "lucide-react";
+import { RefreshCw, ChevronDown, Trash2, Calendar, Activity, CheckCircle2, AlertCircle, ShieldAlert, AlertTriangle, Save, Edit2, Plus, Search, FileText, Download, Lock, X, Utensils, Dumbbell, BarChart2, Camera, Image as ImageIcon, Bookmark, Calculator, ArrowLeft, ArrowUp, User, Check, ClipboardList, RotateCcw, MessageCircle, Copy, TrendingUp, Sparkles, Flame, Target, Droplets, Pill, Clock, Loader2, ListOrdered, Trophy, Link2, Unlink2, SlidersHorizontal, Timer, Footprints } from "lucide-react";
 import { EjercicioSelector } from "./EjercicioSelector";
 import { GRUPO_LABELS, normalizeMuscleGroup } from "../../lib/constants";
 import { ConfirmModal } from "../ui/ConfirmModal";
@@ -50,6 +50,7 @@ import { useBrand } from "../BrandContext";
 import { useBackButton } from "../../lib/backButtonHandler";
 import { CachedImage } from "../../lib/mediaCache";
 import { calcEdadFromBirthdate, normalizeSexo, enrichMetrica, linkMetricasToCiclos, generateSmartMacroPrescription, generateSmartTrainingPrescription } from "../../lib/bodyComposition";
+import { extractCycleStepGoal, withCycleStepGoal, DEFAULT_STEP_GOAL } from "../../lib/steps";
 import { peekClinicalRecord, fetchClinicalRecord, saveClinicalRecord, hasAnamnesisData, EMPTY_ANAMNESIS } from "../../lib/clinicalRecord";
 import { parseMealOptions, parseMealOptionsStructured, formatMealOptions, formatMealOptionsKeepSmae, parseDiaMetadata, formatDiaMetadata } from "../../lib/mealOptions";
 import { SMAE_GROUPS, SMAE_GROUPS_MAP, SMAE_FOODS_BY_GROUP, calculateSmaeTotals, autoDistributeSmaeFromMacros, serializeSmaeMap, parseSmaeString, formatScaledSmaePortion, estimateMealSmaeMap, estimateDaySmaeUsage, suggestMealSmaeSplit, extractSmaeMapFromMealText, embedSmaeMapInMealText, embedMealIngredientsInText, extractMealIngredientsFromText } from "../../lib/smaeData";
@@ -1133,6 +1134,51 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     }
     return null;
   }, [allMetricas, ciclos, cicloSel?.id]);
+
+  // Meta de pasos diarios del plan actual: prioridad a evaluación activa del ciclo; si no existe, espejo editable en la rutina del ciclo
+  const evalCycleStepGoal = useMemo(() => {
+    const v = Number(cycleMetrica?.eval_meta_pasos);
+    return v > 0 ? Math.round(v) : null;
+  }, [cycleMetrica]);
+
+  const cycleRoutineStepGoal = useMemo(
+    () => extractCycleStepGoal(cicloSel),
+    [cicloSel]
+  );
+
+  const [routineStepGoalDraft, setRoutineStepGoalDraft] = useState("");
+
+  useEffect(() => {
+    if (evalCycleStepGoal) {
+      setRoutineStepGoalDraft(String(evalCycleStepGoal));
+    } else if (cycleRoutineStepGoal) {
+      setRoutineStepGoalDraft(String(cycleRoutineStepGoal));
+    } else {
+      setRoutineStepGoalDraft("");
+    }
+  }, [showRutinaModal, cicloSel?.id, evalCycleStepGoal, cycleRoutineStepGoal]);
+
+  const saveCycleRoutineStepGoal = useCallback(async (rawVal) => {
+    if (isTemplateMode || isReadOnly || evalCycleStepGoal || !cicloSel?.id || !selected?.id) return;
+    const trimmed = String(rawVal ?? "").trim();
+    const parsed = trimmed === "" ? null : Math.max(1000, Math.min(100000, Math.round(Number(trimmed) || 0)));
+    const prevGoal = extractCycleStepGoal(cicloSel);
+    if (parsed === prevGoal) return;
+    const nextNombre = withCycleStepGoal(cicloSel.nombre, parsed);
+    const updatedCycle = { ...cicloSel, nombre: nextNombre };
+    setCiclos(prev => prev.map(c => (c.id === updatedCycle.id ? updatedCycle : c)));
+    setCicloSel(updatedCycle);
+    updateQueryCache(`ciclos?cliente_id=eq.${selected.id}&order=created_at.desc`, (old) => {
+      if (!Array.isArray(old)) return [updatedCycle];
+      return old.map(c => (c.id === updatedCycle.id ? updatedCycle : c));
+    });
+    try {
+      await dbPatch(`ciclos?id=eq.${cicloSel.id}`, { nombre: nextNombre });
+      invalidateCache("ciclos");
+    } catch (err) {
+      console.warn("No se pudo guardar meta de pasos del ciclo:", err);
+    }
+  }, [isTemplateMode, isReadOnly, evalCycleStepGoal, cicloSel, selected?.id]);
 
   const smartPrescription = useMemo(() => {
     if (isTemplateMode || !selected) {
@@ -2516,7 +2562,8 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         const existingParts = (editingCycle.nombre || "").split("|");
         const ordinalMatch = existingParts[0].match(/^([^\(]+)/);
         const prefix = ordinalMatch ? ordinalMatch[1].trim() : `${editingCycle.nombre.split(" ")[0] || "1º"} Plan`;
-        const finalName = `${prefix} (${rangeStr})|${planForm.semanas}|${serviciosStr}|${planForm.dias}|${(planForm.enfoque || "").trim()}`;
+        const baseFinalName = `${prefix} (${rangeStr})|${planForm.semanas}|${serviciosStr}|${planForm.dias}|${(planForm.enfoque || "").trim()}`;
+        const finalName = withCycleStepGoal(baseFinalName, extractCycleStepGoal(editingCycle));
 
         await dbPatch(`ciclos?id=eq.${editingCycle.id}`, {
           nombre: finalName,
@@ -4476,6 +4523,10 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     const prevRutinas = rutinas;
     const activeCiclo = cicloSel;
     const dSeleccionados = formSnap.diasSeleccionados || [];
+
+    if (!isTemplateMode && !evalCycleStepGoal && activeCiclo?.id) {
+      saveCycleRoutineStepGoal(routineStepGoalDraft);
+    }
 
     if (isEstandar && !editRutinaSnap) {
       const diasToCreate = dSeleccionados.length > 0 ? dSeleccionados : ["S/D"];
@@ -9525,6 +9576,39 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                       placeholder="Ej. Torso Pesado, Pierna / Glúteo, Empuje..." 
                     />
                   </div>
+
+                  {!isTemplateMode && (
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <label className="text-xs font-semibold text-[#6B7A8D] uppercase tracking-wider flex items-center gap-1.5">
+                          <Footprints className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                          Meta de pasos diarios
+                        </label>
+                        {evalCycleStepGoal && (
+                          <span className="text-[10px] font-bold text-[#6B7A8D] bg-[#F0F4FA] px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <Lock className="w-2.5 h-2.5" />
+                            Evaluación activa
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        type="number"
+                        min="1000"
+                        max="100000"
+                        step="500"
+                        disabled={Boolean(evalCycleStepGoal) || isReadOnly}
+                        value={evalCycleStepGoal ? String(evalCycleStepGoal) : routineStepGoalDraft}
+                        onChange={(e) => setRoutineStepGoalDraft(e.target.value)}
+                        onBlur={() => saveCycleRoutineStepGoal(routineStepGoalDraft)}
+                        placeholder={`Ej. ${DEFAULT_STEP_GOAL}`}
+                        className={`w-full px-3.5 py-2.5 rounded-xl border text-sm transition-colors ${
+                          evalCycleStepGoal || isReadOnly
+                            ? "border-[#E2E8F0] bg-[#F1F5F9] text-[#64748B] font-semibold cursor-not-allowed"
+                            : "border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white text-[#0B1929] font-semibold focus:outline-none focus:border-[var(--brand-primary)]"
+                        }`}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
 

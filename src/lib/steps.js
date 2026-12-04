@@ -9,6 +9,35 @@ import { ACTIVITY_FACTORS } from "./bodyComposition";
 export const DEFAULT_STEP_GOAL = 8000;
 export const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.fluxsport.app";
 
+/** Lee la meta de pasos diarios guardada en la metadata del ciclo (token `pasos:XXXX` en ciclos.nombre). */
+export function extractCycleStepGoal(cycleOrName) {
+  const raw = typeof cycleOrName === "string" ? cycleOrName : cycleOrName?.nombre || "";
+  if (!raw) return null;
+  const parts = String(raw).split("|");
+  for (let i = 5; i < parts.length; i++) {
+    const token = (parts[i] || "").trim();
+    if (token.startsWith("pasos:")) {
+      const n = Number(token.slice(6));
+      if (Number.isFinite(n) && n >= 1000 && n <= 100000) return Math.round(n);
+    }
+  }
+  return null;
+}
+
+/** Escribe o actualiza el token `pasos:XXXX` en ciclos.nombre preservando los campos 0..4. */
+export function withCycleStepGoal(cycleName, goal) {
+  const raw = String(cycleName || "");
+  const parts = raw.split("|");
+  while (parts.length < 5) parts.push("");
+  const base = parts.slice(0, 5);
+  const extras = parts.slice(5).filter((t) => !(t || "").trim().startsWith("pasos:"));
+  const cleanGoal = Number(goal);
+  if (Number.isFinite(cleanGoal) && cleanGoal >= 1000 && cleanGoal <= 100000) {
+    extras.unshift(`pasos:${Math.round(cleanGoal)}`);
+  }
+  return [...base, ...extras].join("|");
+}
+
 export function getStepsPlatform() {
   try {
     const p = Capacitor.getPlatform();

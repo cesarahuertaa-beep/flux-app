@@ -404,6 +404,9 @@ public class MainActivity extends BridgeActivity {
                     FluxStepsHelper.snapshot(getApplicationContext());
                     emitStepsWebEvent("flux:steps-updated", null);
                 }).start();
+                if (!FluxStepsHelper.isIgnoringBatteryOptimizations(getApplicationContext())) {
+                    requestIgnoreBatteryOptimizationsInternal();
+                }
             }
 
             try {
@@ -413,6 +416,22 @@ public class MainActivity extends BridgeActivity {
                 emitStepsWebEvent("flux:steps-permission-result", detail.toString());
             } catch (Exception ignored) {}
         }
+    }
+
+    private void requestIgnoreBatteryOptimizationsInternal() {
+        runOnUiThread(() -> {
+            try {
+                Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+            } catch (Exception e) {
+                try {
+                    Intent fallback = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                    fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(fallback);
+                } catch (Exception ignored) {}
+            }
+        });
     }
 
     public class PlayUpdateBridge {

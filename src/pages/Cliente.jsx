@@ -9,6 +9,7 @@ import { fetchClientExerciseHistoryData } from "../utils/routineHelpers";
 import BloqueadoPaciente from "../components/BloqueadoPaciente";
 import { UtensilsCrossed, Dumbbell, User, CalendarDays, Camera, ShoppingBag, MapPin, Trophy, Activity, ClipboardList, X, Footprints } from "lucide-react";
 import { enrichMetrica } from "../lib/bodyComposition";
+import { extractCycleStepGoal } from "../lib/steps";
 import { ListSkeleton } from "../components/ui/Skeleton";
 
 import { peekClinicalRecord, fetchClinicalRecord } from "../lib/clinicalRecord";
@@ -188,18 +189,26 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
     return withPeso ? parseFloat(withPeso.peso) : null;
   });
   const [metaPasos, setMetaPasos] = useState(() => {
+    const cs = cliente?.id ? dbPeek(`ciclos?cliente_id=eq.${cliente.id}&order=created_at.desc`) : null;
+    const activeCycle = Array.isArray(cs) ? (cs.find((c) => c.activo) || cs[0] || null) : null;
     const met = cliente?.id
       ? dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc,created_at.desc&limit=5`) ||
         dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc&limit=1`) ||
         dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc`)
       : null;
     if (Array.isArray(met)) {
+      if (activeCycle?.id) {
+        const forCycle = met.find((m) => String(m?.ciclo_id) === String(activeCycle.id) && Number(enrichMetrica(m)?.eval_meta_pasos) > 0);
+        if (forCycle) return Number(enrichMetrica(forCycle).eval_meta_pasos);
+      }
+      const fromCycle = extractCycleStepGoal(activeCycle);
+      if (fromCycle) return fromCycle;
       for (const m of met) {
         const v = Number(enrichMetrica(m)?.eval_meta_pasos);
         if (v > 0) return v;
       }
     }
-    return null;
+    return extractCycleStepGoal(activeCycle);
   });
 
   const [clinicalRec, setClinicalRec] = useState(() =>
@@ -243,11 +252,22 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
         setUltimoPeso(parseFloat(latestWithPeso.peso));
       }
       let resolvedMetaPasos = null;
-      for (const m of metList) {
-        const v = Number(enrichMetrica(m)?.eval_meta_pasos);
-        if (v > 0) {
-          resolvedMetaPasos = v;
-          break;
+      if (ciclo?.id) {
+        const forCycle = metList.find((m) => String(m?.ciclo_id) === String(ciclo.id) && Number(enrichMetrica(m)?.eval_meta_pasos) > 0);
+        if (forCycle) {
+          resolvedMetaPasos = Number(enrichMetrica(forCycle).eval_meta_pasos);
+        }
+      }
+      if (!resolvedMetaPasos) {
+        resolvedMetaPasos = extractCycleStepGoal(ciclo);
+      }
+      if (!resolvedMetaPasos) {
+        for (const m of metList) {
+          const v = Number(enrichMetrica(m)?.eval_meta_pasos);
+          if (v > 0) {
+            resolvedMetaPasos = v;
+            break;
+          }
         }
       }
       setMetaPasos(resolvedMetaPasos);

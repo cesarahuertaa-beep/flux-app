@@ -1,17 +1,14 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { Footprints, Flame, MapPin, Clock, Target, Trophy, Smartphone, Check, Lock, Activity, TrendingUp, Zap } from "lucide-react";
+import { Footprints, Flame, MapPin, Clock, Trophy, Smartphone, Check, Lock, Activity, TrendingUp } from "lucide-react";
 import { normalizeSexo } from "../../lib/bodyComposition";
 import {
   DEFAULT_STEP_GOAL,
-  PLAY_STORE_URL,
   STEP_LEVELS,
   getStepsPlatform,
   isNativeStepsAvailable,
   nativeStepsSupported,
   nativeStepsPermission,
   nativeStepsPermissionBlocked,
-  nativeStepsBatteryUnrestricted,
-  requestNativeBatteryUnrestricted,
   openNativeAppSettings,
   requestNativeStepsPermission,
   startNativeSteps,
@@ -20,8 +17,6 @@ import {
   mergeNativeCloudHistory,
   getNativeHistory,
   getNativeEstimatedDays,
-  getLocalStepGoal,
-  setLocalStepGoal,
   fetchCloudSteps,
   syncStepsToCloud,
   mergeStepHistories,
@@ -34,7 +29,6 @@ import {
 } from "../../lib/steps";
 
 const DAY_LABELS = ["DOM", "LUN", "MAR", "MIE", "JUE", "VIE", "SAB"];
-const GOAL_PRESETS = [6000, 8000, 10000, 12000];
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString("es-MX");
 
 function StepRing({ steps, goal }) {
@@ -97,9 +91,6 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
   const [supported, setSupported] = useState(() => (native ? nativeStepsSupported() : false));
   const [permission, setPermission] = useState(() => (native ? nativeStepsPermission() : false));
   const [permissionBlocked, setPermissionBlocked] = useState(() => (native ? nativeStepsPermissionBlocked() : false));
-  const [batteryUnrestricted, setBatteryUnrestricted] = useState(() =>
-    native ? nativeStepsBatteryUnrestricted() : true
-  );
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [nativeHistory, setNativeHistory] = useState(() => {
     if (!native) return {};
@@ -108,22 +99,13 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
   });
   const [estimatedDays, setEstimatedDays] = useState(() => (native ? getNativeEstimatedDays() : {}));
   const [cloudHistory, setCloudHistory] = useState({});
-  const [localGoal, setLocalGoal] = useState(() => getLocalStepGoal(clienteId));
   const [requesting, setRequesting] = useState(false);
   const pollRef = useRef(null);
+  const autoRequestedRef = useRef(false);
 
   const hasSpecialist = Boolean(cliente?.nutriologo_id);
   const specialistGoal = Number(metaPasos) > 0 ? Number(metaPasos) : null;
-  const goal = specialistGoal || (Number(localGoal) > 0 ? Number(localGoal) : DEFAULT_STEP_GOAL);
-
-  const handleSelectLocalGoal = useCallback(
-    (nextGoal) => {
-      const clean = Math.max(1000, Math.min(50000, Math.round(Number(nextGoal) || DEFAULT_STEP_GOAL)));
-      setLocalGoal(clean);
-      if (clienteId) setLocalStepGoal(clienteId, clean);
-    },
-    [clienteId]
-  );
+  const goal = specialistGoal || DEFAULT_STEP_GOAL;
 
   const history = useMemo(() => mergeStepHistories(cloudHistory, nativeHistory), [cloudHistory, nativeHistory]);
 
@@ -140,8 +122,6 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
     fetchCloudSteps(clienteId, 42, { force: isActive }).then((h) => {
       if (!active) return;
       setCloudHistory(h);
-      const savedGoal = getLocalStepGoal(clienteId);
-      if (savedGoal) setLocalGoal(savedGoal);
       if (native && h && Object.keys(h).length > 0) {
         mergeNativeCloudHistory(clienteId, h);
         setNativeHistory(getNativeHistory());
@@ -197,7 +177,6 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
       setPermission(granted);
       setPermissionBlocked(!granted && permanentlyDenied);
       setPermissionDenied(!granted && !permanentlyDenied);
-      setBatteryUnrestricted(nativeStepsBatteryUnrestricted());
     };
     const onPermSync = (e) => {
       const granted = Boolean(e?.detail?.granted);
@@ -206,11 +185,6 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
         setSupported(e.detail.supported);
       } else {
         setSupported(nativeStepsSupported());
-      }
-      if (typeof e?.detail?.batteryUnrestricted === "boolean") {
-        setBatteryUnrestricted(e.detail.batteryUnrestricted);
-      } else {
-        setBatteryUnrestricted(nativeStepsBatteryUnrestricted());
       }
       setRequesting(false);
       setPermission(granted);
@@ -255,6 +229,13 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
       }
     }, 1000);
   }, [permissionBlocked]);
+
+  // Al entrar a la pestaña de Pasos en app nativa sin permiso concedido, solicitar permiso directo al sistema operativo
+  useEffect(() => {
+    if (!isActive || !native || !supported || permission || permissionBlocked || autoRequestedRef.current) return;
+    autoRequestedRef.current = true;
+    handleRequestPermission();
+  }, [isActive, native, supported, permission, permissionBlocked, handleRequestPermission]);
 
   // ── Datos derivados ──
   const todayKey = toDateKey();
@@ -366,41 +347,6 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
 
       {/* ── Contenido Principal (Sin huecos ni bordes dobles en móvil, tarjetas espaciadas en escritorio) ── */}
       <div className="px-0 md:px-8 py-0 md:py-6 pb-28 md:pb-8 max-w-5xl w-full mx-auto space-y-0 md:space-y-4">
-        {/* Aviso PWA / navegador o iOS sin puente nativo (jamás se muestra en la app Android de Play Store) */}
-        {!native && platform !== "android" && (
-          <div className="bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] md:border-[var(--brand-primary)]/25 px-4 py-4 sm:p-5 shadow-none md:shadow-sm">
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] flex items-center justify-center shrink-0">
-                <Smartphone className="w-5 h-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs sm:text-sm font-bold text-[#0B1929]">
-                  {platform === "ios"
-                    ? "Conteo automático de pasos próximamente en iPhone"
-                    : "Contador de pasos disponible en la app móvil"}
-                </p>
-                <p className="text-xs text-[#6B7A8D] mt-0.5 leading-relaxed">
-                  {platform === "ios"
-                    ? "Estamos preparando la integración con los sensores de movimiento de iOS. Si ya sincronizaste pasos desde otro dispositivo vinculado a tu cuenta, puedes consultar tu historial aquí."
-                    : "El conteo en segundo plano utiliza el sensor de movimiento físico del teléfono. Desde el navegador puedes consultar el historial que tu app móvil haya sincronizado."}
-                </p>
-                {platform !== "ios" && (
-                  <div className="flex flex-wrap gap-2 mt-2.5">
-                    <a
-                      href={PLAY_STORE_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3.5 py-2 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-bold hover:opacity-90 transition-opacity shadow-xs"
-                    >
-                      Descargar en Google Play
-                    </a>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Dispositivo sin sensor */}
         {native && !supported && (
           <div className="bg-amber-50 rounded-none md:rounded-2xl border-b md:border border-amber-200 px-4 py-3.5 text-xs text-amber-900 flex items-start gap-2">
@@ -409,26 +355,21 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
           </div>
         )}
 
-        {/* Permiso requerido */}
-        {native && supported && !permission && (
+        {/* Respaldo de permiso: solo se muestra si el usuario rechazó o bloqueó el diálogo nativo */}
+        {native && supported && !permission && (permissionDenied || permissionBlocked) && (
           <div className="bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] md:border-[var(--brand-primary)]/25 px-4 py-4 sm:p-5 shadow-none md:shadow-sm flex flex-col sm:flex-row sm:items-center gap-3">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] flex items-center justify-center shrink-0">
               <Activity className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs sm:text-sm font-bold text-[#0B1929]">
-                {permissionBlocked ? "Permiso desactivado en tu dispositivo" : "Activa el contador de pasos"}
+                {permissionBlocked ? "Permiso desactivado en tu dispositivo" : "Permiso de actividad física requerido"}
               </p>
               <p className="text-xs text-[#6B7A8D] mt-0.5 leading-relaxed">
                 {permissionBlocked
                   ? `Para medir tus pasos diarios, habilita el permiso "${platform === "ios" ? "Movimiento y actividad física" : "Actividad física"}" dentro de los Ajustes de tu teléfono.`
-                  : `FLUX necesita permiso de "${platform === "ios" ? "Movimiento y actividad física" : "Actividad física"}" para leer el sensor de pasos. Solo guardamos el conteo diario de pasos, nunca tu ubicación GPS ni recorridos.`}
+                  : `Activa el permiso de "${platform === "ios" ? "Movimiento y actividad física" : "Actividad física"}" para comenzar a contar tus pasos diarios.`}
               </p>
-              {permissionDenied && !permissionBlocked && (
-                <p className="text-[11px] font-semibold text-amber-700 mt-1">
-                  Permiso no concedido. Puedes intentarlo de nuevo cuando desees activar el contador.
-                </p>
-              )}
             </div>
             <button
               type="button"
@@ -445,34 +386,8 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
           </div>
         )}
 
-        {/* Aviso de batería sin restricciones para conteo pasivo 24/7 sin abrir la app */}
-        {showTracking && !batteryUnrestricted && (
-          <div className="bg-amber-50/80 rounded-none md:rounded-2xl border-b md:border border-amber-200/80 px-4 py-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
-                <Zap className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-[#0B1929]">
-                  Conteo pasivo sin interrupciones
-                </p>
-                <p className="text-[11px] text-[#6B7A8D] mt-0.5 leading-relaxed">
-                  Para que Android registre y cierre tus pasos a medianoche incluso los días que no abras FLUX, permite la ejecución en segundo plano sin ahorro de batería.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => requestNativeBatteryUnrestricted()}
-              className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
-            >
-              Permitir en segundo plano
-            </button>
-          </div>
-        )}
-
         {/* Anillo + métricas del día */}
-        {(showTracking || hasAnyData) && (
+        {(showTracking || hasAnyData || !native) && (
           <div className="bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] px-4 py-4 sm:p-6 shadow-none md:shadow-sm">
             <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-8">
               <StepRing steps={todaySteps} goal={goal} />
@@ -487,34 +402,12 @@ export default function Pasos({ cliente, isActive = true, ultimoPeso = null, met
                   <StatTile icon={<Flame className="w-3 h-3" />} label="Activas" value={fmt(metrics.kcal)} unit="kcal" />
                   <StatTile icon={<Clock className="w-3 h-3" />} label="Tiempo" value={metrics.minutes} unit="min activos" />
                 </div>
-                <div className="pt-2 border-t border-[#F0F4FA] flex flex-wrap items-center justify-center sm:justify-between gap-2 text-[11px] font-semibold text-[#6B7A8D]">
-                  <div className="flex items-center gap-1.5">
-                    <Target className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
-                    <span>
-                      {hasSpecialist && specialistGoal
-                        ? `Meta diaria sugerida por tu especialista: ${fmt(goal)} pasos`
-                        : `Meta diaria personal: ${fmt(goal)} pasos`}
-                    </span>
+                {!native && platform !== "android" && (
+                  <div className="pt-2.5 border-t border-[#F0F4FA] flex items-center justify-center sm:justify-start gap-1.5 text-[11px] text-[#6B7A8D]">
+                    <Smartphone className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
+                    <span>Las versiones web y PWA son solo un visualizador de los pasos generados en las versiones Play Store y iOS.</span>
                   </div>
-                  {!specialistGoal && (
-                    <div className="flex items-center gap-1">
-                      {GOAL_PRESETS.map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => handleSelectLocalGoal(preset)}
-                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition-colors cursor-pointer ${
-                            goal === preset
-                              ? "bg-[var(--brand-primary)] text-white"
-                              : "bg-[#F0F4FA] text-[#6B7A8D] hover:text-[#0B1929]"
-                          }`}
-                        >
-                          {preset / 1000}k
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                )}
               </div>
             </div>
           </div>
