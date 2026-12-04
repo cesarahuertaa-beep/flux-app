@@ -5378,7 +5378,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
   const pesoStr = latestMetrica?.peso ? `${latestMetrica.peso} kg` : (selected?.peso ? `${selected.peso} kg` : null);
 
   // Metadatos reales del ciclo seleccionado (Punto 2: fechas, vigencia, enfoque y pasos)
-  const selectedCycleMeta = useMemo(() => {
+  const selectedCycleMeta = (() => {
     if (!cicloSel) return null;
     const parsed = parseCycleData(cicloSel, serviciosActivos);
     const startStr = cicloSel.fecha_inicio || (cicloSel.created_at ? String(cicloSel.created_at).slice(0, 10) : "");
@@ -5409,7 +5409,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
       statusTone,
       stepGoal,
     };
-  }, [cicloSel, serviciosActivos, evalCycleStepGoal, cycleRoutineStepGoal]);
+  })();
 
   return (
     <div className="w-full flex-1 flex flex-col pb-28 md:pb-8">
