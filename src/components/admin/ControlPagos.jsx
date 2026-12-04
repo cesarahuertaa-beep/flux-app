@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { dbPeek, dbGet, dbPatch, dbPost, invalidateCache } from "../../lib/supabase";
 import { 
   CheckCircle2, XCircle, Eye, Banknote, X, Clock, Calendar, 
-  Dumbbell, Settings, Save, Zap, Search, ChevronRight, UserCheck, ShieldCheck, CreditCard
+  Dumbbell, Settings, Save, Zap, Search, ChevronRight, ChevronLeft, UserCheck, ShieldCheck, CreditCard
 } from "lucide-react";
 import {
   DEFAULT_RATES,
@@ -17,6 +17,7 @@ import {
 } from "../../utils/tarifas";
 import { ListSkeleton } from "../ui/Skeleton";
 import { CustomSelect } from "../ui/CustomSelect";
+import { ConfirmModal } from "../ui/ConfirmModal";
 import { useBackButton } from "../../lib/backButtonHandler";
 
 // ── Shared StatusBadge ──────────────────────────────────────────────────────
@@ -72,7 +73,12 @@ export default function ControlPagos({ setMsg }) {
   const [loadingCivil, setLoadingCivil] = useState(() => _peekRecibosCivil === null);
   const hasLoadedCivilRef = useRef(_peekRecibosCivil !== null);
   const [filtroEstadoCivil, setFiltroEstadoCivil] = useState("todos");
+  const [filtroMesCivil, setFiltroMesCivil] = useState("todos");
   const [busquedaCivil, setBusquedaCivil] = useState("");
+  const [confirmAction, setConfirmAction] = useState(null);
+  const [page, setPage] = useState(1);
+  const topRef = useRef(null);
+  const ITEMS_PER_PAGE = 24;
 
   // ── Estado Configuración de Tarifas y Planes ────────────────────────────
   const [rawCfg, setRawCfg] = useState(() => Array.isArray(_peekCfg) && _peekCfg.length > 0 ? _peekCfg[0] : null);
@@ -295,26 +301,119 @@ export default function ControlPagos({ setMsg }) {
     };
   }, [recibos, filtroMes]);
 
+  // ── Meses disponibles Civil ─────────────────────────────────────────────
+  const mesesDisponiblesCivil = useMemo(() => {
+    const set = new Set();
+    recibosCivil.forEach(r => {
+      const m = getReceiptChargeMonthKey(r);
+      if (m) set.add(m);
+    });
+    return Array.from(set).sort().reverse();
+  }, [recibosCivil]);
+
   // ── Filtros Civil ───────────────────────────────────────────────────────
   const filtradosCivil = useMemo(() => {
     return recibosCivil.filter(r => {
       const matchEstado = filtroEstadoCivil === "todos" ? true : r.estado === filtroEstadoCivil;
+      const matchMes = filtroMesCivil === "todos" ? true : getReceiptChargeMonthKey(r) === filtroMesCivil;
       const cliente = clientesCivil[r.cliente_id];
       const matchQuery = !busquedaCivil.trim() ? true : (
         (cliente?.nombre || "").toLowerCase().includes(busquedaCivil.toLowerCase()) ||
         (cliente?.email || "").toLowerCase().includes(busquedaCivil.toLowerCase())
       );
-      return matchEstado && matchQuery;
+      return matchEstado && matchMes && matchQuery;
     });
-  }, [recibosCivil, filtroEstadoCivil, busquedaCivil, clientesCivil]);
+  }, [recibosCivil, filtroEstadoCivil, filtroMesCivil, busquedaCivil, clientesCivil]);
 
   // Contadores Atletas
-  const civilCounts = useMemo(() => ({
-    todos: recibosCivil.length,
-    pendiente: recibosCivil.filter(r => r.estado === "pendiente").length,
-    aprobado: recibosCivil.filter(r => r.estado === "aprobado").length,
-    rechazado: recibosCivil.filter(r => r.estado === "rechazado").length
-  }), [recibosCivil]);
+  const civilCounts = useMemo(() => {
+    const base = recibosCivil.filter(r => filtroMesCivil === "todos" ? true : getReceiptChargeMonthKey(r) === filtroMesCivil);
+    return {
+      todos: base.length,
+      pendiente: base.filter(r => r.estado === "pendiente").length,
+      aprobado: base.filter(r => r.estado === "aprobado").length,
+      rechazado: base.filter(r => r.estado === "rechazado").length
+    };
+  }, [recibosCivil, filtroMesCivil]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeTab, filtroEstado, filtroMes, busquedaNutri, filtroEstadoCivil, filtroMesCivil, busquedaCivil]);
+
+  const activeListLen = activeTab === "nutriologos" ? filtradosNutri.length : activeTab === "atletas" ? filtradosCivil.length : 0;
+  const totalPages = Math.max(1, Math.ceil(activeListLen / ITEMS_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const pageStartIdx = (safePage - 1) * ITEMS_PER_PAGE;
+  const pageEndIdx = Math.min(activeListLen, pageStartIdx + ITEMS_PER_PAGE);
+
+  const paginatedNutri = useMemo(
+    () => filtradosNutri.slice(pageStartIdx, pageStartIdx + ITEMS_PER_PAGE),
+    [filtradosNutri, pageStartIdx]
+  );
+  const paginatedCivil = useMemo(
+    () => filtradosCivil.slice(pageStartIdx, pageStartIdx + ITEMS_PER_PAGE),
+    [filtradosCivil, pageStartIdx]
+  );
+
+  const goToPage = (nextPage) => {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    setPage(clamped);
+    try {
+      topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const pageNumbers = useMemo(() => {
+    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
+    const pages = [1];
+    const left = Math.max(2, safePage - 1);
+    const right = Math.min(totalPages - 1, safePage + 1);
+    if (left > 2) pages.push("...");
+    for (let i = left; i <= right; i++) pages.push(i);
+    if (right < totalPages - 1) pages.push("...");
+    pages.push(totalPages);
+    return pages;
+  }, [totalPages, safePage]);
+
+  const requestEstadoConfirm = (r, nuevoEstado) => {
+    const nutri = nutriologos[r.nutriologo_id];
+    const monto = Number(r.monto ?? r.monto_pagado ?? 0).toFixed(2);
+    const isApprove = nuevoEstado === "aprobado";
+    setConfirmAction({
+      title: isApprove ? `¿Aprobar pago de ${nutri?.nombre || "Nutriólogo"}?` : `¿Rechazar pago de ${nutri?.nombre || "Nutriólogo"}?`,
+      description: isApprove
+        ? `Se validará el comprobante por $${monto} MXN y se garantizará acceso activo al especialista.`
+        : `El comprobante por $${monto} MXN se marcará como rechazado y se notificará al especialista.`,
+      confirmText: isApprove ? "Aprobar pago" : "Rechazar pago",
+      danger: !isApprove,
+      icon: "alert",
+      onConfirm: async () => {
+        setConfirmAction(null);
+        await updateEstado(r.id, nuevoEstado, r.nutriologo_id);
+      },
+    });
+  };
+
+  const requestEstadoCivilConfirm = (r, nuevoEstado) => {
+    const cli = clientesCivil[r.cliente_id];
+    const monto = Number(r.monto ?? r.monto_pagado ?? 0).toFixed(2);
+    const isApprove = nuevoEstado === "aprobado";
+    setConfirmAction({
+      title: isApprove ? `¿Aprobar pago de ${cli?.nombre || "Atleta"}?` : `¿Rechazar pago de ${cli?.nombre || "Atleta"}?`,
+      description: isApprove
+        ? `Se validará el comprobante por $${monto} MXN y se activará su suscripción Premium.`
+        : `El comprobante por $${monto} MXN se marcará como rechazado y se notificará al atleta.`,
+      confirmText: isApprove ? "Aprobar pago" : "Rechazar pago",
+      danger: !isApprove,
+      icon: "alert",
+      onConfirm: async () => {
+        setConfirmAction(null);
+        await updateEstadoCivil(r.id, nuevoEstado, r.cliente_id);
+      },
+    });
+  };
 
   // ── Acciones de validación ──────────────────────────────────────────────
   const updateEstado = async (id, nuevoEstado, nutriologoId) => {
@@ -413,14 +512,14 @@ export default function ControlPagos({ setMsg }) {
   }, [filtradosCivil]);
 
   return (
-    <div className="w-full flex-1 flex flex-col">
-      {/* ── Cabecera Principal Homologada ── */}
-      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-3 md:gap-4">
-        <div>
+    <div ref={topRef} className="w-full max-w-full min-w-0 flex-1 min-h-full flex flex-col overflow-x-hidden bg-white md:bg-[#F7F9FC]">
+      {/* ── Cabecera Blanca Unificada (estándar 42px) ── */}
+      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4 shrink-0">
+        <div className="min-w-0">
           <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
             Panel de Administración
           </p>
-          <h1 className="text-lg md:text-2xl font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
+          <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
             Control de Ingresos
           </h1>
           <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
@@ -428,7 +527,7 @@ export default function ControlPagos({ setMsg }) {
           </p>
         </div>
 
-        {/* Barra de Búsqueda de Ancho Completo + Selector de Mes Integrado */}
+        {/* Fila 1: Buscador (42px) + Selector de Mes (42px) para Nutriólogos y Atletas */}
         {activeTab !== "tarifas" && (
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full">
             <div className="relative flex-1 min-w-0">
@@ -438,7 +537,7 @@ export default function ControlPagos({ setMsg }) {
                 placeholder={activeTab === "nutriologos" ? "Buscar por nutriólogo o staff que invitó..." : "Buscar por atleta o email..."}
                 value={activeTab === "nutriologos" ? busquedaNutri : busquedaCivil}
                 onChange={(e) => activeTab === "nutriologos" ? setBusquedaNutri(e.target.value) : setBusquedaCivil(e.target.value)}
-                className="w-full pl-9 pr-8 py-2 md:py-2.5 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl text-xs sm:text-[13px] text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)] focus:bg-white focus:ring-1 focus:ring-[var(--brand-primary)] placeholder:text-[#9BA5B0] transition-all font-['Inter',sans-serif]"
+                className="w-full h-[42px] pl-10 pr-8 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-sm text-[#0B1929] outline-none focus:border-[var(--brand-primary)] focus:bg-white focus:ring-2 focus:ring-[var(--brand-primary)]/15 placeholder:text-[#9BA5B0] transition-all font-['Inter',sans-serif]"
               />
               {(activeTab === "nutriologos" ? busquedaNutri : busquedaCivil) && (
                 <button
@@ -452,155 +551,158 @@ export default function ControlPagos({ setMsg }) {
               )}
             </div>
 
-            {/* Selector de Mes para Nutriólogos */}
-            {activeTab === "nutriologos" && (
-              <div className="flex items-center gap-2 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-3 py-2 md:py-2.5 shrink-0 shadow-2xs">
-                <Calendar size={15} className="text-[#6B7A8D] shrink-0" />
-                <CustomSelect
-                  title="Filtrar por mes de corte"
-                  value={filtroMes}
-                  onChange={(v) => setFiltroMes(v)}
-                  className="bg-transparent text-xs sm:text-[13px] font-bold text-[#0B1929] focus:outline-none cursor-pointer capitalize border-none p-0 shadow-none"
-                  options={[
-                    { value: "todos", label: "Todos los meses" },
-                    ...mesesDisponibles.map((m) => ({ value: m, label: formatMes(m) })),
-                  ]}
-                />
-              </div>
-            )}
+            <div className="flex items-center gap-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 h-[42px] shrink-0 shadow-2xs">
+              <Calendar size={15} className="text-[#6B7A8D] shrink-0" />
+              <CustomSelect
+                title="Filtrar por mes de corte"
+                value={activeTab === "nutriologos" ? filtroMes : filtroMesCivil}
+                onChange={(v) => activeTab === "nutriologos" ? setFiltroMes(v) : setFiltroMesCivil(v)}
+                className="bg-transparent text-xs sm:text-[13px] font-bold text-[#0B1929] focus:outline-none cursor-pointer capitalize border-none p-0 shadow-none"
+                options={[
+                  { value: "todos", label: "Todos los meses" },
+                  ...(activeTab === "nutriologos" ? mesesDisponibles : mesesDisponiblesCivil).map((m) => ({ value: m, label: formatMes(m) })),
+                ]}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Fila 2: Switch Principal integrado en la cabecera blanca (3 pestañas visibles sin scroll oculto en móvil) */}
+        <div className="flex items-center">
+          <div className="inline-flex gap-1 bg-[#F0F4FA] p-1 rounded-xl h-[42px] items-stretch w-full sm:w-max">
+            <button
+              type="button"
+              onClick={() => setActiveTab("nutriologos")}
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-2 sm:px-3.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                activeTab === "nutriologos"
+                  ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                  : "text-[#6B7A8D] hover:text-[#0B1929]"
+              }`}
+            >
+              <Banknote size={15} className="hidden sm:block shrink-0" />
+              <span>Nutriólogos</span>
+              <span className={`hidden sm:inline text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
+                activeTab === "nutriologos" ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]" : "bg-white/60 text-[#6B7A8D]"
+              }`}>
+                {recibos.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("atletas")}
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-2 sm:px-3.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                activeTab === "atletas"
+                  ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                  : "text-[#6B7A8D] hover:text-[#0B1929]"
+              }`}
+            >
+              <Dumbbell size={15} className="hidden sm:block shrink-0" />
+              <span className="sm:hidden">Atletas</span>
+              <span className="hidden sm:inline">Atletas Independientes</span>
+              <span className={`hidden sm:inline text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
+                activeTab === "atletas" ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]" : "bg-white/60 text-[#6B7A8D]"
+              }`}>
+                {recibosCivil.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("tarifas")}
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-2 sm:px-3.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                activeTab === "tarifas"
+                  ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                  : "text-[#6B7A8D] hover:text-[#0B1929]"
+              }`}
+            >
+              <Settings size={15} className="hidden sm:block shrink-0" />
+              <span className="sm:hidden">Tarifas</span>
+              <span className="hidden sm:inline">Tarifas y Planes</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Fila 3: Pills de Filtro por Estado dentro de la cabecera blanca */}
+        {activeTab === "nutriologos" && (
+          <div className="-mx-4 md:mx-0">
+            <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scroll-hide px-4 md:px-0 pb-0.5">
+              {[
+                { key: "todos", label: `Todos (${nutriCounts.todos})` },
+                { key: "pendiente", label: `Pendientes (${nutriCounts.pendiente})` },
+                { key: "aprobado", label: `Aprobados (${nutriCounts.aprobado})` },
+                { key: "rechazado", label: `Rechazados (${nutriCounts.rechazado})` },
+              ].map(p => (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => setFiltroEstado(p.key)}
+                  className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                    filtroEstado === p.key
+                      ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                      : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeTab === "atletas" && (
+          <div className="-mx-4 md:mx-0">
+            <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scroll-hide px-4 md:px-0 pb-0.5">
+              {[
+                { key: "todos", label: `Todos (${civilCounts.todos})` },
+                { key: "pendiente", label: `Pendientes (${civilCounts.pendiente})` },
+                { key: "aprobado", label: `Aprobados (${civilCounts.aprobado})` },
+                { key: "rechazado", label: `Rechazados (${civilCounts.rechazado})` },
+              ].map(p => (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => setFiltroEstadoCivil(p.key)}
+                  className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                    filtroEstadoCivil === p.key
+                      ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                      : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>
 
-      {/* ── Switch Principal de Pestañas Homologado ── */}
-      <div className="flex items-center gap-2 overflow-x-auto scroll-hide px-4 md:px-8 pt-2 md:pt-4 pb-1">
-        <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl shrink-0">
-          <button
-            type="button"
-            onClick={() => setActiveTab("nutriologos")}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === "nutriologos"
-                ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
-                : "text-[#6B7A8D] hover:text-[#0B1929]"
-            }`}
-          >
-            <Banknote size={15} />
-            <span>Nutriólogos</span>
-            <span className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
-              activeTab === "nutriologos" ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]" : "bg-white/60 text-[#6B7A8D]"
-            }`}>
-              {recibos.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("atletas")}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === "atletas"
-                ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
-                : "text-[#6B7A8D] hover:text-[#0B1929]"
-            }`}
-          >
-            <Dumbbell size={15} />
-            <span>Atletas Independientes</span>
-            <span className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
-              activeTab === "atletas" ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]" : "bg-white/60 text-[#6B7A8D]"
-            }`}>
-              {recibosCivil.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("tarifas")}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === "tarifas"
-                ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
-                : "text-[#6B7A8D] hover:text-[#0B1929]"
-            }`}
-          >
-            <Settings size={15} />
-            <span>Tarifas y Planes</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ── Pills de Filtro por Estado (solo para listas de recibos) ── */}
-      {activeTab === "nutriologos" && (
-        <div className="flex items-center gap-1.5 overflow-x-auto scroll-hide px-4 md:px-8 py-2 md:py-3">
-          {[
-            { key: "todos", label: `Todos (${nutriCounts.todos})` },
-            { key: "pendiente", label: `Pendientes (${nutriCounts.pendiente})` },
-            { key: "aprobado", label: `Aprobados (${nutriCounts.aprobado})` },
-            { key: "rechazado", label: `Rechazados (${nutriCounts.rechazado})` },
-          ].map(p => (
-            <button
-              key={p.key}
-              type="button"
-              onClick={() => setFiltroEstado(p.key)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                filtroEstado === p.key
-                  ? "bg-[var(--brand-primary)] text-white shadow-2xs"
-                  : "bg-white border border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929] hover:bg-[#F8FAFC]"
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {activeTab === "atletas" && (
-        <div className="flex items-center gap-1.5 overflow-x-auto scroll-hide px-4 md:px-8 py-2 md:py-3">
-          {[
-            { key: "todos", label: `Todos (${civilCounts.todos})` },
-            { key: "pendiente", label: `Pendientes (${civilCounts.pendiente})` },
-            { key: "aprobado", label: `Aprobados (${civilCounts.aprobado})` },
-            { key: "rechazado", label: `Rechazados (${civilCounts.rechazado})` },
-          ].map(p => (
-            <button
-              key={p.key}
-              type="button"
-              onClick={() => setFiltroEstadoCivil(p.key)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                filtroEstadoCivil === p.key
-                  ? "bg-[var(--brand-primary)] text-white shadow-2xs"
-                  : "bg-white border border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929] hover:bg-[#F8FAFC]"
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-      )}
-
       {/* ── CUERPO PRINCIPAL SEGÚN PESTAÑA ACTIVA ── */}
-      <div className="px-4 md:px-8 pb-28 md:pb-12 pt-1 md:pt-2">
+      <div className="px-4 md:px-8 pb-28 md:pb-12 pt-3 md:pt-8 flex-1">
 
         {/* ══════════════════════════════════════════════════════════════════════ */}
         {/* PESTAÑA 1: NUTRIÓLOGOS                                                 */}
         {/* ══════════════════════════════════════════════════════════════════════ */}
         {activeTab === "nutriologos" && (
           <div className="space-y-4">
-            {/* Banner de Total Conciliado del Mes */}
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
-                  <Banknote size={20} />
+            {/* Banner de Total Conciliado del Mes (compacto en móvil) */}
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] px-4 py-3 md:p-5 flex items-center justify-between gap-3 shadow-2xs">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
+                  <Banknote size={18} className="md:w-5 md:h-5" />
                 </div>
-                <div>
-                  <div className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">
-                    Total Facturado Nutriólogos {filtroMes !== "todos" ? `(${formatMes(filtroMes)})` : "(Histórico)"}
+                <div className="min-w-0">
+                  <div className="text-[10px] md:text-xs font-bold text-[#6B7A8D] uppercase tracking-wider truncate">
+                    Facturado {filtroMes !== "todos" ? `(${formatMes(filtroMes)})` : "(Histórico)"}
                   </div>
-                  <div className="text-xl md:text-2xl font-black text-[#0B1929]">
-                    ${totalNutriCobrado.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXN
+                  <div className="text-lg md:text-2xl font-black text-[#0B1929] leading-tight">
+                    ${totalNutriCobrado.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-xs font-bold text-[#6B7A8D]">MXN</span>
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 text-xs text-[#6B7A8D] self-end sm:self-auto">
-                <span className="font-semibold">{filtradosNutri.length} comprobante{filtradosNutri.length !== 1 ? 's' : ''} filtrados</span>
+              <div className="text-[11px] md:text-xs text-[#6B7A8D] font-semibold shrink-0">
+                {filtradosNutri.length} recibo{filtradosNutri.length !== 1 ? 's' : ''}
               </div>
             </div>
 
@@ -630,7 +732,7 @@ export default function ControlPagos({ setMsg }) {
                               No se encontraron recibos de nutriólogos en esta vista.
                             </td>
                           </tr>
-                        ) : filtradosNutri.map((r) => {
+                        ) : paginatedNutri.map((r) => {
                           const nutri = nutriologos[r.nutriologo_id];
                           return (
                             <tr key={r.id} className="hover:bg-[#F8FAFC]/70 transition-colors">
@@ -681,14 +783,14 @@ export default function ControlPagos({ setMsg }) {
                                   {r.estado === "pendiente" && (
                                     <>
                                       <button
-                                        onClick={() => updateEstado(r.id, "aprobado", r.nutriologo_id)}
+                                        onClick={() => requestEstadoConfirm(r, "aprobado")}
                                         className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors cursor-pointer"
                                         title="Aprobar pago"
                                       >
                                         <CheckCircle2 size={17} />
                                       </button>
                                       <button
-                                        onClick={() => updateEstado(r.id, "rechazado", r.nutriologo_id)}
+                                        onClick={() => requestEstadoConfirm(r, "rechazado")}
                                         className="p-2 text-red-600 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
                                         title="Rechazar pago"
                                       >
@@ -711,7 +813,7 @@ export default function ControlPagos({ setMsg }) {
                       <div className="py-10 text-center text-[#6B7A8D] text-sm">
                         No se encontraron recibos de nutriólogos.
                       </div>
-                    ) : filtradosNutri.map((r) => {
+                    ) : paginatedNutri.map((r) => {
                       const nutri = nutriologos[r.nutriologo_id];
                       return (
                         <div key={r.id} className="p-4 flex flex-col gap-2.5 hover:bg-[#F8FAFC]/50 transition-colors">
@@ -760,13 +862,13 @@ export default function ControlPagos({ setMsg }) {
                             {r.estado === "pendiente" && (
                               <>
                                 <button
-                                  onClick={() => updateEstado(r.id, "aprobado", r.nutriologo_id)}
+                                  onClick={() => requestEstadoConfirm(r, "aprobado")}
                                   className="px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
                                 >
                                   <CheckCircle2 size={14} /> Aprobar
                                 </button>
                                 <button
-                                  onClick={() => updateEstado(r.id, "rechazado", r.nutriologo_id)}
+                                  onClick={() => requestEstadoConfirm(r, "rechazado")}
                                   className="px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
                                 >
                                   <XCircle size={14} /> Rechazar
@@ -789,24 +891,24 @@ export default function ControlPagos({ setMsg }) {
         {/* ══════════════════════════════════════════════════════════════════════ */}
         {activeTab === "atletas" && (
           <div className="space-y-4">
-            {/* Banner de Total Conciliado Atletas */}
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[var(--brand-primary)] flex items-center justify-center shrink-0 border border-blue-100">
-                  <Dumbbell size={20} />
+            {/* Banner de Total Conciliado Atletas (compacto en móvil) */}
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] px-4 py-3 md:p-5 flex items-center justify-between gap-3 shadow-2xs">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-blue-50 text-[var(--brand-primary)] flex items-center justify-center shrink-0 border border-blue-100">
+                  <Dumbbell size={18} className="md:w-5 md:h-5" />
                 </div>
-                <div>
-                  <div className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">
-                    Total Cobrado Atletas Independientes Premium (100% Superadmin)
+                <div className="min-w-0">
+                  <div className="text-[10px] md:text-xs font-bold text-[#6B7A8D] uppercase tracking-wider truncate">
+                    Cobrado Atletas {filtroMesCivil !== "todos" ? `(${formatMes(filtroMesCivil)})` : "(Histórico)"}
                   </div>
-                  <div className="text-xl md:text-2xl font-black text-[#0B1929]">
-                    ${totalCivilCobrado.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MXN
+                  <div className="text-lg md:text-2xl font-black text-[#0B1929] leading-tight">
+                    ${totalCivilCobrado.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-xs font-bold text-[#6B7A8D]">MXN</span>
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 text-xs text-[#6B7A8D] self-end sm:self-auto">
-                <span className="font-semibold">{filtradosCivil.length} comprobante{filtradosCivil.length !== 1 ? 's' : ''}</span>
+              <div className="text-[11px] md:text-xs text-[#6B7A8D] font-semibold shrink-0">
+                {filtradosCivil.length} recibo{filtradosCivil.length !== 1 ? 's' : ''}
               </div>
             </div>
 
@@ -836,7 +938,7 @@ export default function ControlPagos({ setMsg }) {
                               {recibosCivil.length === 0 ? "Aún no hay comprobantes de atletas independientes." : "No hay recibos en esta categoría."}
                             </td>
                           </tr>
-                        ) : filtradosCivil.map((r) => {
+                        ) : paginatedCivil.map((r) => {
                           const cli = clientesCivil[r.cliente_id];
                           return (
                             <tr key={r.id} className="hover:bg-[#F8FAFC]/70 transition-colors">
@@ -882,14 +984,14 @@ export default function ControlPagos({ setMsg }) {
                                   {r.estado === "pendiente" && (
                                     <>
                                       <button
-                                        onClick={() => updateEstadoCivil(r.id, "aprobado", r.cliente_id)}
+                                        onClick={() => requestEstadoCivilConfirm(r, "aprobado")}
                                         className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors cursor-pointer"
                                         title="Aprobar pago"
                                       >
                                         <CheckCircle2 size={17} />
                                       </button>
                                       <button
-                                        onClick={() => updateEstadoCivil(r.id, "rechazado", r.cliente_id)}
+                                        onClick={() => requestEstadoCivilConfirm(r, "rechazado")}
                                         className="p-2 text-red-600 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
                                         title="Rechazar pago"
                                       >
@@ -912,7 +1014,7 @@ export default function ControlPagos({ setMsg }) {
                       <div className="py-10 text-center text-[#6B7A8D] text-sm">
                         {recibosCivil.length === 0 ? "Aún no hay comprobantes de atletas independientes." : "No hay recibos en esta categoría."}
                       </div>
-                    ) : filtradosCivil.map((r) => {
+                    ) : paginatedCivil.map((r) => {
                       const cli = clientesCivil[r.cliente_id];
                       return (
                         <div key={r.id} className="p-4 flex flex-col gap-2.5 hover:bg-[#F8FAFC]/50 transition-colors">
@@ -961,13 +1063,13 @@ export default function ControlPagos({ setMsg }) {
                             {r.estado === "pendiente" && (
                               <>
                                 <button
-                                  onClick={() => updateEstadoCivil(r.id, "aprobado", r.cliente_id)}
+                                  onClick={() => requestEstadoCivilConfirm(r, "aprobado")}
                                   className="px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
                                 >
                                   <CheckCircle2 size={14} /> Aprobar
                                 </button>
                                 <button
-                                  onClick={() => updateEstadoCivil(r.id, "rechazado", r.cliente_id)}
+                                  onClick={() => requestEstadoCivilConfirm(r, "rechazado")}
                                   className="px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
                                 >
                                   <XCircle size={14} /> Rechazar
@@ -981,6 +1083,58 @@ export default function ControlPagos({ setMsg }) {
                   </div>
                 </>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* ── Barra de Paginación Numerada (24 recibos por página) ── */}
+        {activeTab !== "tarifas" && totalPages > 1 && (
+          <div className="mt-5 pt-4 border-t border-[#E2E8F0]/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <span className="text-xs font-medium text-[#6B7A8D]">
+              Mostrando <strong className="text-[#0B1929]">{pageStartIdx + 1}–{pageEndIdx}</strong> de{" "}
+              <strong className="text-[#0B1929]">{activeListLen}</strong>
+            </span>
+            <div className="flex items-center gap-1 flex-wrap justify-center">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => goToPage(safePage - 1)}
+                className="w-9 h-9 rounded-xl bg-white border border-[#E2E8F0] text-[#0B1929] hover:bg-[#F0F4FA] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                title="Página anterior"
+                aria-label="Página anterior"
+              >
+                <ChevronLeft size={16} />
+              </button>
+              {pageNumbers.map((num, idx) =>
+                num === "..." ? (
+                  <span key={`dots-${idx}`} className="px-1.5 text-xs font-bold text-[#94A3B8]">
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => goToPage(num)}
+                    className={`min-w-9 h-9 px-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      num === safePage
+                        ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                        : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#F0F4FA] hover:text-[#0B1929]"
+                    }`}
+                  >
+                    {num}
+                  </button>
+                )
+              )}
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => goToPage(safePage + 1)}
+                className="w-9 h-9 rounded-xl bg-white border border-[#E2E8F0] text-[#0B1929] hover:bg-[#F0F4FA] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                title="Página siguiente"
+                aria-label="Página siguiente"
+              >
+                <ChevronRight size={16} />
+              </button>
             </div>
           </div>
         )}
@@ -1351,6 +1505,17 @@ export default function ControlPagos({ setMsg }) {
           </div>
         </div>
       )}
+      <ConfirmModal
+        isOpen={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={confirmAction?.onConfirm}
+        title={confirmAction?.title}
+        description={confirmAction?.description}
+        confirmText={confirmAction?.confirmText || "Confirmar"}
+        cancelText="Cancelar"
+        danger={confirmAction?.danger ?? false}
+        icon={confirmAction?.icon || "alert"}
+      />
     </div>
   );
 }
