@@ -5477,17 +5477,23 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         </div>
       ) : isMiPlan ? (
         /* ── CABECERA BLANCA UNIFICADA PARA MI PLAN (ESTÁNDAR FLUX 42px) ── */
-        <div className="px-4 md:px-8 pt-3 pb-3 md:pt-6 md:pb-5 bg-white border-b-0 md:border-b border-[#E2E8F0] space-y-3 md:space-y-3.5">
+        <div className="px-4 md:px-8 pt-2.5 pb-2.5 md:pt-6 md:pb-5 bg-white border-b-0 md:border-b border-[#E2E8F0] space-y-2 md:space-y-3.5">
           {/* Fila 1: Título + Datos demográficos + Botón único Expediente */}
-          <div className="flex items-start sm:items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
               <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
                 {miPlanEyebrow}
               </p>
-              <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="flex items-center gap-2 md:gap-2.5 flex-wrap">
                 <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] leading-tight" style={{ fontFamily: "DM Sans" }}>
                   Mi Plan
                 </h1>
+                {/* En móvil: solo el peso inline junto al título para ahorrar una fila completa */}
+                {pesoStr && (
+                  <span className="md:hidden text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                    {pesoStr}
+                  </span>
+                )}
                 <div className="hidden md:flex items-center gap-1.5 flex-wrap">
                   {edadStr && (
                     <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
@@ -5511,26 +5517,6 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   )}
                 </div>
               </div>
-              {/* Pills demográficos compactos en móvil (1 línea) */}
-              {(edadStr || sexoStr || pesoStr) && (
-                <div className="flex md:hidden items-center gap-1.5 flex-wrap mt-1">
-                  {edadStr && (
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
-                      {edadStr}
-                    </span>
-                  )}
-                  {sexoStr && (
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
-                      {sexoStr}
-                    </span>
-                  )}
-                  {pesoStr && (
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                      {pesoStr}
-                    </span>
-                  )}
-                </div>
-              )}
             </div>
 
             <button
@@ -5548,7 +5534,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
           </div>
 
           {/* Fila 2: Selector de Mis Planes integrado + Metadatos reales (Punto 2) + Botones separados (Punto 4) */}
-          <div className="pt-2.5 md:pt-3 border-t border-[#F0F4FA] space-y-2">
+          <div className="pt-0 md:pt-3 border-t-0 md:border-t border-[#F0F4FA] space-y-1.5 md:space-y-2">
             {/* Móvil: fila superior con etiqueta MIS PLANES + Anteriores + Nuevo */}
             <div className="flex md:hidden items-center justify-between gap-2">
               <span className="text-[11px] font-bold text-[#6B7A8D] uppercase tracking-wider">
@@ -6241,12 +6227,12 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
             {/* Sub-pestañas: Programar vs Tracking */}
             {!isTemplateMode && (
               isMiPlan ? (
-                /* Móvil Mi Plan: barra contextual compacta (en escritorio vive en la cabecera blanca) */
-                <div className="md:hidden flex items-center justify-between gap-2 px-4 py-2 bg-white border-t border-b border-[#E2E8F0] mb-2">
+                /* Móvil Mi Plan: barra contextual compacta continua al header */
+                <div className="md:hidden flex items-center justify-between gap-2 px-4 pt-0.5 pb-2.5 bg-white border-b border-[#E2E8F0]">
                   <button
                     type="button"
                     onClick={() => setNutriView(v => v === "programar" ? "tracking" : "programar")}
-                    className={`h-[32px] px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                    className={`h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                       nutriView === "tracking"
                         ? "bg-[var(--brand-primary)] text-white shadow-2xs"
                         : "bg-[#F0F4FA] text-[#0B1929]"
@@ -6268,10 +6254,10 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                     <button
                       type="button"
                       onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "nutricion" } }))}
-                      className="h-[32px] px-3 rounded-lg text-xs font-bold border border-[#E2E8F0] bg-white text-[#0B1929] inline-flex items-center gap-1 cursor-pointer"
+                      className="h-[34px] px-3 rounded-xl text-xs font-bold border border-[var(--brand-primary)]/25 bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] inline-flex items-center gap-1 cursor-pointer"
                     >
                       <span>Ir a dieta</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
@@ -6951,7 +6937,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   </span>
                 </span>
                 {Boolean(!isTemplateMode && parsedActiveCycle.dias && parsedActiveCycle.semanas) && (
-                  <span className="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2.5 py-0.5 rounded-md sm:rounded-lg bg-blue-50 text-[var(--brand-primary)] border border-blue-200/60 shrink-0 whitespace-nowrap">
+                  <span className={`${isMiPlan ? "hidden md:inline-flex" : ""} text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2.5 py-0.5 rounded-md sm:rounded-lg bg-blue-50 text-[var(--brand-primary)] border border-blue-200/60 shrink-0 whitespace-nowrap`}>
                     {parsedActiveCycle.dias}d • {parsedActiveCycle.semanas}sem
                   </span>
                 )}
@@ -7195,12 +7181,12 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         {/* Sub-pestañas: Programar vs Tracking */}
         {!isTemplateMode && (
           isMiPlan ? (
-            /* Móvil Mi Plan: barra contextual compacta (en escritorio vive en la cabecera blanca) */
-            <div className="md:hidden flex items-center justify-between gap-2 px-4 py-2 bg-white border-t border-b border-[#E2E8F0] mb-2">
+            /* Móvil Mi Plan: barra contextual compacta continua al header */
+            <div className="md:hidden flex items-center justify-between gap-2 px-4 pt-0.5 pb-2.5 bg-white border-b border-[#E2E8F0]">
               <button
                 type="button"
                 onClick={() => setEntrenoView(v => v === "programar" ? "tracking" : "programar")}
-                className={`h-[32px] px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                   entrenoView === "tracking"
                     ? "bg-[var(--brand-primary)] text-white shadow-2xs"
                     : "bg-[#F0F4FA] text-[#0B1929]"
@@ -7222,10 +7208,10 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                 <button
                   type="button"
                   onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "entrenamiento" } }))}
-                  className="h-[32px] px-3 rounded-lg text-xs font-bold border border-[#E2E8F0] bg-white text-[#0B1929] inline-flex items-center gap-1 cursor-pointer"
+                  className="h-[34px] px-3 rounded-xl text-xs font-bold border border-[var(--brand-primary)]/25 bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] inline-flex items-center gap-1 cursor-pointer"
                 >
                   <span>Entrenar</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
@@ -7500,7 +7486,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   </span>
                 </span>
                 {Boolean(!isTemplateMode && parsedActiveCycle.dias && parsedActiveCycle.semanas) && (
-                  <span className="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2.5 py-0.5 rounded-md sm:rounded-lg bg-blue-50 text-[var(--brand-primary)] border border-blue-200/60 shrink-0 whitespace-nowrap">
+                  <span className={`${isMiPlan ? "hidden md:inline-flex" : ""} text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2.5 py-0.5 rounded-md sm:rounded-lg bg-blue-50 text-[var(--brand-primary)] border border-blue-200/60 shrink-0 whitespace-nowrap`}>
                     {parsedActiveCycle.dias}d • {parsedActiveCycle.semanas}sem
                   </span>
                 )}

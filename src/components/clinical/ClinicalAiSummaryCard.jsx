@@ -185,7 +185,8 @@ export default function ClinicalAiSummaryCard({
           </div>
           <div className="flex items-center gap-2 flex-wrap min-w-0">
             <h3 className="text-xs sm:text-sm font-bold text-[#0B1929] tracking-tight truncate">
-              Resumen Clínico Inteligente
+              <span className="sm:hidden">Resumen Clínico</span>
+              <span className="hidden sm:inline">Resumen Clínico Inteligente</span>
             </h3>
             {loadingAi && (
               <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-indigo-700 bg-indigo-50/90 border border-indigo-200/80 px-2 py-0.5 rounded-full shadow-2xs animate-pulse">
