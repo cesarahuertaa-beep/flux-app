@@ -3,11 +3,14 @@ import { dbPeek, dbGet, dbPost, dbPatch, dbDel, storageUpload } from "../../lib/
 import {
   Plus, Search, Trash2, Edit2, Image as ImageIcon, Filter, Tag, X,
   ShoppingBag, Settings, MessageCircle, Globe, Video, ExternalLink,
-  Smartphone, CheckCircle2, Save, Upload, Link2, Share2, Mail
+  Smartphone, CheckCircle2, Save, Upload, Link2, Share2, Mail,
+  ChevronLeft, ChevronRight
 } from "lucide-react";
 import { useBackButton } from "../../lib/backButtonHandler";
 import { ConfirmModal } from "../ui/ConfirmModal";
 import { CustomSelect } from "../ui/CustomSelect";
+import { ListSkeleton } from "../ui/Skeleton";
+import { CachedImage } from "../../lib/mediaCache";
 import PhotoUploadBox from "../ui/PhotoUploadBox";
 import {
   peekLandingConfig,
@@ -372,15 +375,57 @@ export default function GestorTienda({ setMsg }) {
     return true;
   });
 
+  const ITEMS_PER_PAGE = 24;
+  const topRef = useRef(null);
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [filtroCat, busqueda]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const pageStartIdx = (safePage - 1) * ITEMS_PER_PAGE;
+  const pageEndIdx = Math.min(filtered.length, pageStartIdx + ITEMS_PER_PAGE);
+
+  const paginatedProducts = useMemo(
+    () => filtered.slice(pageStartIdx, pageStartIdx + ITEMS_PER_PAGE),
+    [filtered, pageStartIdx]
+  );
+
+  const goToPage = (nextPage) => {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    setPage(clamped);
+    try {
+      topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const pageNumbers = useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages = [1];
+    const left = Math.max(2, safePage - 1);
+    const right = Math.min(totalPages - 1, safePage + 1);
+    if (left > 2) pages.push("...");
+    for (let i = left; i <= right; i++) pages.push(i);
+    if (right < totalPages - 1) pages.push("...");
+    pages.push(totalPages);
+    return pages;
+  }, [totalPages, safePage]);
+
   return (
-    <div className="w-full flex-1 flex flex-col">
-      {/* ── Cabecera Principal con Barra de Búsqueda Integrada ── */}
-      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-3 md:gap-4">
-        <div>
+    <div ref={topRef} className="w-full max-w-full min-w-0 flex-1 min-h-full flex flex-col overflow-x-hidden bg-white md:bg-[#F7F9FC]">
+      {/* ── Cabecera Blanca Unificada (estándar Directorio, Agenda, Plantillas, Mi Equipo, Aprobaciones, Biblioteca) ── */}
+      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4 shrink-0">
+        <div className="min-w-0">
           <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
             Panel de Administración
           </p>
-          <h1 className="text-lg md:text-2xl font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
+          <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
             Gestor de Tienda
           </h1>
           <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
@@ -388,7 +433,7 @@ export default function GestorTienda({ setMsg }) {
           </p>
         </div>
 
-        {/* Fila de Búsqueda de ancho completo + Botón de Acción a la derecha (solo visible en catálogo) */}
+        {/* Fila 1 (Catálogo): Búsqueda (42px) + Botón de Acción (42x42px en móvil) */}
         {activeTab === "catalogo" && (
           <div className="flex items-center gap-2 sm:gap-3 w-full">
             <div className="relative flex-1 min-w-0">
@@ -398,7 +443,7 @@ export default function GestorTienda({ setMsg }) {
                 placeholder="Buscar producto por nombre..."
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
-                className="w-full pl-9 pr-8 py-2 md:py-2.5 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl text-xs sm:text-[13px] text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)] focus:bg-white focus:ring-1 focus:ring-[var(--brand-primary)] placeholder:text-[#9BA5B0] transition-all font-['Inter',sans-serif]"
+                className="w-full h-[42px] pl-10 pr-8 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-sm text-[#0B1929] outline-none focus:border-[var(--brand-primary)] focus:bg-white focus:ring-2 focus:ring-[var(--brand-primary)]/15 placeholder:text-[#9BA5B0] transition-all font-['Inter',sans-serif]"
               />
               {busqueda && (
                 <button
@@ -422,88 +467,92 @@ export default function GestorTienda({ setMsg }) {
                 });
                 setShowModal(true);
               }}
-              className="inline-flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white h-[38px] md:h-[42px] px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white w-[42px] sm:w-auto h-[42px] sm:px-4 rounded-xl text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer"
               title="Nuevo Producto"
               aria-label="Nuevo Producto"
             >
               <Plus size={18} strokeWidth={2.5} className="shrink-0" />
-              <span className="hidden sm:inline">Nuevo Producto</span>
+              <span className="hidden sm:inline whitespace-nowrap">Nuevo Producto</span>
             </button>
           </div>
         )}
-      </div>
 
-      {/* ── Fila 1: Sub-tabs Switch Homologado ── */}
-      <div className="flex items-center gap-2 overflow-x-auto scroll-hide px-4 md:px-8 pt-2 md:pt-4 pb-1">
-        <div className="flex gap-1 bg-[#F0F4FA] p-1 rounded-xl shrink-0">
-          <button
-            type="button"
-            onClick={() => setActiveTab("catalogo")}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === "catalogo"
-                ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
-                : "text-[#6B7A8D] hover:text-[#0B1929]"
-            }`}
-          >
-            <ShoppingBag size={16} />
-            <span>Catálogo</span>
-            <span className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
-              activeTab === "catalogo" ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]" : "bg-white/60 text-[#6B7A8D]"
-            }`}>
-              {productos.length}
-            </span>
-          </button>
+        {/* Fila 2: Switch Principal integrado en la cabecera blanca */}
+        <div className="flex items-center">
+          <div className="inline-flex gap-1 bg-[#F0F4FA] p-1 rounded-xl h-[42px] items-stretch w-full sm:w-max">
+            <button
+              type="button"
+              onClick={() => setActiveTab("catalogo")}
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                activeTab === "catalogo"
+                  ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                  : "text-[#6B7A8D] hover:text-[#0B1929]"
+              }`}
+            >
+              <ShoppingBag size={15} className="shrink-0" />
+              <span>Catálogo</span>
+              <span className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
+                activeTab === "catalogo" ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]" : "bg-white/60 text-[#6B7A8D]"
+              }`}>
+                {productos.length}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab("ajustes")}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              activeTab === "ajustes"
-                ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
-                : "text-[#6B7A8D] hover:text-[#0B1929]"
-            }`}
-          >
-            <Settings size={16} />
-            <span>Ajustes & Redes</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("ajustes")}
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                activeTab === "ajustes"
+                  ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
+                  : "text-[#6B7A8D] hover:text-[#0B1929]"
+              }`}
+            >
+              <Settings size={15} className="shrink-0" />
+              <span>Ajustes & Redes</span>
+            </button>
+          </div>
         </div>
+
+        {/* Fila 3 (Catálogo): Filtros de categoría dentro de la cabecera blanca */}
+        {activeTab === "catalogo" && (
+          <div className="-mx-4 md:mx-0">
+            <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scroll-hide px-4 md:px-0 pb-0.5">
+              {prodPills.map(p => (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => setFiltroCat(p.key)}
+                  className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                    filtroCat === p.key
+                      ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                      : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ═══════════════════════════════════════════════════════════ */}
       {/* ── SUB-PESTAÑA 1: CATÁLOGO DE PRODUCTOS ── */}
       {/* ═══════════════════════════════════════════════════════════ */}
       {activeTab === "catalogo" && (
-        <div className="flex-1 flex flex-col min-h-0">
-          {/* ── Fila 2: Filtros en Píldoras Horizontales con Conteo ── */}
-          <div className="flex gap-2 overflow-x-auto scroll-hide px-4 md:px-8 py-2.5">
-            {prodPills.map(p => (
-              <button
-                key={p.key}
-                type="button"
-                onClick={() => setFiltroCat(p.key)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
-                  filtroCat === p.key
-                    ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
-                    : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#E8F1FB]"
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex-1 pt-1">
+        <div className="flex-1 flex flex-col min-h-0 px-4 md:px-8 pt-3 md:pt-8 pb-28 md:pb-8">
+          <div className="flex-1">
             {loading ? (
-              <div className="flex justify-center py-12 text-[#6B7A8D]">Cargando catálogo...</div>
+              <ListSkeleton rows={4} />
             ) : filtered.length === 0 ? (
-              <div className="mx-4 md:mx-8 text-center py-16 bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-8">
+              <div className="text-center py-16 bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-8">
                 <ShoppingBag className="w-12 h-12 text-[#E2E8F0] mx-auto mb-3" />
                 <h3 className="text-[#0B1929] font-bold text-base">Sin resultados</h3>
                 <p className="text-[#6B7A8D] text-xs sm:text-sm mt-1">No se encontraron productos que coincidan.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4 px-4 md:px-8 pb-28 md:pb-8">
-                {filtered.map(p => {
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
+                {paginatedProducts.map(p => {
                   const extLink = config.external_links?.[p.id];
                   return (
                     <div
@@ -513,10 +562,16 @@ export default function GestorTienda({ setMsg }) {
                       {/* Media Area */}
                       <div className="h-[145px] bg-[#F8FAFC] relative overflow-hidden flex items-center justify-center border-b border-[#F0F4FA]">
                         {p.imagen_url ? (
-                          <img
+                          <CachedImage
                             src={p.imagen_url}
                             alt={p.nombre}
+                            loading="lazy"
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                            fallback={
+                              <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1 bg-[#F8FAFC]">
+                                <ShoppingBag size={36} />
+                              </div>
+                            }
                           />
                         ) : (
                           <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1 bg-[#F8FAFC]">
@@ -619,6 +674,58 @@ export default function GestorTienda({ setMsg }) {
                 })}
               </div>
             )}
+
+            {/* ── Barra de Paginación Numerada (24 por página) ── */}
+            {totalPages > 1 && (
+              <div className="mt-6 pt-4 border-t border-[#E2E8F0]/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <span className="text-xs font-medium text-[#6B7A8D]">
+                  Mostrando <strong className="text-[#0B1929]">{pageStartIdx + 1}–{pageEndIdx}</strong> de{" "}
+                  <strong className="text-[#0B1929]">{filtered.length}</strong>
+                </span>
+                <div className="flex items-center gap-1 flex-wrap justify-center">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => goToPage(safePage - 1)}
+                    className="w-9 h-9 rounded-xl bg-white border border-[#E2E8F0] text-[#0B1929] hover:bg-[#F0F4FA] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                    title="Página anterior"
+                    aria-label="Página anterior"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  {pageNumbers.map((num, idx) =>
+                    num === "..." ? (
+                      <span key={`dots-${idx}`} className="px-1.5 text-xs font-bold text-[#94A3B8]">
+                        …
+                      </span>
+                    ) : (
+                      <button
+                        key={num}
+                        type="button"
+                        onClick={() => goToPage(num)}
+                        className={`min-w-9 h-9 px-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                          num === safePage
+                            ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                            : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#F0F4FA] hover:text-[#0B1929]"
+                        }`}
+                      >
+                        {num}
+                      </button>
+                    )
+                  )}
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => goToPage(safePage + 1)}
+                    className="w-9 h-9 rounded-xl bg-white border border-[#E2E8F0] text-[#0B1929] hover:bg-[#F0F4FA] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                    title="Página siguiente"
+                    aria-label="Página siguiente"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -627,9 +734,9 @@ export default function GestorTienda({ setMsg }) {
       {/* ── SUB-PESTAÑA 2: AJUSTES DE TIENDA Y REDES ── */}
       {/* ═══════════════════════════════════════════════════════════ */}
       {activeTab === "ajustes" && (
-        <div className="flex-1 space-y-6 px-4 md:px-8 pb-28 md:pb-8 pt-2">
+        <div className="flex-1 space-y-5 md:space-y-6 px-4 md:px-8 pb-28 md:pb-8 pt-3 md:pt-8">
           {/* Tarjeta 1: Canal de Ventas WhatsApp (Múltiples Números y Rotación) */}
-          <div className="bg-white rounded-none md:rounded-3xl p-4 sm:p-7 border-y md:border border-[#E2E8F0] shadow-none md:shadow-xs">
+          <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#F0F4FA]">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
@@ -765,7 +872,7 @@ export default function GestorTienda({ setMsg }) {
           </div>
 
           {/* Tarjeta 2: Distribución de la App (Google Play Store y Código QR) */}
-          <div className="bg-white rounded-none md:rounded-3xl p-4 sm:p-7 border-y md:border border-[#E2E8F0] shadow-none md:shadow-xs">
+          <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
             <div className="flex items-center gap-3 pb-5 border-b border-[#F0F4FA] mb-5">
               <div className="w-10 h-10 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
                 <Smartphone size={20} />
@@ -879,7 +986,7 @@ export default function GestorTienda({ setMsg }) {
           </div>
 
           {/* Tarjeta 2: Redes Sociales y Soporte */}
-          <div className="bg-white rounded-none md:rounded-3xl p-4 sm:p-7 border-y md:border border-[#E2E8F0] shadow-none md:shadow-xs">
+          <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
             <div className="flex items-center gap-3 pb-5 border-b border-[#F0F4FA] mb-5">
               <div className="w-10 h-10 rounded-2xl bg-blue-50 text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                 <Share2 size={20} />
@@ -980,7 +1087,7 @@ export default function GestorTienda({ setMsg }) {
           </div>
 
           {/* Tarjeta 3: Video Vertical de la App (Showcase en Hero del Landing) */}
-          <div className="bg-white rounded-none md:rounded-3xl p-4 sm:p-7 border-y md:border border-[#E2E8F0] shadow-none md:shadow-xs">
+          <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-[#F0F4FA] mb-5">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-sky-50 text-[var(--brand-primary)] flex items-center justify-center shrink-0">
@@ -1082,7 +1189,7 @@ export default function GestorTienda({ setMsg }) {
           </div>
 
           {/* Tarjeta 4: Capturas de la App (Showcase para el Landing) */}
-          <div className="bg-white rounded-none md:rounded-3xl p-4 sm:p-7 border-y md:border border-[#E2E8F0] shadow-none md:shadow-xs">
+          <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-[#F0F4FA] mb-5">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
