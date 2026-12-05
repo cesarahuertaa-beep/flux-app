@@ -5692,47 +5692,9 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
-                  {/* Pills de ciclos activos */}
-                  {ciclos.filter(c => c.activo).map(c => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => { setCicloSel(c); setPlanMenuOpen(false); }}
-                      className={`min-w-0 max-w-full h-[38px] inline-flex items-center gap-2 px-3.5 rounded-xl text-[13px] transition-colors border cursor-pointer ${
-                        cicloSel?.id === c.id
-                          ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] font-bold shadow-2xs"
-                          : "bg-[#0B1929]/5 border-[#E2E8F0] text-[var(--brand-primary)] hover:bg-[#0B1929]/10 font-medium"
-                      }`}
-                    >
-                      <span className="truncate">{c.nombre.split("|")[0]}</span>
-                      <span className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${cicloSel?.id === c.id ? "bg-white" : "bg-green-400"}`} />
-                    </button>
-                  ))}
-
-                  {/* Si está viendo un ciclo del histórico, mostrar su pill junto al activo */}
-                  {cicloSel && !cicloSel.activo && (
-                    <span className="h-[38px] inline-flex items-center px-3.5 rounded-xl text-[13px] bg-[#6B7A8D] text-white font-bold max-w-full truncate">
-                      {cicloSel.nombre.split("|")[0]}
-                    </span>
-                  )}
-
-                  {/* Botón único de 3 puntitos (Editar, Siguiente plan, Histórico, Eliminar) */}
-                  <div className="relative shrink-0" ref={planMenuRef}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPlanMenuView("actions");
-                        setPlanMenuOpen(prev => !prev);
-                      }}
-                      className="w-[38px] h-[38px] rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#6B7A8D] hover:text-[#0B1929] flex items-center justify-center transition-colors cursor-pointer"
-                      title="Opciones del plan"
-                      aria-label="Opciones del plan"
-                    >
-                      <MoreVertical className="w-4 h-4" />
-                    </button>
-
-                    {planMenuOpen && (
-                      <div className="absolute left-0 sm:left-auto sm:right-0 md:left-0 md:right-auto mt-1.5 w-60 bg-white rounded-2xl border border-[#E2E8F0] shadow-xl py-1.5 z-50 animate-in fade-in duration-100">
+                  {(() => {
+                    const renderPlanDropdown = () => (
+                      <div className="absolute right-0 md:left-0 md:right-auto mt-1.5 w-56 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-[#E2E8F0] shadow-xl py-1.5 z-50 animate-in fade-in duration-100">
                         {planMenuView === "actions" ? (
                           <div className="flex flex-col">
                             {cicloSel && (
@@ -5761,7 +5723,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                               <span>Siguiente plan</span>
                             </button>
 
-                            {ciclos.filter(c => !c.activo).length > 0 && (
+                            {ciclos.filter(x => !x.activo).length > 0 && (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -5776,7 +5738,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                               >
                                 <span className="flex items-center gap-2.5">
                                   <Clock className="w-4 h-4 text-[#6B7A8D] shrink-0" />
-                                  <span>Histórico ({ciclos.filter(c => !c.activo).length})</span>
+                                  <span>Histórico ({ciclos.filter(x => !x.activo).length})</span>
                                 </span>
                                 <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
                               </button>
@@ -5810,14 +5772,14 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                               <span>Histórico de planes</span>
                             </button>
                             <div className="max-h-60 overflow-y-auto py-1">
-                              {ciclos.filter(c => !c.activo).map(c => {
-                                const isSel = cicloSel?.id === c.id;
+                              {ciclos.filter(x => !x.activo).map(x => {
+                                const isSel = cicloSel?.id === x.id;
                                 return (
                                   <button
-                                    key={c.id}
+                                    key={x.id}
                                     type="button"
                                     onClick={() => {
-                                      setCicloSel(c);
+                                      setCicloSel(x);
                                       setPlanMenuOpen(false);
                                     }}
                                     className={`w-full px-3.5 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
@@ -5826,7 +5788,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                                         : "font-medium text-[#0B1929] hover:bg-[#F8FAFC]"
                                     }`}
                                   >
-                                    <span className="truncate">{c.nombre.split("|")[0]}</span>
+                                    <span className="truncate">{x.nombre.split("|")[0]}</span>
                                     {isSel && <Check className="w-3.5 h-3.5 text-[#6B7A8D] shrink-0" />}
                                   </button>
                                 );
@@ -5835,8 +5797,82 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                           </div>
                         )}
                       </div>
-                    )}
-                  </div>
+                    );
+
+                    return (
+                      <>
+                        {/* Pills de ciclos activos (con ⋮ integrado en lugar del punto blanco cuando está seleccionado) */}
+                        {ciclos.filter(c => c.activo).map(c => {
+                          const isSelected = cicloSel?.id === c.id;
+                          if (isSelected) {
+                            return (
+                              <div key={c.id} className="relative max-w-full" ref={planMenuRef}>
+                                <div className="h-[38px] inline-flex items-center max-w-full rounded-xl bg-[var(--brand-primary)] text-white border border-[var(--brand-primary)] font-bold shadow-2xs">
+                                  <button
+                                    type="button"
+                                    onClick={() => { setCicloSel(c); setPlanMenuOpen(false); }}
+                                    className="min-w-0 h-full pl-3.5 pr-1 text-[13px] truncate cursor-pointer text-left"
+                                  >
+                                    {c.nombre.split("|")[0]}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setPlanMenuView("actions");
+                                      setPlanMenuOpen(prev => !prev);
+                                    }}
+                                    className="h-full pl-1.5 pr-2.5 flex items-center justify-center rounded-r-xl hover:bg-white/15 transition-colors cursor-pointer shrink-0"
+                                    title="Opciones del plan"
+                                    aria-label="Opciones del plan"
+                                  >
+                                    <MoreVertical className="w-4 h-4 text-white" />
+                                  </button>
+                                </div>
+                                {planMenuOpen && renderPlanDropdown()}
+                              </div>
+                            );
+                          }
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => { setCicloSel(c); setPlanMenuOpen(false); }}
+                              className="min-w-0 max-w-full h-[38px] inline-flex items-center gap-2 px-3.5 rounded-xl text-[13px] transition-colors border cursor-pointer bg-[#0B1929]/5 border-[#E2E8F0] text-[var(--brand-primary)] hover:bg-[#0B1929]/10 font-medium"
+                            >
+                              <span className="truncate">{c.nombre.split("|")[0]}</span>
+                              <span className="inline-block w-1.5 h-1.5 rounded-full shrink-0 bg-green-400" />
+                            </button>
+                          );
+                        })}
+
+                        {/* Si está viendo un ciclo del histórico, mostrar su pill con ⋮ integrado */}
+                        {cicloSel && !cicloSel.activo && (
+                          <div className="relative max-w-full" ref={planMenuRef}>
+                            <div className="h-[38px] inline-flex items-center max-w-full rounded-xl bg-[#6B7A8D] text-white border border-[#6B7A8D] font-bold shadow-2xs">
+                              <span className="min-w-0 pl-3.5 pr-1 text-[13px] truncate">
+                                {cicloSel.nombre.split("|")[0]}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPlanMenuView("actions");
+                                  setPlanMenuOpen(prev => !prev);
+                                }}
+                                className="h-full pl-1.5 pr-2.5 flex items-center justify-center rounded-r-xl hover:bg-white/15 transition-colors cursor-pointer shrink-0"
+                                title="Opciones del plan"
+                                aria-label="Opciones del plan"
+                              >
+                                <MoreVertical className="w-4 h-4 text-white" />
+                              </button>
+                            </div>
+                            {planMenuOpen && renderPlanDropdown()}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
 
                   {/* Metadatos reales inline */}
                   {selectedCycleMeta && (
