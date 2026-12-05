@@ -1027,14 +1027,6 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                   <Users size={11} className="text-[#6B7A8D]" />
                   <span>{nClients.length}</span>
                 </div>
-                <button 
-                  type="button"
-                  onClick={handleEditNutri}
-                  className="hidden md:flex w-7 h-7 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[#6B7A8D] hover:text-[var(--brand-primary)] items-center justify-center transition-colors shadow-2xs cursor-pointer"
-                  title="Editar nutriólogo"
-                >
-                  <Pencil size={13} />
-                </button>
               </div>
             </div>
 
@@ -1156,15 +1148,6 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
               <Users size={14} className="text-[#6B7A8D]" />
               <span>{nClients.length} {nClients.length === 1 ? "Paciente" : "Pacientes"}</span>
             </div>
-
-            <button 
-              type="button"
-              onClick={handleEditNutri}
-              className="w-8 h-8 rounded-xl border border-[#E2E8F0] bg-white hover:bg-slate-50 text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors shadow-2xs cursor-pointer"
-              title="Editar nutriólogo"
-            >
-              <Pencil size={14} />
-            </button>
           </div>
         </div>
       </div>
@@ -1267,7 +1250,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                 <button
                   type="button"
                   onClick={(e) => openEditNutriModal(selectedNutri, e)}
-                  className="md:hidden w-9 h-9 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F0F4FA] text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors shadow-2xs shrink-0 cursor-pointer"
+                  className="w-9 h-9 md:w-10 md:h-10 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F0F4FA] text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors shadow-2xs shrink-0 cursor-pointer"
                   title="Editar nutriólogo"
                   aria-label="Editar nutriólogo"
                 >
