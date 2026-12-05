@@ -17,7 +17,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { SortableItem } from "../SortableItem";
-import { RefreshCw, ChevronDown, Trash2, Calendar, Activity, CheckCircle2, AlertCircle, ShieldAlert, AlertTriangle, Save, Edit2, Plus, Search, FileText, Download, Lock, X, Utensils, Dumbbell, BarChart2, Camera, Image as ImageIcon, Bookmark, Calculator, ArrowLeft, ArrowRight, ArrowUp, User, Check, ClipboardList, RotateCcw, MessageCircle, Copy, TrendingUp, Sparkles, Flame, Target, Droplets, Pill, Clock, Loader2, ListOrdered, Trophy, Link2, Unlink2, SlidersHorizontal, Timer, Footprints } from "lucide-react";
+import { RefreshCw, ChevronDown, ChevronRight, Trash2, Calendar, Activity, CheckCircle2, AlertCircle, ShieldAlert, AlertTriangle, Save, Edit2, Plus, Search, FileText, Download, Lock, X, Utensils, Dumbbell, BarChart2, Camera, Image as ImageIcon, Bookmark, Calculator, ArrowLeft, ArrowRight, ArrowUp, User, Check, ClipboardList, RotateCcw, MessageCircle, Copy, TrendingUp, Sparkles, Flame, Target, Droplets, Pill, Clock, Loader2, ListOrdered, Trophy, Link2, Unlink2, SlidersHorizontal, Timer, Footprints, MoreVertical } from "lucide-react";
 import { EjercicioSelector } from "./EjercicioSelector";
 import { GRUPO_LABELS, normalizeMuscleGroup } from "../../lib/constants";
 import { ConfirmModal } from "../ui/ConfirmModal";
@@ -200,12 +200,30 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
   const [ciclos, setCiclos] = useState(() => (!isTemplateMode && Array.isArray(_peekCiclos)) ? _peekCiclos : []);
   const [cicloSel, setCicloSel] = useState(() => (!isTemplateMode ? _peekActiveCiclo : null));
   const isReadOnly = isTemplateMode ? false : Boolean(cicloSel && !cicloSel.activo);
-  const [showPastCycles, setShowPastCycles] = useState(false);
+  const [planMenuOpen, setPlanMenuOpen] = useState(false);
+  const [planMenuView, setPlanMenuView] = useState("actions"); // "actions" | "history"
+  const planMenuRef = useRef(null);
   useEffect(() => { 
     if (isTemplateMode) return;
-    if (cicloSel && !cicloSel.activo) setShowPastCycles(true); 
     if (cicloSel && selected?.id) sessionStorage.setItem(`flux_programar_ciclo_${selected.id}`, cicloSel.id);
   }, [cicloSel, selected?.id, isTemplateMode]); // ciclo seleccionado para ver/editar
+  useEffect(() => {
+    if (!planMenuOpen) {
+      setPlanMenuView("actions");
+      return;
+    }
+    const handleOutside = (e) => {
+      if (planMenuRef.current && !planMenuRef.current.contains(e.target)) {
+        setPlanMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+    };
+  }, [planMenuOpen]);
 
   // ── Datos del ciclo seleccionado ──
   const [nutri, setNutri] = useState(() => (!isTemplateMode ? _peekNutri : null));
@@ -1524,6 +1542,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
   }, 20);
   useBackButton(!!showRutinaModal, () => setShowRutinaModal(false), 20);
   useBackButton(!!showPlanModal, () => setShowPlanModal(false), 20);
+  useBackButton(planMenuOpen, () => setPlanMenuOpen(false), 18);
   
   const getClientName = (id) => clientes?.find(c => c.id === id)?.nombre ||"Desconocido";
 
@@ -5644,35 +5663,8 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
             </div>
           </div>
 
-          {/* Fila 2: Selector de Planes integrado + Metadatos reales + Botones separados */}
+          {/* Fila 2: Selector de Planes simplificado (Plan activo + menú ⋮ + Metadatos reales) */}
           <div className="pt-0 md:pt-3 border-t-0 md:border-t border-[#F0F4FA] space-y-1.5 md:space-y-2">
-            {/* Móvil: fila superior con etiqueta MIS PLANES / PLANES DEL PACIENTE + Anteriores + Nuevo/Siguiente */}
-            <div className="flex md:hidden items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-[#6B7A8D] uppercase tracking-wider">
-                {isMiPlan ? "Mis Planes" : "Planes del Paciente"}
-              </span>
-              <div className="flex items-center gap-1.5">
-                {ciclos.filter(c => !c.activo).length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowPastCycles(p => !p)}
-                    className="h-[34px] px-2.5 flex items-center justify-center gap-1 border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#6B7A8D] hover:bg-gray-50 transition-colors cursor-pointer"
-                    title="Ver planes anteriores"
-                  >
-                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showPastCycles ? "rotate-180" : ""}`} />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={openCreatePlan}
-                  className="h-[34px] px-3 text-xs flex items-center justify-center gap-1 rounded-xl border border-[var(--brand-primary)] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/5 transition-colors font-bold cursor-pointer shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5 shrink-0" />
-                  <span>{ciclos.length === 0 ? "Nuevo" : "Siguiente"}</span>
-                </button>
-              </div>
-            </div>
-
             {ciclos.length === 0 ? (
               <div className="text-center py-6 px-4 text-[#6B7A8D] text-xs sm:text-[13px] border-2 border-dashed border-[#E2E8F0] rounded-2xl bg-gray-50/50 flex flex-col items-center justify-center gap-2.5">
                 <div className="w-10 h-10 rounded-full bg-blue-50 text-[var(--brand-primary)] flex items-center justify-center">
@@ -5699,171 +5691,196 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               </div>
             ) : (
               <>
-                {/* Fila única en Escritorio: [Plan activo + Editar + Eliminar + Metadatos inline]  <-->  [Anteriores + Siguiente Plan] */}
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-3">
-                  <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    {ciclos.filter(c => c.activo).map(c => (
-                      <div key={c.id} className="flex items-center gap-1.5 w-full sm:w-auto flex-shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => { setCicloSel(c); setShowPastCycles(false); }}
-                          className={`flex-1 sm:flex-initial min-w-0 h-[38px] flex items-center gap-2 px-3.5 rounded-xl text-[13px] transition-colors border cursor-pointer ${
-                            cicloSel?.id === c.id
-                              ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] font-bold shadow-2xs"
-                              : "bg-[#0B1929]/5 border-[#E2E8F0] text-[var(--brand-primary)] hover:bg-[#0B1929]/10 font-medium"
-                          }`}
-                        >
-                          <span className="truncate">{c.nombre.split("|")[0]}</span>
-                          <span className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${cicloSel?.id === c.id ? "bg-white" : "bg-green-400"}`} />
-                        </button>
-                        {cicloSel?.id === c.id && !isReadOnly && (
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); openEditPlan(c); }}
-                            title="Editar este plan"
-                            className="w-[38px] h-[38px] rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                        {cicloSel?.id === c.id && (
-                          <button
-                            type="button"
-                            onClick={(e) => eliminarCiclo(c, e)}
-                            title="Eliminar este plan"
-                            className="w-[38px] h-[38px] rounded-xl border border-[#E2E8F0] bg-white hover:bg-rose-50 text-[#6B7A8D] hover:text-rose-600 hover:border-rose-200 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  {/* Pills de ciclos activos */}
+                  {ciclos.filter(c => c.activo).map(c => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => { setCicloSel(c); setPlanMenuOpen(false); }}
+                      className={`min-w-0 max-w-full h-[38px] inline-flex items-center gap-2 px-3.5 rounded-xl text-[13px] transition-colors border cursor-pointer ${
+                        cicloSel?.id === c.id
+                          ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] font-bold shadow-2xs"
+                          : "bg-[#0B1929]/5 border-[#E2E8F0] text-[var(--brand-primary)] hover:bg-[#0B1929]/10 font-medium"
+                      }`}
+                    >
+                      <span className="truncate">{c.nombre.split("|")[0]}</span>
+                      <span className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${cicloSel?.id === c.id ? "bg-white" : "bg-green-400"}`} />
+                    </button>
+                  ))}
 
-                    {selectedCycleMeta && (
-                      <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-[#6B7A8D]">
-                        {selectedCycleMeta.statusLabel && (
-                          <span
-                            className={`font-bold px-2 py-0.5 rounded-md border whitespace-nowrap ${
-                              selectedCycleMeta.statusTone === "emerald"
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
-                                : selectedCycleMeta.statusTone === "amber"
-                                ? "bg-amber-50 text-amber-700 border-amber-200/80"
-                                : "bg-blue-50 text-[var(--brand-primary)] border-blue-200/80"
-                            }`}
-                          >
-                            {selectedCycleMeta.statusLabel}
-                          </span>
-                        )}
-                        {!selectedCycleMeta.nameHasDates && selectedCycleMeta.startStr && selectedCycleMeta.endStr && (
-                          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                            <Calendar className="w-3 h-3 text-[#94A3B8]" />
-                            {fmtDate(selectedCycleMeta.startStr)} – {fmtDate(selectedCycleMeta.endStr)}
-                          </span>
-                        )}
-                        {selectedCycleMeta.enfoque && (
-                          <span className="inline-flex items-center gap-1 font-medium text-[#0B1929] bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 rounded-md truncate max-w-[180px]">
-                            <Target className="w-3 h-3 text-[var(--brand-primary)] shrink-0" />
-                            <span className="truncate">{selectedCycleMeta.enfoque}</span>
-                          </span>
-                        )}
-                        {selectedCycleMeta.stepGoal && (
-                          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                            <Footprints className="w-3 h-3 text-[var(--brand-primary)]" />
-                            <span>{selectedCycleMeta.stepGoal.toLocaleString()} pasos/día</span>
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  {/* Si está viendo un ciclo del histórico, mostrar su pill junto al activo */}
+                  {cicloSel && !cicloSel.activo && (
+                    <span className="h-[38px] inline-flex items-center px-3.5 rounded-xl text-[13px] bg-[#6B7A8D] text-white font-bold max-w-full truncate">
+                      {cicloSel.nombre.split("|")[0]}
+                    </span>
+                  )}
 
-                  {/* Escritorio derecha: Anteriores + Siguiente Plan en la misma fila */}
-                  <div className="hidden md:flex items-center gap-2 shrink-0">
-                    {ciclos.filter(c => !c.activo).length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setShowPastCycles(p => !p)}
-                        className="h-[38px] px-3 flex items-center justify-center gap-1.5 border border-[#E2E8F0] rounded-xl text-xs font-semibold text-[#6B7A8D] hover:bg-gray-50 transition-colors cursor-pointer"
-                        title="Ver planes anteriores"
-                      >
-                        <span>Anteriores ({ciclos.filter(c => !c.activo).length})</span>
-                        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showPastCycles ? "rotate-180" : ""}`} />
-                      </button>
-                    )}
+                  {/* Botón único de 3 puntitos (Editar, Siguiente plan, Histórico, Eliminar) */}
+                  <div className="relative shrink-0" ref={planMenuRef}>
                     <button
                       type="button"
-                      onClick={openCreatePlan}
-                      className="h-[38px] px-3.5 text-xs flex items-center justify-center gap-1.5 rounded-xl border border-[var(--brand-primary)] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/5 transition-colors font-bold cursor-pointer shrink-0"
+                      onClick={() => {
+                        setPlanMenuView("actions");
+                        setPlanMenuOpen(prev => !prev);
+                      }}
+                      className="w-[38px] h-[38px] rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#6B7A8D] hover:text-[#0B1929] flex items-center justify-center transition-colors cursor-pointer"
+                      title="Opciones del plan"
+                      aria-label="Opciones del plan"
                     >
-                      <Plus className="w-3.5 h-3.5 shrink-0" />
-                      <span>{ciclos.length === 0 ? "Crear Primer Plan" : "Siguiente Plan"}</span>
+                      <MoreVertical className="w-4 h-4" />
                     </button>
-                  </div>
-                </div>
 
-                {/* Ciclos pasados (desplegable debajo cuando está activo) */}
-                {ciclos.filter(c => !c.activo).length > 0 && showPastCycles && (
-                  <div className="flex flex-wrap items-center gap-2 pt-1 animate-in fade-in">
-                    {isEstandar ? (
-                      <div
-                        onClick={() => openPaywall("historial")}
-                        className="flex items-center px-4 h-[38px] text-[13px] border border-[#E2E8F0] rounded-xl bg-gray-50/50 relative overflow-hidden min-w-[200px] cursor-pointer hover:bg-slate-100 transition-all"
-                        title="Desbloquear historial de ciclos con FLUX Pro"
-                      >
-                        <div className="absolute inset-0 backdrop-blur-[2px] bg-white/60 z-10 flex flex-col items-center justify-center p-1.5 text-center">
-                          <span className="font-bold text-[#0B1929] text-xs flex items-center gap-1">
-                            <Lock className="w-3 h-3 text-amber-600" /> Historial Bloqueado
-                          </span>
-                        </div>
-                        <div className="opacity-30 blur-[1px] flex gap-2">
-                          <div className="w-20 h-4 bg-gray-300 rounded"></div>
-                          <div className="w-16 h-4 bg-gray-300 rounded"></div>
-                        </div>
+                    {planMenuOpen && (
+                      <div className="absolute left-0 sm:left-auto sm:right-0 md:left-0 md:right-auto mt-1.5 w-60 bg-white rounded-2xl border border-[#E2E8F0] shadow-xl py-1.5 z-50 animate-in fade-in duration-100">
+                        {planMenuView === "actions" ? (
+                          <div className="flex flex-col">
+                            {cicloSel && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  setPlanMenuOpen(false);
+                                  openEditPlan(cicloSel, e);
+                                }}
+                                className="w-full px-3.5 py-2.5 text-left text-xs font-semibold text-[#0B1929] hover:bg-[#F8FAFC] flex items-center gap-2.5 transition-colors cursor-pointer"
+                              >
+                                <Edit2 className="w-4 h-4 text-[#6B7A8D] shrink-0" />
+                                <span>Editar</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPlanMenuOpen(false);
+                                openCreatePlan();
+                              }}
+                              className="w-full px-3.5 py-2.5 text-left text-xs font-semibold text-[#0B1929] hover:bg-[#F8FAFC] flex items-center gap-2.5 transition-colors cursor-pointer"
+                            >
+                              <Plus className="w-4 h-4 text-[#6B7A8D] shrink-0" />
+                              <span>Siguiente plan</span>
+                            </button>
+
+                            {ciclos.filter(c => !c.activo).length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (isEstandar) {
+                                    setPlanMenuOpen(false);
+                                    openPaywall("historial");
+                                    return;
+                                  }
+                                  setPlanMenuView("history");
+                                }}
+                                className="w-full px-3.5 py-2.5 text-left text-xs font-semibold text-[#0B1929] hover:bg-[#F8FAFC] flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                              >
+                                <span className="flex items-center gap-2.5">
+                                  <Clock className="w-4 h-4 text-[#6B7A8D] shrink-0" />
+                                  <span>Histórico ({ciclos.filter(c => !c.activo).length})</span>
+                                </span>
+                                <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
+                              </button>
+                            )}
+
+                            {cicloSel && (
+                              <>
+                                <div className="my-1 border-t border-[#F0F4FA]" />
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    setPlanMenuOpen(false);
+                                    eliminarCiclo(cicloSel, e);
+                                  }}
+                                  className="w-full px-3.5 py-2.5 text-left text-xs font-semibold text-[#0B1929] hover:bg-[#F8FAFC] flex items-center gap-2.5 transition-colors cursor-pointer"
+                                >
+                                  <Trash2 className="w-4 h-4 text-[#6B7A8D] shrink-0" />
+                                  <span>Borrar</span>
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="flex flex-col">
+                            <button
+                              type="button"
+                              onClick={() => setPlanMenuView("actions")}
+                              className="w-full px-3.5 py-2 text-left text-[11px] font-bold text-[#6B7A8D] hover:bg-[#F8FAFC] border-b border-[#F0F4FA] flex items-center gap-2 transition-colors cursor-pointer"
+                            >
+                              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                              <span>Histórico de planes</span>
+                            </button>
+                            <div className="max-h-60 overflow-y-auto py-1">
+                              {ciclos.filter(c => !c.activo).map(c => {
+                                const isSel = cicloSel?.id === c.id;
+                                return (
+                                  <button
+                                    key={c.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setCicloSel(c);
+                                      setPlanMenuOpen(false);
+                                    }}
+                                    className={`w-full px-3.5 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                      isSel
+                                        ? "bg-[#F0F4FA] font-bold text-[#0B1929]"
+                                        : "font-medium text-[#0B1929] hover:bg-[#F8FAFC]"
+                                    }`}
+                                  >
+                                    <span className="truncate">{c.nombre.split("|")[0]}</span>
+                                    {isSel && <Check className="w-3.5 h-3.5 text-[#6B7A8D] shrink-0" />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                       </div>
-                    ) : (
-                      ciclos.filter(c => !c.activo).map(c => (
-                        <div key={c.id} className="flex items-center gap-1.5 flex-shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setCicloSel(c)}
-                            className={`h-[38px] flex items-center px-3.5 rounded-xl text-[13px] transition-colors border cursor-pointer ${
-                              cicloSel?.id === c.id
-                                ? "bg-[#6B7A8D] text-white border-[#6B7A8D] font-bold"
-                                : "bg-transparent text-[#6B7A8D] border-[#E2E8F0] font-medium hover:bg-gray-50"
-                            }`}
-                          >
-                            {c.nombre.split("|")[0]}
-                          </button>
-                          {cicloSel?.id === c.id && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={(e) => { e.stopPropagation(); openEditPlan(c); }}
-                                title="Editar este plan"
-                                className="w-[38px] h-[38px] rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#6B7A8D] hover:text-[#0B1929] flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                              >
-                                <Edit2 className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => eliminarCiclo(c, e)}
-                                title="Eliminar este plan"
-                                className="w-[38px] h-[38px] rounded-xl border border-[#E2E8F0] bg-white hover:bg-rose-50 text-[#6B7A8D] hover:text-rose-600 hover:border-rose-200 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      ))
                     )}
                   </div>
-                )}
+
+                  {/* Metadatos reales inline */}
+                  {selectedCycleMeta && (
+                    <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-[#6B7A8D]">
+                      {selectedCycleMeta.statusLabel && (
+                        <span
+                          className={`font-bold px-2 py-0.5 rounded-md border whitespace-nowrap ${
+                            selectedCycleMeta.statusTone === "emerald"
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
+                              : selectedCycleMeta.statusTone === "amber"
+                              ? "bg-amber-50 text-amber-700 border-amber-200/80"
+                              : "bg-blue-50 text-[var(--brand-primary)] border-blue-200/80"
+                          }`}
+                        >
+                          {selectedCycleMeta.statusLabel}
+                        </span>
+                      )}
+                      {!selectedCycleMeta.nameHasDates && selectedCycleMeta.startStr && selectedCycleMeta.endStr && (
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                          <Calendar className="w-3 h-3 text-[#94A3B8]" />
+                          {fmtDate(selectedCycleMeta.startStr)} – {fmtDate(selectedCycleMeta.endStr)}
+                        </span>
+                      )}
+                      {selectedCycleMeta.enfoque && (
+                        <span className="inline-flex items-center gap-1 font-medium text-[#0B1929] bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 rounded-md truncate max-w-[180px]">
+                          <Target className="w-3 h-3 text-[var(--brand-primary)] shrink-0" />
+                          <span className="truncate">{selectedCycleMeta.enfoque}</span>
+                        </span>
+                      )}
+                      {selectedCycleMeta.stepGoal && (
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                          <Footprints className="w-3 h-3 text-[var(--brand-primary)]" />
+                          <span>{selectedCycleMeta.stepGoal.toLocaleString()} pasos/día</span>
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
 
                 {cicloSel && !cicloSel.activo && (
                   <div className="mt-1 text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 px-3 py-2 rounded-xl flex items-center gap-2">
                     <Lock className="w-[14px] h-[14px] shrink-0" />
                     <span>
-                      Est&aacute;s viendo el historial de <strong className="text-[#0B1929]">{cicloSel.nombre.split("|")[0]}</strong>. Solo lectura — el plan activo es el resaltado.
+                      Est&aacute;s viendo el historial de <strong className="text-[#0B1929]">{cicloSel.nombre.split("|")[0]}</strong>. Solo lectura — toca el plan activo para volver.
                     </span>
                   </div>
                 )}
