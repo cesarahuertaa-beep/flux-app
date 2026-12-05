@@ -5670,6 +5670,18 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" title="Solicitud activa de llenado" />
                 )}
               </button>
+
+              {!isMiPlan && onEditClient && selected && (
+                <button
+                  type="button"
+                  onClick={() => onEditClient(selected)}
+                  className="hidden md:flex w-[42px] h-[42px] rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#6B7A8D] hover:text-[var(--brand-primary)] items-center justify-center transition-colors shadow-2xs shrink-0 cursor-pointer"
+                  title="Editar datos básicos del paciente"
+                  aria-label="Editar datos básicos del paciente"
+                >
+                  <Edit2 className="w-4 h-4" />
+                </button>
+              )}
             </div>
           </div>
 

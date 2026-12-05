@@ -1748,26 +1748,30 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                               </div>
                             </div>
 
-                            {/* Badge Nuevo y Editar */}
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              {c.activo && ret.isNuevo && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
-                                  <Sparkles size={10} />
-                                  Nuevo
-                                </span>
-                              )}
-                              <button 
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setEditClient(c);
-                                }}
-                                className="inline-flex p-1.5 text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:bg-blue-50 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer shrink-0"
-                                title="Editar datos básicos"
-                              >
-                                <Edit2 size={13} />
-                              </button>
-                            </div>
+                            {/* Badge Nuevo (y Editar solo para rol administrativo que no entra al editor) */}
+                            {(c.activo && ret.isNuevo || role === "administrativo") && (
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {c.activo && ret.isNuevo && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
+                                    <Sparkles size={10} />
+                                    Nuevo
+                                  </span>
+                                )}
+                                {role === "administrativo" && (
+                                  <button 
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setEditClient(c);
+                                    }}
+                                    className="inline-flex p-1.5 text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:bg-blue-50 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer shrink-0"
+                                    title="Editar datos básicos"
+                                  >
+                                    <Edit2 size={13} />
+                                  </button>
+                                )}
+                              </div>
+                            )}
                           </div>
 
                           {/* Fila de Badges de Retención y WhatsApp */}
