@@ -8,7 +8,7 @@ import android.content.Intent;
  * Receptor para mantener vivo el conteo pasivo de pasos sin necesidad de abrir la app:
  *  - Al encender/reiniciar el teléfono (BOOT_COMPLETED) o actualizar la app (MY_PACKAGE_REPLACED)
  *    reprograma el Worker y la alarma nocturna y toma una lectura inmediata.
- *  - Antes de apagarse el teléfono (ACTION_SHUTDOWN) o en la alarma de las 23:52
+ *  - Antes de apagarse el teléfono (ACTION_SHUTDOWN) o en la alarma nocturna previa a medianoche
  *    (ACTION_NIGHT_SNAPSHOT) guarda los pasos acumulados del día antes de que cambie la fecha
  *    o se reinicie el contador de hardware.
  */

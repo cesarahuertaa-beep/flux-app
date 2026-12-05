@@ -500,14 +500,22 @@ public class FluxStepsHelper {
         );
     }
 
-    /** Alarma diaria a las 23:52 (aun en Doze) para cerrar el día con su conteo real. */
+    /**
+     * Alarma diaria antes de medianoche (aun en Doze) para cerrar el día con su conteo real:
+     *  - Si el sistema permite alarma exacta (Android <= 11): 23:58 exacta.
+     *  - En Android 12+ sin permiso de alarma exacta: 23:30 inexacta (colchón de 30 min ante Doze
+     *    para que la lectura ocurra antes de las 00:00 sin requerir SCHEDULE_EXACT_ALARM).
+     */
     public static void scheduleNightSnapshot(Context ctx) {
         try {
             AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
             if (am == null) return;
+            boolean canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms();
+            int targetMinute = canExact ? 58 : 30;
+
             Calendar c = Calendar.getInstance();
             c.set(Calendar.HOUR_OF_DAY, 23);
-            c.set(Calendar.MINUTE, 52);
+            c.set(Calendar.MINUTE, targetMinute);
             c.set(Calendar.SECOND, 0);
             c.set(Calendar.MILLISECOND, 0);
             if (c.getTimeInMillis() <= System.currentTimeMillis() + 60000L) {
@@ -515,9 +523,12 @@ public class FluxStepsHelper {
             }
             PendingIntent pi = nightSnapshotIntent(ctx);
             long at = c.getTimeInMillis();
-            boolean canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms();
             if (canExact) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+                try {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+                } catch (SecurityException se) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+                }
             } else {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
             }
