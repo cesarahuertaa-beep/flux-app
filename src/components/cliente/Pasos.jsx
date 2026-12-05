@@ -281,11 +281,9 @@ export default function Pasos({
       setPermission(granted);
       setPermissionBlocked(!granted && permanentlyDenied);
       if (granted && clienteId) {
-        setNativeSnapshot({
-          ownerId: clienteId,
-          days: getNativeHistory(),
-          est: getNativeEstimatedDays(),
-        });
+        setNativeSnapshot((prev) =>
+          nextSnapshot(prev, clienteId, getNativeHistory(), getNativeEstimatedDays())
+        );
       }
     };
     const onPermSync = (e) => {
@@ -300,11 +298,9 @@ export default function Pasos({
       setPermission(granted);
       setPermissionBlocked(!granted && blocked);
       if (granted && clienteId) {
-        setNativeSnapshot({
-          ownerId: clienteId,
-          days: getNativeHistory(),
-          est: getNativeEstimatedDays(),
-        });
+        setNativeSnapshot((prev) =>
+          nextSnapshot(prev, clienteId, getNativeHistory(), getNativeEstimatedDays())
+        );
       }
     };
     window.addEventListener("flux:steps-permission-result", onPermResult);
@@ -333,11 +329,9 @@ export default function Pasos({
         setPermissionBlocked(false);
         setRequesting(false);
         if (clienteId) {
-          setNativeSnapshot({
-            ownerId: clienteId,
-            days: getNativeHistory(),
-            est: getNativeEstimatedDays(),
-          });
+          setNativeSnapshot((prev) =>
+            nextSnapshot(prev, clienteId, getNativeHistory(), getNativeEstimatedDays())
+          );
         }
       } else if (tries >= 15) {
         clearInterval(pollRef.current);

@@ -112,7 +112,8 @@ public class FluxStepsHelper {
     }
 
     public static synchronized boolean isPaused(Context ctx) {
-        return prefs(ctx).getBoolean(KEY_PAUSED, false);
+        SharedPreferences p = prefs(ctx);
+        return p.getBoolean(KEY_PAUSED, false) || p.getString(KEY_OWNER_CLIENT, "").isEmpty();
     }
 
     /** Lectura bloqueante del acumulado del sensor. Debe llamarse fuera del hilo principal. */
@@ -254,7 +255,7 @@ public class FluxStepsHelper {
     private static synchronized boolean applyCounterReading(Context ctx, float total) {
         if (total < 0f) return false;
         SharedPreferences p = prefs(ctx);
-        if (p.getBoolean(KEY_PAUSED, false)) return false;
+        if (p.getBoolean(KEY_PAUSED, false) || p.getString(KEY_OWNER_CLIENT, "").isEmpty()) return false;
 
         long now = System.currentTimeMillis();
         long lastMs = p.getLong(KEY_LAST_MS, 0L);
@@ -325,7 +326,7 @@ public class FluxStepsHelper {
 
     private static synchronized boolean shouldSkipSnapshot(Context ctx, boolean force) {
         SharedPreferences p = prefs(ctx);
-        if (p.getBoolean(KEY_PAUSED, false)) return true;
+        if (p.getBoolean(KEY_PAUSED, false) || p.getString(KEY_OWNER_CLIENT, "").isEmpty()) return true;
         if (!force) {
             long now = System.currentTimeMillis();
             long lastMs = p.getLong(KEY_LAST_MS, 0L);

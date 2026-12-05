@@ -477,12 +477,18 @@ public class MainActivity extends BridgeActivity {
                 if (obj.has("refreshToken") && !obj.optString("refreshToken", "").isEmpty()) {
                     ed.putString("refresh_token", obj.optString("refreshToken", ""));
                 }
-                if (obj.has("role")) ed.putString("role", obj.optString("role", ""));
-                if (obj.has("clientId")) {
+                String roleVal = obj.optString("role", "");
+                if (obj.has("role")) ed.putString("role", roleVal);
+                if ("administrativo".equals(roleVal)) {
+                    ed.putString("client_id", "");
+                    FluxStepsHelper.pauseForLogout(getApplicationContext());
+                } else if (obj.has("clientId")) {
                     String cId = obj.optString("clientId", "");
-                    ed.putString("client_id", cId);
                     if (!cId.isEmpty()) {
+                        ed.putString("client_id", cId);
                         FluxStepsHelper.ensureOwnerClient(getApplicationContext(), cId);
+                    } else if ("cliente".equals(roleVal) || "civil".equals(roleVal)) {
+                        ed.putString("client_id", "");
                     }
                 }
                 if (obj.has("profileId")) ed.putString("profile_id", obj.optString("profileId", ""));
@@ -1029,11 +1035,14 @@ public class MainActivity extends BridgeActivity {
             FluxStepsHelper.setOwner(appCtx, clientId);
             try {
                 SharedPreferences prefs = appCtx.getSharedPreferences(FluxSyncWorker.PREFS_NAME, Context.MODE_PRIVATE);
-                if (prefs.getString("client_id", "").isEmpty()) {
-                    prefs.edit().putString("client_id", clientId).apply();
-                }
+                prefs.edit().putString("client_id", clientId).apply();
             } catch (Exception ignored) {}
             FluxStepsHelper.scheduleBackgroundTracking(appCtx);
+        }
+
+        @JavascriptInterface
+        public void pauseForRoleChange() {
+            FluxStepsHelper.pauseForLogout(getApplicationContext());
         }
 
         @JavascriptInterface

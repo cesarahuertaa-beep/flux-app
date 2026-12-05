@@ -237,15 +237,6 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
   const personalAthleteClient = isCivil ? (civilClientState || clienteData) : myShadowClient;
   const personalAthleteId = personalAthleteClient?.id || null;
 
-  useEffect(() => {
-    if (!personalAthleteId || typeof window === "undefined") return;
-    try {
-      window.FluxStepsNative?.setOwnerClient?.(String(personalAthleteId));
-    } catch {
-      // Ignore bridge errors
-    }
-  }, [personalAthleteId]);
-
   const [personalActiveCycle, setPersonalActiveCycle] = useState(() => {
     if (!personalAthleteId) return null;
     const list = dbPeek(`ciclos?cliente_id=eq.${personalAthleteId}&order=created_at.desc`);
@@ -633,8 +624,8 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
         lastActivityMap: activityMap
       });
 
-      // Auto-sanar perfil de atleta sombra (máximo una vez por sesión)
-      if (!isCivil && role !== "staff" && role !== "administrativo" && !hasHealedShadowRef.current) {
+      // Auto-sanar perfil de atleta sombra (máximo una vez por sesión; incluye staff con módulos personales)
+      if (!isCivil && role !== "administrativo" && !hasHealedShadowRef.current) {
         hasHealedShadowRef.current = true;
         const jwtEmail = getJwtEmail();
         const meProfile = (me && me.length > 0) ? me[0] : (session?.data || {});
@@ -1279,6 +1270,17 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
     return ["clientes", "aprobaciones", "biblioteca", "tienda"];
   })();
 
+  const staffHasPasos = role !== "staff" || staffModules.includes("pasos");
+
+  useEffect(() => {
+    if (!personalAthleteId || role === "administrativo" || !staffHasPasos || typeof window === "undefined") return;
+    try {
+      window.FluxStepsNative?.setOwnerClient?.(String(personalAthleteId));
+    } catch {
+      // Ignore bridge errors
+    }
+  }, [personalAthleteId, role, staffHasPasos]);
+
   const STAFF_ALL_CATALOG_ITEMS = [
     { id:"clientes",         label:"Directorio",          icon: <Users size={18} strokeWidth={1.5} /> },
     { id:"agenda",           label:"Agenda",              icon: <CalendarDays size={18} strokeWidth={1.5} /> },
@@ -1348,7 +1350,13 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
   const canShowPersonalEntreno = personalServices.entrenamiento && (isCivil || role !== "staff" || staffModules.includes("entrenamiento"));
 
   useEffect(() => {
-    if (!personalCycleLoaded || role === "administrativo") return;
+    if (role === "administrativo") {
+      if (["mi_entrenamiento", "nutricion", "entrenamiento", "pasos", "progreso_atleta"].includes(tab)) {
+        setTab("clientes");
+      }
+      return;
+    }
+    if (!personalCycleLoaded) return;
     const fallbackTab = staffHasMiPlan ? (isCivil ? "mi_plan" : "mi_entrenamiento") : "progreso_atleta";
     if (tab === "nutricion" && !canShowPersonalNutri) {
       setTab(canShowPersonalEntreno ? "entrenamiento" : fallbackTab);
@@ -2403,7 +2411,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       {/* ════════════ END CIVIL PREMIUM TABS ════════════ */}
 
     
-      {((tab === 'nutricion' || tab === 'entrenamiento' || tab === 'pasos' || tab === 'progreso_atleta') ||
+      {role !== "administrativo" && ((tab === 'nutricion' || tab === 'entrenamiento' || tab === 'pasos' || tab === 'progreso_atleta') ||
         visitedTabs.has('nutricion') || visitedTabs.has('entrenamiento') || visitedTabs.has('pasos') || visitedTabs.has('progreso_atleta')) && (
         <div className={(tab === 'nutricion' || tab === 'entrenamiento' || tab === 'pasos' || tab === 'progreso_atleta') ? "flex-1 flex flex-col" : "hidden"}>
           {(isCivil ? clienteData : myShadowClient) ? (

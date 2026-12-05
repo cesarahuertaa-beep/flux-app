@@ -2564,6 +2564,16 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
       ]);
       Object.entries(form).forEach(([k, v]) => {
         if (IGNORED_KEYS.has(k)) return;
+        if (k === "eval_meta_pasos") {
+          const trimmed = String(v ?? "").trim();
+          if (trimmed !== "") {
+            const num = Number(trimmed);
+            if (Number.isFinite(num)) {
+              rawData.eval_meta_pasos = Math.max(MIN_STEP_GOAL, Math.min(MAX_STEP_GOAL, Math.round(num)));
+            }
+          }
+          return;
+        }
         if (v !== "" && v !== null && v !== undefined) {
           if (STRING_KEYS.has(k)) { rawData[k] = v; }
           else { const n = parseFloat(v); rawData[k] = isNaN(n) ? v : n; }
@@ -5781,6 +5791,8 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                             if (Number.isFinite(n)) {
                               const clamped = Math.max(MIN_STEP_GOAL, Math.min(MAX_STEP_GOAL, Math.round(n)));
                               if (String(clamped) !== raw) updForm("eval_meta_pasos", String(clamped));
+                            } else {
+                              updForm("eval_meta_pasos", "");
                             }
                           }}
                           placeholder={String(DEFAULT_STEP_GOAL)}

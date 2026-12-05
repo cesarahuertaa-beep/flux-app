@@ -435,6 +435,7 @@ export default function App() {
     sessionStorage.removeItem('flux_admin_selected_client');
     sessionStorage.removeItem('flux_atleta_data');
     setAtletaData(null);
+    try { window.FluxStepsNative?.pauseForRoleChange?.(); } catch {}
     saveSessionMeta(s);
     setSession(s);
   };

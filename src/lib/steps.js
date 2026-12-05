@@ -195,6 +195,17 @@ export const setLocalStepGoal = (clienteId, goal) => {
 // ── Sincronización con la nube (tabla pasos_diarios) ──
 const syncedKey = (id) => `flux_steps_synced_${id}`;
 
+const pruneDateMap = (map, maxEntries = 150) => {
+  const keys = Object.keys(map || {});
+  if (keys.length <= maxEntries) return map;
+  keys.sort();
+  const next = { ...map };
+  for (let i = 0; i < keys.length - maxEntries; i++) {
+    delete next[keys[i]];
+  }
+  return next;
+};
+
 export async function syncStepsToCloud(clienteId, nativeHistory, cloudHistory = {}) {
   if (!clienteId || !nativeHistory) return;
   let synced = {};
@@ -227,7 +238,7 @@ export async function syncStepsToCloud(clienteId, nativeHistory, cloudHistory = 
 
   if (rows.length === 0) {
     try {
-      localStorage.setItem(syncedKey(clienteId), JSON.stringify(synced));
+      localStorage.setItem(syncedKey(clienteId), JSON.stringify(pruneDateMap(synced)));
     } catch {
       // Ignore storage errors
     }
@@ -244,7 +255,7 @@ export async function syncStepsToCloud(clienteId, nativeHistory, cloudHistory = 
         synced[r.fecha] = r.pasos;
       });
       try {
-        localStorage.setItem(syncedKey(clienteId), JSON.stringify(synced));
+        localStorage.setItem(syncedKey(clienteId), JSON.stringify(pruneDateMap(synced)));
       } catch {
         // Ignore storage errors
       }
@@ -259,12 +270,16 @@ export async function fetchCloudSteps(clienteId, days = 120, { force = false } =
   if (!clienteId) return {};
   try {
     const from = toDateKey(addDays(new Date(), -(days - 1)));
-    const path = `pasos_diarios?cliente_id=eq.${clienteId}&fecha=gte.${from}&order=fecha.desc&limit=${days + 5}`;
+    // Llave sin fecha variable para que la caché offline de IndexedDB nunca caduque al cruzar medianoche
+    const path = `pasos_diarios?cliente_id=eq.${clienteId}&order=fecha.desc&limit=${days + 5}`;
     const isOnline = typeof navigator === "undefined" || navigator.onLine !== false;
     const rows = force && isOnline ? await dbGetFresh(path) : await dbGet(path);
     const out = {};
     (Array.isArray(rows) ? rows : []).forEach((r) => {
-      out[String(r.fecha).split("T")[0]] = Math.max(0, Number(r.pasos) || 0);
+      const f = String(r?.fecha || "").split("T")[0];
+      if (f && f >= from) {
+        out[f] = Math.max(0, Number(r.pasos) || 0);
+      }
     });
     return out;
   } catch {
