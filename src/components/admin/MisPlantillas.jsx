@@ -6,7 +6,6 @@ import {
   Plus,
   Search,
   X,
-  Pencil,
   Copy,
   Trash2,
   CheckCircle2,
@@ -403,15 +402,6 @@ export function MisPlantillas({ biblioteca, profileId, setMsg }) {
                             aria-label="Eliminar plantilla"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenOrEdit(tpl)}
-                            className="w-9 h-9 rounded-full bg-white border border-[#E2E8F0] text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:border-[var(--brand-primary)]/40 hover:bg-blue-50/50 flex items-center justify-center transition-all cursor-pointer shadow-2xs"
-                            title="Editar plantilla"
-                            aria-label="Editar plantilla"
-                          >
-                            <Pencil className="w-4 h-4" />
                           </button>
                         </div>
                       </div>
