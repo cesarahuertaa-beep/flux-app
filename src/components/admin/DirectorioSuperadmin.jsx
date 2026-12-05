@@ -1082,18 +1082,36 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
         {/* ── VISTA ESCRITORIO (md:flex) ── */}
         <div className="hidden md:flex p-4.5 items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-12 h-12 rounded-xl border border-slate-100 overflow-hidden shrink-0 flex items-center justify-center bg-slate-50 relative">
-              {n.logo_url ? (
-                <CachedImage 
-                  src={n.logo_url} 
-                  alt={n.nombre || "Logo"} 
-                  className="w-full h-full object-cover" 
-                  fallback={<User className="text-slate-300" size={22}/>} 
-                />
-              ) : (
-                <User className="text-slate-300" size={22}/>
-              )}
-              {n.isSuperadmin && <div className="absolute top-0 right-0 w-2.5 h-2.5 bg-amber-400 rounded-full border-2 border-white"></div>}
+            <div className="relative shrink-0">
+              <div className="w-12 h-12 rounded-xl border border-slate-100 overflow-hidden flex items-center justify-center bg-slate-50 relative">
+                {n.logo_url ? (
+                  <CachedImage 
+                    src={n.logo_url} 
+                    alt={n.nombre || "Logo"} 
+                    className="w-full h-full object-cover" 
+                    fallback={<User className="text-slate-300" size={22}/>} 
+                  />
+                ) : (
+                  <User className="text-slate-300" size={22}/>
+                )}
+                {n.isSuperadmin && <div className="absolute top-0 right-0 w-2.5 h-2.5 bg-amber-400 rounded-full border-2 border-white"></div>}
+              </div>
+              <span
+                className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
+                  !accStatus.isActive
+                    ? "bg-rose-500"
+                    : accStatus.inGrace
+                    ? "bg-amber-400"
+                    : "bg-emerald-500"
+                }`}
+                title={
+                  !accStatus.isActive
+                    ? "Cuenta inactiva"
+                    : accStatus.inGrace
+                    ? "En periodo de gracia (pago pendiente)"
+                    : "Cuenta activa y al corriente"
+                }
+              />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 mb-0.5">
@@ -1105,9 +1123,6 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                 ) : (
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700 shrink-0">TITULAR</span>
                 )}
-                <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${accStatus.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
-                  {accStatus.badgeLabel}
-                </span>
               </div>
               <div className="text-xs text-[#6B7A8D] flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span>{n.nombre}</span>
@@ -1203,7 +1218,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                       </div>
                       {selStatus && (
                         <span
-                          className={`md:hidden absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
+                          className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
                             !selStatus.isActive
                               ? "bg-rose-500"
                               : selStatus.inGrace
@@ -1231,11 +1246,6 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                           ) : (
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700">TITULAR</span>
                           )
-                        )}
-                        {selStatus && (
-                          <span className={`hidden md:inline-block px-2 py-0.5 rounded text-[10px] font-bold ${selStatus.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
-                            {selStatus.badgeLabel}
-                          </span>
                         )}
                       </div>
                       <p className="text-xs md:text-sm text-[#6B7A8D] mt-0.5 truncate">

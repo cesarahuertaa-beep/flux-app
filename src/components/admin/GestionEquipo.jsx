@@ -1987,7 +1987,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
                           )}
                         </div>
                         <span
-                          className={`md:hidden absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${
+                          className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${
                             p.activo !== false ? "bg-[#10B981]" : "bg-[#EF4444]"
                           }`}
                           title={p.activo !== false ? "Activo" : "Suspendido"}
@@ -2049,11 +2049,6 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
                               Administrativo
                             </span>
                           )}
-
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium ${p.activo !== false ? 'bg-[#F0FDF4] text-[#16A34A] border border-[#DCFCE7]' : 'bg-[#FEF2F2] text-[#DC2626] border border-[#FEE2E2]'}`}>
-                            {p.activo !== false ? <Circle className="w-2.5 h-2.5 fill-current" /> : <CircleDashed className="w-2.5 h-2.5" />}
-                            {p.activo !== false ? "Activo" : "Suspendido"}
-                          </span>
 
                           {p.role === "staff" && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
