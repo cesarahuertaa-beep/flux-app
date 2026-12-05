@@ -33,7 +33,10 @@ const EXACT_GROUPS = GRUPOS;
 // ── Helpers ──
 const fmtDate = (d) => {
   if (!d) return "";
-  const date = new Date(d + "T12:00:00");
+  const raw = String(d).trim();
+  const datePart = /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : raw;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? new Date(datePart + "T12:00:00") : new Date(raw);
+  if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleDateString("es-MX", { year: "numeric", month: "short", day: "numeric" });
 };
 
@@ -1286,7 +1289,7 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
                         return (
                           <div
                             key={c.id}
-                            className={`pt-3 pb-3 first:pt-1 last:pb-0 md:rounded-2xl md:border md:p-4 transition-all ${
+                            className={`py-3 first:pt-1 last:pb-0 md:rounded-2xl md:border md:p-4 md:first:pt-4 md:last:pb-4 transition-all ${
                               isCurrent
                                 ? "md:border-[var(--brand-primary)]/40 md:bg-blue-50/20 md:shadow-xs"
                                 : "md:border-[#E2E8F0] md:bg-white md:hover:border-gray-300"
@@ -1358,7 +1361,7 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
                                     {planEvals.map((ev) => (
                                       <div
                                         key={ev.id}
-                                        className="py-2.5 first:pt-1 last:pb-0 md:bg-white md:border md:border-[#E2E8F0] md:rounded-xl md:p-3.5 flex flex-col justify-between gap-2 md:gap-2.5 md:hover:shadow-xs transition-shadow"
+                                        className="py-2.5 first:pt-1 last:pb-0 md:bg-white md:border md:border-[#E2E8F0] md:rounded-xl md:p-3.5 md:first:pt-3.5 md:last:pb-3.5 flex flex-col justify-between gap-2 md:gap-2.5 md:hover:shadow-xs transition-shadow"
                                       >
                                         <div className="flex items-center justify-between gap-2 flex-wrap">
                                           <span className="text-xs font-bold text-[#0B1929] flex items-center gap-1.5">
