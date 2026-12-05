@@ -36,6 +36,19 @@ import {
 const DAY_LABELS = ["DOM", "LUN", "MAR", "MIE", "JUE", "VIE", "SAB"];
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString("es-MX");
 
+const sameMap = (a, b) => {
+  const ka = Object.keys(a || {});
+  const kb = Object.keys(b || {});
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) => (a || {})[k] === (b || {})[k]);
+};
+
+/** Conserva la referencia previa si el contenido no cambió, para evitar redibujados y resincronizaciones. */
+const nextSnapshot = (prev, ownerId, days, est = {}) =>
+  prev && prev.ownerId === ownerId && sameMap(prev.days, days) && sameMap(prev.est, est)
+    ? prev
+    : { ownerId, days, est };
+
 function StepRing({ steps, goal }) {
   const size = 188;
   const stroke = 14;
@@ -170,16 +183,14 @@ export default function Pasos({
     const loadCloud = (forceFetch) => {
       fetchCloudSteps(clienteId, 120, { force: forceFetch }).then((h) => {
         if (!active) return;
-        setCloudSnapshot({ ownerId: clienteId, days: h });
+        setCloudSnapshot((prev) => nextSnapshot(prev, clienteId, h));
         if (native) {
           if (h && Object.keys(h).length > 0) {
             mergeNativeCloudHistory(clienteId, h);
           }
-          setNativeSnapshot({
-            ownerId: clienteId,
-            days: getNativeHistory(),
-            est: getNativeEstimatedDays(),
-          });
+          setNativeSnapshot((prev) =>
+            nextSnapshot(prev, clienteId, getNativeHistory(), getNativeEstimatedDays())
+          );
         }
       });
     };
@@ -204,11 +215,9 @@ export default function Pasos({
     if (!native || !supported || !permission || !clienteId) return undefined;
     startNativeSteps();
     const onUpdated = () => {
-      setNativeSnapshot({
-        ownerId: clienteId,
-        days: getNativeHistory(),
-        est: getNativeEstimatedDays(),
-      });
+      setNativeSnapshot((prev) =>
+        nextSnapshot(prev, clienteId, getNativeHistory(), getNativeEstimatedDays())
+      );
     };
     window.addEventListener("flux:steps-updated", onUpdated);
     return () => window.removeEventListener("flux:steps-updated", onUpdated);

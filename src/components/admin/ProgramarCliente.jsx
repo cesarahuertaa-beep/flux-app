@@ -50,7 +50,7 @@ import { useBrand } from "../BrandContext";
 import { useBackButton } from "../../lib/backButtonHandler";
 import { CachedImage } from "../../lib/mediaCache";
 import { calcEdadFromBirthdate, normalizeSexo, enrichMetrica, linkMetricasToCiclos, generateSmartMacroPrescription, generateSmartTrainingPrescription } from "../../lib/bodyComposition";
-import { extractCycleStepGoal, withCycleStepGoal, DEFAULT_STEP_GOAL } from "../../lib/steps";
+import { extractCycleStepGoal, withCycleStepGoal, normalizeStepGoal, MIN_STEP_GOAL, MAX_STEP_GOAL, DEFAULT_STEP_GOAL } from "../../lib/steps";
 import { peekClinicalRecord, fetchClinicalRecord, saveClinicalRecord, hasAnamnesisData, EMPTY_ANAMNESIS } from "../../lib/clinicalRecord";
 import { parseMealOptions, parseMealOptionsStructured, formatMealOptions, formatMealOptionsKeepSmae, parseDiaMetadata, formatDiaMetadata } from "../../lib/mealOptions";
 import { SMAE_GROUPS, SMAE_GROUPS_MAP, SMAE_FOODS_BY_GROUP, calculateSmaeTotals, autoDistributeSmaeFromMacros, serializeSmaeMap, parseSmaeString, formatScaledSmaePortion, estimateMealSmaeMap, estimateDaySmaeUsage, suggestMealSmaeSplit, extractSmaeMapFromMealText, embedSmaeMapInMealText, embedMealIngredientsInText, extractMealIngredientsFromText } from "../../lib/smaeData";
@@ -1136,10 +1136,10 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
   }, [allMetricas, ciclos, cicloSel?.id]);
 
   // Meta de pasos diarios del plan actual: prioridad a evaluación activa del ciclo; si no existe, espejo editable en la rutina del ciclo
-  const evalCycleStepGoal = useMemo(() => {
-    const v = Number(cycleMetrica?.eval_meta_pasos);
-    return v > 0 ? Math.round(v) : null;
-  }, [cycleMetrica]);
+  const evalCycleStepGoal = useMemo(
+    () => normalizeStepGoal(cycleMetrica?.eval_meta_pasos),
+    [cycleMetrica]
+  );
 
   const cycleRoutineStepGoal = useMemo(
     () => extractCycleStepGoal(cicloSel),
@@ -1161,7 +1161,13 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
   const saveCycleRoutineStepGoal = useCallback(async (rawVal) => {
     if (isTemplateMode || isReadOnly || evalCycleStepGoal || !cicloSel?.id || !selected?.id) return;
     const trimmed = String(rawVal ?? "").trim();
-    const parsed = trimmed === "" ? null : Math.max(1000, Math.min(100000, Math.round(Number(trimmed) || 0)));
+    let parsed = null;
+    if (trimmed !== "") {
+      const n = Number(trimmed);
+      // Texto no numérico: ignorar en vez de guardar un valor distinto al escrito
+      if (!Number.isFinite(n)) return;
+      parsed = Math.max(MIN_STEP_GOAL, Math.min(MAX_STEP_GOAL, Math.round(n)));
+    }
     const prevGoal = extractCycleStepGoal(cicloSel);
     if (parsed === prevGoal) return;
     const nextNombre = withCycleStepGoal(cicloSel.nombre, parsed);

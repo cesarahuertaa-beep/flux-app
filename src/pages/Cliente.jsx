@@ -216,7 +216,8 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
   const [nutriologoBloqueado, setNutriologoBloqueado] = useState(false);
   const [ultimoPeso, setUltimoPeso] = useState(() => {
     const met = cliente?.id
-      ? dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc,created_at.desc&limit=5`) ||
+      ? dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc,created_at.desc&limit=20`) ||
+        dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc,created_at.desc&limit=5`) ||
         dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc&limit=1`) ||
         dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc`)
       : null;
@@ -225,7 +226,8 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
   });
   const [ultimaEstatura, setUltimaEstatura] = useState(() => {
     const met = cliente?.id
-      ? dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc,created_at.desc&limit=5`) ||
+      ? dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc,created_at.desc&limit=20`) ||
+        dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc,created_at.desc&limit=5`) ||
         dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc&limit=1`) ||
         dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc`)
       : null;
