@@ -1863,23 +1863,39 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       )}
 
       {!isCivil && role !== "administrativo" && (tab === "programar" || visitedTabs.has("programar")) && (
-        <div className={tab === "programar" ? `flex-1 flex flex-col ${selected ? "bg-white md:bg-[#F7F9FC]" : "bg-[#F7F9FC]"}` : "hidden"}>
-          <SubComponentWrapper
-            title={selected ? null : "Asignador de Dietas y Rutinas"}
-            subtitle={selected ? null : "Configura los ciclos de nutrición, entrenamiento y evaluaciones del paciente"}
-          >
-            <ProgramarCliente
-              key={`programar_${selected?.id || "empty"}`}
-              clientes={clientes}
-              selected={selected}
-              setSelected={setSelected}
-              onBackToList={() => { setSelected(null); setTab("clientes"); }}
-              onEditClient={(c) => setEditClient(c)}
-              setMsg={setMsg}
-              biblioteca={biblioteca}
-              profileId={myId}
-            />
-          </SubComponentWrapper>
+        <div className={tab === "programar" ? `flex-1 min-h-full flex flex-col w-full min-w-0 max-w-full ${selected ? "bg-white md:bg-[#F7F9FC]" : "bg-[#F7F9FC]"}` : "hidden"}>
+          {selected ? (
+            <Suspense fallback={<div className="p-6 md:p-8 w-full"><ListSkeleton rows={4} /></div>}>
+              <ProgramarCliente
+                key={`programar_${selected?.id || "empty"}`}
+                clientes={clientes}
+                selected={selected}
+                setSelected={setSelected}
+                onBackToList={() => { setSelected(null); setTab("clientes"); }}
+                onEditClient={(c) => setEditClient(c)}
+                setMsg={setMsg}
+                biblioteca={biblioteca}
+                profileId={myId}
+              />
+            </Suspense>
+          ) : (
+            <SubComponentWrapper
+              title="Asignador de Dietas y Rutinas"
+              subtitle="Configura los ciclos de nutrición, entrenamiento y evaluaciones del paciente"
+            >
+              <ProgramarCliente
+                key="programar_empty"
+                clientes={clientes}
+                selected={selected}
+                setSelected={setSelected}
+                onBackToList={() => { setSelected(null); setTab("clientes"); }}
+                onEditClient={(c) => setEditClient(c)}
+                setMsg={setMsg}
+                biblioteca={biblioteca}
+                profileId={myId}
+              />
+            </SubComponentWrapper>
+          )}
         </div>
       )}
 

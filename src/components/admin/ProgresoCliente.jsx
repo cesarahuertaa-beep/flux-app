@@ -3166,7 +3166,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
               </span>
 
               {Boolean(cycleInfo.dias && cycleInfo.semanas) && (
-                <span className={`${isMiPlan ? "hidden md:inline-flex" : ""} text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2.5 py-0.5 rounded-md sm:rounded-lg bg-blue-50 text-[var(--brand-primary)] border border-blue-200/60 shrink-0 whitespace-nowrap`}>
+                <span className="hidden md:inline-flex text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2.5 py-0.5 rounded-md sm:rounded-lg bg-blue-50 text-[var(--brand-primary)] border border-blue-200/60 shrink-0 whitespace-nowrap">
                   {cycleInfo.dias}d • {cycleInfo.semanas}sem
                 </span>
               )}

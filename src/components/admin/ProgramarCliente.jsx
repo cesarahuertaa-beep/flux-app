@@ -5481,70 +5481,204 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
             </div>
           </div>
         </div>
-      ) : isMiPlan ? (
-        /* ── CABECERA BLANCA UNIFICADA PARA MI PLAN (ESTÁNDAR FLUX 42px) ── */
+      ) : (
+        /* ── CABECERA BLANCA UNIFICADA PARA MI PLAN Y PACIENTE (ESTÁNDAR FLUX 42px) ── */
         <div className="px-4 md:px-8 pt-2.5 pb-2.5 md:pt-6 md:pb-5 bg-white border-b-0 md:border-b border-[#E2E8F0] space-y-2 md:space-y-3.5">
-          {/* Fila 1: Título + Datos demográficos + Botón único Expediente */}
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
-                {miPlanEyebrow}
-              </p>
-              <div className="flex items-center gap-2 md:gap-2.5 flex-wrap">
-                <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] leading-tight" style={{ fontFamily: "DM Sans" }}>
-                  Mi Plan
-                </h1>
-                {/* En móvil: solo el peso inline junto al título para ahorrar una fila completa */}
-                {pesoStr && (
-                  <span className="md:hidden text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                    {pesoStr}
-                  </span>
+          {/* Fila 1: Identidad (Mi Plan o Paciente) + Acciones (Histórico / Expediente) */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-4">
+            <div className="flex items-center justify-between gap-2.5 min-w-0 flex-1">
+              <div className="flex items-center gap-2.5 md:gap-3.5 min-w-0 flex-1">
+                {!isMiPlan && (
+                  <button
+                    type="button"
+                    onClick={() => (onBackToList ? onBackToList() : setSelected(null))}
+                    className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-[#F0F4FA] hover:bg-[#E2E8F0] text-[#0B1929] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                    title="Volver a la lista de pacientes"
+                    aria-label="Volver a la lista de pacientes"
+                  >
+                    <ArrowLeft className="w-4 h-4 md:w-5 md:h-5" />
+                  </button>
                 )}
-                <div className="hidden md:flex items-center gap-1.5 flex-wrap">
-                  {edadStr && (
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
-                      {edadStr}
-                    </span>
-                  )}
-                  {sexoStr && (
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
-                      {sexoStr}
-                    </span>
-                  )}
-                  {pesoStr && (
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                      {pesoStr}
-                    </span>
-                  )}
-                  {selected?.objetivo && selected.objetivo !== "Mi entrenamiento personal" && (
-                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-50/70 text-[var(--brand-primary)] truncate max-w-[220px]" title={selected.objetivo}>
-                      {selected.objetivo}
-                    </span>
+
+                <div className="min-w-0 flex-1">
+                  {isMiPlan ? (
+                    <>
+                      <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
+                        {miPlanEyebrow}
+                      </p>
+                      <div className="flex items-center gap-2 md:gap-2.5 flex-wrap">
+                        <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] leading-tight" style={{ fontFamily: "DM Sans" }}>
+                          Mi Plan
+                        </h1>
+                        {pesoStr && (
+                          <span className="md:hidden text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                            {pesoStr}
+                          </span>
+                        )}
+                        <div className="hidden md:flex items-center gap-1.5 flex-wrap">
+                          {edadStr && (
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
+                              {edadStr}
+                            </span>
+                          )}
+                          {sexoStr && (
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
+                              {sexoStr}
+                            </span>
+                          )}
+                          {pesoStr && (
+                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                              {pesoStr}
+                            </span>
+                          )}
+                          {selected?.objetivo && selected.objetivo !== "Mi entrenamiento personal" && (
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-50/70 text-[var(--brand-primary)] truncate max-w-[220px]" title={selected.objetivo}>
+                              {selected.objetivo}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex flex-col gap-1 min-w-0">
+                      {/* Línea 1: Nombre + WhatsApp + Peso móvil + Correo/Tel escritorio */}
+                      <div className="flex items-center gap-2 flex-wrap min-w-0">
+                        {selected?.telefono ? (
+                          <a
+                            href={`https://wa.me/${sanitizeWhatsAppPhone(selected.telefono)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 min-w-0 max-w-full group"
+                            title="Abrir chat de WhatsApp con el paciente"
+                          >
+                            <span className="text-base md:text-xl font-bold text-[#0B1929] group-hover:text-emerald-700 truncate leading-tight transition-colors" style={{ fontFamily: "DM Sans" }}>
+                              {formatShortName(selected?.nombre, selected?.apellidos) || "Paciente"}
+                            </span>
+                            <MessageCircle className="w-4 h-4 text-[#25D366] shrink-0" />
+                          </a>
+                        ) : (
+                          <h1 className="text-base md:text-xl font-bold text-[#0B1929] truncate leading-tight" style={{ fontFamily: "DM Sans" }} title={selected?.nombre}>
+                            {formatShortName(selected?.nombre, selected?.apellidos) || "Paciente"}
+                          </h1>
+                        )}
+
+                        {pesoStr && (
+                          <span className="md:hidden text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                            {pesoStr}
+                          </span>
+                        )}
+
+                        <div className="hidden md:flex items-center gap-2 text-xs text-[#6B7A8D] min-w-0">
+                          {selected?.email && (
+                            <span className="truncate text-[#9BA5B0] max-w-[220px]" title={selected.email}>
+                              {selected.email}
+                            </span>
+                          )}
+                          {selected?.telefono && (
+                            <span className="text-slate-300">•</span>
+                          )}
+                          {selected?.telefono && (
+                            <span className="font-semibold text-emerald-700 whitespace-nowrap">
+                              {selected.telefono}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Línea 2 (solo escritorio): Pills demográficos */}
+                      {(edadStr || sexoStr || pesoStr || selected?.objetivo) && (
+                        <div className="hidden md:flex items-center gap-1.5 flex-wrap">
+                          {edadStr && (
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
+                              {edadStr}
+                            </span>
+                          )}
+                          {sexoStr && (
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
+                              {sexoStr}
+                            </span>
+                          )}
+                          {pesoStr && (
+                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                              {pesoStr}
+                            </span>
+                          )}
+                          {selected?.objetivo && (
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-50/70 text-[var(--brand-primary)] truncate max-w-[240px]" title={selected.objetivo}>
+                              {selected.objetivo}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
+
+              {/* Botón rápido móvil: Expediente (en Mi Plan) o Editar datos (en Paciente) */}
+              {isMiPlan ? (
+                <button
+                  type="button"
+                  onClick={() => setShowExpediente(true)}
+                  className="md:hidden h-[36px] px-3 rounded-xl text-xs font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                  title="Abrir Expediente Clínico Integral"
+                >
+                  <ClipboardList className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
+                  <span>Expediente</span>
+                  {clinicalRec?.solicitud_activa && (
+                    <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" title="Solicitud activa de llenado" />
+                  )}
+                </button>
+              ) : (
+                onEditClient && selected && (
+                  <button
+                    type="button"
+                    onClick={() => onEditClient(selected)}
+                    className="md:hidden w-9 h-9 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F0F4FA] text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors shadow-2xs shrink-0 cursor-pointer"
+                    title="Editar datos básicos del paciente"
+                    aria-label="Editar datos básicos del paciente"
+                  >
+                    <Edit2 className="w-4 h-4" />
+                  </button>
+                )
+              )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowExpediente(true)}
-              className="h-[36px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
-              title="Abrir Expediente Clínico Integral"
-            >
-              <ClipboardList className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
-              <span>Expediente</span>
-              {clinicalRec?.solicitud_activa && (
-                <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" title="Solicitud activa de llenado" />
+            {/* Botones de acción derecha: Escritorio (Mi Plan y Paciente) + Móvil (Paciente: Histórico + Expediente) */}
+            <div className={`${isMiPlan ? "hidden md:flex" : "grid grid-cols-2 md:flex"} items-center gap-2 shrink-0`}>
+              {!isMiPlan && (
+                <button
+                  type="button"
+                  onClick={() => setShowHistorico(true)}
+                  className="h-[36px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                  title="Abrir progreso histórico plan a plan en pantalla completa"
+                >
+                  <TrendingUp className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
+                  <span>Histórico</span>
+                </button>
               )}
-            </button>
+
+              <button
+                type="button"
+                onClick={() => setShowExpediente(true)}
+                className="h-[36px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                title="Abrir Expediente Clínico Integral"
+              >
+                <ClipboardList className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
+                <span>Expediente</span>
+                {clinicalRec?.solicitud_activa && (
+                  <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" title="Solicitud activa de llenado" />
+                )}
+              </button>
+            </div>
           </div>
 
-          {/* Fila 2: Selector de Mis Planes integrado + Metadatos reales (Punto 2) + Botones separados (Punto 4) */}
+          {/* Fila 2: Selector de Planes integrado + Metadatos reales + Botones separados */}
           <div className="pt-0 md:pt-3 border-t-0 md:border-t border-[#F0F4FA] space-y-1.5 md:space-y-2">
-            {/* Móvil: fila superior con etiqueta MIS PLANES + Anteriores + Nuevo */}
+            {/* Móvil: fila superior con etiqueta MIS PLANES / PLANES DEL PACIENTE + Anteriores + Nuevo/Siguiente */}
             <div className="flex md:hidden items-center justify-between gap-2">
               <span className="text-[11px] font-bold text-[#6B7A8D] uppercase tracking-wider">
-                Mis Planes
+                {isMiPlan ? "Mis Planes" : "Planes del Paciente"}
               </span>
               <div className="flex items-center gap-1.5">
                 {ciclos.filter(c => !c.activo).length > 0 && (
@@ -5557,7 +5691,6 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                     <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showPastCycles ? "rotate-180" : ""}`} />
                   </button>
                 )}
-                {/* Punto 4: botón de nuevo plan con etiqueta clara también en móvil */}
                 <button
                   type="button"
                   onClick={openCreatePlan}
@@ -5575,8 +5708,14 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   <Calendar className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="font-semibold text-[#0B1929] text-sm">Aún no tienes un plan activo</p>
-                  <p className="text-[#6B7A8D] mt-0.5">Crea tu primer plan para configurar tus metas, alimentación y rutina.</p>
+                  <p className="font-semibold text-[#0B1929] text-sm">
+                    {isMiPlan ? "Aún no tienes un plan activo" : "Aún no hay planes configurados para este paciente"}
+                  </p>
+                  <p className="text-[#6B7A8D] mt-0.5">
+                    {isMiPlan
+                      ? "Crea tu primer plan para configurar tus metas, alimentación y rutina."
+                      : "Crea el primer plan para comenzar a estructurar la alimentación y la rutina."}
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -5592,7 +5731,6 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                 {/* Fila única en Escritorio: [Plan activo + Editar + Eliminar + Metadatos inline]  <-->  [Anteriores + Siguiente Plan] */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-3">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    {/* Punto 4 (aislado/reversible): Ciclos activos con botones Editar/Eliminar separados */}
                     {ciclos.filter(c => c.activo).map(c => (
                       <div key={c.id} className="flex items-center gap-1.5 w-full sm:w-auto flex-shrink-0">
                         <button
@@ -5630,7 +5768,6 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                       </div>
                     ))}
 
-                    {/* Punto 2: Metadatos reales inline (sin repetir fecha si ya está en el nombre del plan) */}
                     {selectedCycleMeta && (
                       <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-[#6B7A8D]">
                         {selectedCycleMeta.statusLabel && (
@@ -5763,7 +5900,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
             )}
           </div>
 
-          {/* Fila 3: Switch principal anclado (Evaluación | Nutrición | Rutina) + Escritorio inline Programar/Tracking + Acceso rápido */}
+          {/* Fila 3: Switch principal anclado (Evaluación | Nutrición | Rutina) + Escritorio inline Programar/Tracking */}
           {ciclos.length > 0 && (
             <div className="pt-1 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
               <div className="grid grid-cols-3 sm:inline-flex gap-1 bg-[#F0F4FA] rounded-xl p-1 h-[42px] w-full sm:w-max">
@@ -5787,7 +5924,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                 ))}
               </div>
 
-              {/* Escritorio: Programar | Tracking inline + Acceso rápido a ejecutar (Puntos 3 y 5) */}
+              {/* Escritorio: Programar | Tracking inline (+ Acceso rápido en Mi Plan) */}
               {subtab === "nutri" && (
                 <div className="hidden md:flex items-center gap-2 shrink-0">
                   <div className="inline-flex gap-1 bg-[#F0F4FA] rounded-xl p-1 h-[42px]">
@@ -5814,7 +5951,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                       <Activity className="w-3.5 h-3.5" /> Tracking
                     </button>
                   </div>
-                  {dias.length > 0 && serviciosActivos.nutricion && (
+                  {isMiPlan && dias.length > 0 && serviciosActivos.nutricion && (
                     <button
                       type="button"
                       onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "nutricion" } }))}
@@ -5853,7 +5990,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                       <Activity className="w-3.5 h-3.5" /> Tracking
                     </button>
                   </div>
-                  {rutinas.length > 0 && serviciosActivos.entrenamiento && (
+                  {isMiPlan && rutinas.length > 0 && serviciosActivos.entrenamiento && (
                     <button
                       type="button"
                       onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "entrenamiento" } }))}
@@ -5868,433 +6005,52 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
             </div>
           )}
         </div>
-      ) : (
-      <>
-      <div className="mb-0 md:mb-4 bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] px-3 pt-2.5 pb-1.5 sm:p-5 shadow-none md:shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-3">
-          
-          {/* Lado izquierdo: Información del paciente (Móvil) */}
-          <div className="flex md:hidden flex-col gap-1.5 sm:gap-2 min-w-0 flex-1">
-            {/* Fila 1: Botón Volver + (Nombre arriba + Banners demográficos debajo) + Botón Editar */}
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-              {!isMiPlan && (
-                <button
-                  type="button"
-                  onClick={() => (onBackToList ? onBackToList() : setSelected(null))}
-                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#F0F4FA] hover:bg-[#E2E8F0] text-[#0B1929] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-                  title="Volver a la lista de pacientes"
-                  aria-label="Volver a la lista de pacientes"
-                >
-                  <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" />
-                </button>
-              )}
-              <div className="flex flex-col gap-1 min-w-0 flex-1">
-                {!isMiPlan && selected?.telefono ? (
-                  <a
-                    href={`https://wa.me/${sanitizeWhatsAppPhone(selected.telefono)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 min-w-0 max-w-full group"
-                    title="Abrir chat de WhatsApp con el paciente"
-                  >
-                    <span className="text-base sm:text-lg font-bold text-[#0B1929] group-hover:text-emerald-700 truncate leading-tight transition-colors">
-                      {formatShortName(selected?.nombre, selected?.apellidos) || "Paciente"}
-                    </span>
-                    <MessageCircle className="w-4 h-4 text-[#25D366] shrink-0" />
-                  </a>
-                ) : (
-                  <h2 className="text-base sm:text-lg font-bold text-[#0B1929] truncate leading-tight" title={selected?.nombre}>
-                    {formatShortName(selected?.nombre, selected?.apellidos) || (isMiPlan ? "Mi Plan Personal" : "Paciente")}
-                  </h2>
-                )}
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {edadStr && (
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
-                      {edadStr}
-                    </span>
-                  )}
-                  {sexoStr && (
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
-                      {sexoStr}
-                    </span>
-                  )}
-                  {pesoStr && (
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                      {pesoStr}
-                    </span>
-                  )}
-                  {selected?.objetivo && (
-                    <span className="hidden sm:inline-block text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-50/70 text-[var(--brand-primary)] truncate max-w-[200px]" title={selected.objetivo}>
-                      {selected.objetivo}
-                    </span>
-                  )}
-                </div>
-              </div>
-              {!isMiPlan && !isTemplateMode && onEditClient && selected && (
-                <button
-                  type="button"
-                  onClick={() => onEditClient(selected)}
-                  className="md:hidden w-9 h-9 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F0F4FA] text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors shadow-2xs shrink-0 cursor-pointer"
-                  title="Editar datos básicos del paciente"
-                  aria-label="Editar datos básicos del paciente"
-                >
-                  <Edit2 className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Lado izquierdo: Información del paciente (Escritorio compacto alineado al botón volver) */}
-          <div className="hidden md:flex items-center gap-3.5 min-w-0 flex-1">
-            {!isMiPlan && (
-              <button
-                type="button"
-                onClick={() => (onBackToList ? onBackToList() : setSelected(null))}
-                className="w-10 h-10 rounded-xl bg-[#F0F4FA] hover:bg-[#E2E8F0] text-[#0B1929] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-                title="Volver a la lista de pacientes"
-                aria-label="Volver a la lista de pacientes"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </button>
-            )}
-            <div className="flex flex-col gap-1 min-w-0 flex-1">
-              {/* Línea 1: Nombre + Correo y WhatsApp justo a la derecha */}
-              <div className="flex items-baseline gap-2.5 flex-wrap min-w-0">
-                <h2 className="text-lg font-bold text-[#0B1929] truncate leading-tight" title={selected?.nombre}>
-                  {formatShortName(selected?.nombre, selected?.apellidos) || (isMiPlan ? "Mi Plan Personal" : "Paciente")}
-                </h2>
-                <div className="text-xs text-[#6B7A8D] flex items-center gap-2 flex-wrap min-w-0">
-                  {selected?.email && (
-                    <span className="truncate text-[#9BA5B0]" title={selected.email}>
-                      {selected.email}
-                    </span>
-                  )}
-                  {!isMiPlan && selected?.telefono && (
-                    <span className="flex items-center gap-1.5 shrink-0">
-                      {selected?.email && <span className="text-slate-300">•</span>}
-                      <a
-                        href={`https://wa.me/${sanitizeWhatsAppPhone(selected.telefono)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-emerald-600 hover:text-emerald-700 font-semibold transition-colors"
-                        title="Abrir chat de WhatsApp con el paciente"
-                      >
-                        <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" />
-                        <span>{selected.telefono}</span>
-                      </a>
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Línea 2: Banners demográficos justo debajo del nombre */}
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {edadStr && (
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
-                    {edadStr}
-                  </span>
-                )}
-                {sexoStr && (
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F0F4FA] text-[#6B7A8D] whitespace-nowrap">
-                    {sexoStr}
-                  </span>
-                )}
-                {pesoStr && (
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                    {pesoStr}
-                  </span>
-                )}
-                {selected?.objetivo && (
-                  <span className="inline-block text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-50/70 text-[var(--brand-primary)] truncate max-w-[240px]" title={selected.objetivo}>
-                    {selected.objetivo}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Acciones (Histórico y Expediente) */}
-          <div className="flex items-center gap-2 pt-1 md:pt-0 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowHistorico(true)}
-              className="flex-1 md:flex-initial flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl text-xs font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer"
-              title="Abrir progreso histórico plan a plan en pantalla completa"
-            >
-              <TrendingUp className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
-              <span>Histórico</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowExpediente(true)}
-              className="flex-1 md:flex-initial flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl text-xs font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer"
-              title="Abrir Expediente Clínico Integral"
-            >
-              <ClipboardList className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
-              <span>Expediente</span>
-              {clinicalRec?.solicitud_activa && (
-                <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" title="Solicitud activa de llenado" />
-              )}
-            </button>
-          </div>
-
-        </div>
-      </div>
-
-      {/* ── Resumen Clínico Inteligente IA (Solo vista paciente; en Mi Plan vive dentro de Evaluación) ── */}
-      {(clinicalRec?.anamnesis_completada || hasAnamnesisData(clinicalRec?.anamnesis)) && (
-        <ClinicalAiSummaryCard
-          cliente={selected}
-          clinicalRec={clinicalRec}
-          onRecordUpdated={(rec) => setClinicalRec(rec)}
-        />
-      )}
-
-      {/* ── Selector de Ciclos (Vista Paciente) ── */}
-      <div className="mb-2.5 md:mb-5 bg-white rounded-none md:rounded-xl border-0 md:border border-[#E2E8F0] px-3 py-1.5 sm:px-4 sm:py-3.5 md:p-4 shadow-none md:shadow-sm">
-        <div className="flex items-center justify-between gap-2 mb-1.5 sm:mb-3">
-          <span className="text-xs sm:text-[13px] font-bold text-[#0B1929] uppercase tracking-[0.8px]">Planes del Paciente</span>
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            {ciclos.filter(c => !c.activo).length > 0 && (
-              <button
-                onClick={() => setShowPastCycles(p => !p)}
-                className="w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 flex items-center justify-center border border-[#E2E8F0] rounded-xl text-[#6B7A8D] hover:bg-gray-50 transition-colors cursor-pointer"
-                title="Ver planes anteriores"
-              >
-                <ChevronDown className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform ${showPastCycles ?"rotate-180" :""}`} />
-              </button>
-            )}
-            <button className="w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 text-xs flex items-center justify-center sm:gap-1 rounded-xl border border-[var(--brand-primary)] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/5 transition-colors font-semibold cursor-pointer" onClick={openCreatePlan}>
-              <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" /> <span className="hidden sm:inline">{ciclos.length === 0 ?"Crear Primer Plan" :"Siguiente Plan"}</span>
-            </button>
-          </div>
-        </div>
-
-        {ciclos.length === 0 ? (
-          <div className="text-center py-8 px-4 text-[#6B7A8D] text-xs sm:text-[13px] border-2 border-dashed border-[#E2E8F0] rounded-2xl bg-gray-50/50 mb-1 flex flex-col items-center justify-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-blue-50 text-[var(--brand-primary)] flex items-center justify-center">
-              <Calendar className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="font-semibold text-[#0B1929] text-sm">Aún no hay planes configurados para este paciente</p>
-              <p className="text-[#6B7A8D] mt-0.5">Crea el primer plan para comenzar a estructurar la alimentación y la rutina.</p>
-            </div>
-            <button
-              onClick={openCreatePlan}
-              className="mt-1 px-4 py-2 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-bold hover:opacity-90 shadow-sm transition-opacity flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Crear Primer Plan</span>
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="flex flex-wrap gap-2">
-            {/* Ciclos Activos */}
-            {ciclos.filter(c => c.activo).map(c => (
-              <div key={c.id} className="flex items-stretch w-full sm:w-auto flex-shrink-0 group">
-                <button 
-                  onClick={() => { setCicloSel(c); setShowPastCycles(false); }}
-                  className={`flex-1 sm:flex-initial min-w-0 flex items-center gap-1.5 px-4 py-2 text-[13px] transition-colors border ${
-                    cicloSel?.id === c.id 
-                      ?"bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] font-bold" 
-                      :"bg-[#0B1929]/5 border-[#E2E8F0] text-[var(--brand-primary)] hover:bg-[#0B1929]/10 font-medium" 
-                  } ${cicloSel?.id === c.id ?"rounded-l-xl border-r-0" :"rounded-xl"}`}
-                >
-                  <span className="truncate">{c.nombre.split("|")[0]}</span>
-                  <span className={`inline-block w-1.5 h-1.5 rounded-full shrink-0 ${cicloSel?.id===c.id ?"bg-white" :"bg-green-400"}`}/>
-                </button>
-                {cicloSel?.id === c.id && !isReadOnly && (
-                  <button
-                    onClick={(e) => { e.stopPropagation(); openEditPlan(c); }}
-                    title="Editar este plan"
-                    className="flex items-center justify-center px-2.5 bg-[var(--brand-primary)] text-white/90 hover:text-white border-y border-r border-white/20 transition-colors cursor-pointer"
-                  >
-                    <Edit2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
-                {cicloSel?.id === c.id && (
-                  <button
-                    onClick={(e) => eliminarCiclo(c, e)}
-                    title="Eliminar este plan"
-                    className="flex items-center justify-center px-2.5 bg-[var(--brand-primary)] text-white/80 hover:text-white border-y border-r border-[var(--brand-primary)] rounded-r-xl transition-colors cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            ))}
-
-            {/* Ciclos Pasados (Acordeón) */}
-            {ciclos.filter(c => !c.activo).length > 0 && (
-              <>
-
-                {showPastCycles && isEstandar ? (
-                  <div 
-                    onClick={() => openPaywall("historial")}
-                    className="flex items-center px-4 py-2 text-[13px] border border-[#E2E8F0] rounded-xl bg-gray-50/50 relative overflow-hidden group min-w-[200px] cursor-pointer hover:bg-slate-100 transition-all active:scale-98"
-                    title="Desbloquear historial de ciclos con FLUX Pro"
-                  >
-                    <div className="absolute inset-0 backdrop-blur-[2px] bg-white/60 z-10 flex flex-col items-center justify-center p-2 text-center">
-                      <span className="font-bold text-[#0B1929] text-xs flex items-center gap-1">
-                        <Lock className="w-3 h-3 text-amber-600" />
-                        Historial Bloqueado
-                      </span>
-                      <span className="text-[10px] text-[var(--brand-primary)] font-bold leading-tight underline">
-                        Desbloquear con Pro
-                      </span>
-                    </div>
-                    {/* Falsos botones de fondo */}
-                    <div className="opacity-30 blur-[1px] flex gap-2">
-                      <div className="w-20 h-4 bg-gray-300 rounded"></div>
-                      <div className="w-16 h-4 bg-gray-300 rounded"></div>
-                    </div>
-                  </div>
-                ) : showPastCycles && !isEstandar ? (
-                  ciclos.filter(c => !c.activo).map(c => (
-                    <div key={c.id} className="flex items-stretch flex-shrink-0 group animate-in fade-in slide-in-from-left-2">
-                      <button 
-                        onClick={() => setCicloSel(c)}
-                        className={`flex items-center px-4 py-2 text-[13px] transition-colors border ${
-                          cicloSel?.id === c.id 
-                            ?"bg-[#6B7A8D] text-white border-[#6B7A8D] font-bold" 
-                            :"bg-transparent text-[#6B7A8D] border-[#E2E8F0] font-medium hover:bg-gray-50"
-                        } ${cicloSel?.id === c.id ?"rounded-l-xl border-r-0" :"rounded-xl"}`}
-                      >
-                        {c.nombre.split("|")[0]}
-                      </button>
-                      {cicloSel?.id === c.id && (
-                        <>
-                          <button
-                            onClick={(e) => { e.stopPropagation(); openEditPlan(c); }}
-                            title="Editar este plan"
-                            className="flex items-center justify-center px-2.5 bg-[#6B7A8D] text-white/90 hover:text-white border-y border-r border-white/20 transition-colors cursor-pointer"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={(e) => eliminarCiclo(c, e)}
-                            title="Eliminar este plan"
-                            className="flex items-center justify-center px-2.5 bg-[#6B7A8D] text-white/80 hover:text-white border-y border-r border-[#6B7A8D] rounded-r-xl transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  ))
-                ) : null}
-              </>
-            )}
-          </div>
-          {cicloSel && !cicloSel.activo && (
-            <div className="mt-3 text-xs text-yellow-600 bg-yellow-50 border border-yellow-200 px-3 py-2 rounded-lg flex items-center gap-2">
-              <Lock className="w-[14px] h-[14px]" /> Estás viendo el historial de <strong className="text-[#0B1929]">{cicloSel.nombre.split("|")[0]}</strong>. Solo lectura — el plan activo es el resaltado.
-            </div>
-          )}
-          </>
-        )}
-      </div>
-      </>
       )}
 
       {/* ── Solo mostrar herramientas inferiores si existe al menos un plan creado (o estamos en Taller de Plantillas) ── */}
       {(ciclos.length > 0 || isTemplateMode) && (
-        <div className={isMiPlan && !isTemplateMode ? "flex-1 w-full min-w-0 p-0 md:p-8" : ""}>
-      {/* ── Sub-tabs (Solo vista paciente; en Mi Plan ya vive dentro de la cabecera blanca unificada) ── */}
-      {!isTemplateMode && !isMiPlan && (
-      <div className="flex gap-1 mb-3.5 md:mb-4 mx-3 md:mx-0 bg-[#F0F4FA] rounded-xl p-1 w-[calc(100%-1.5rem)] sm:w-max overflow-x-auto scroll-hide">
-        {[
-          { k:"progreso", ic: <BarChart2 className="w-4 h-4 shrink-0"/>, lb:"Evaluación" },
-          ...(serviciosActivos.nutricion ? [{ k:"nutri", ic: <Utensils className="w-4 h-4 shrink-0"/>, lb:"Nutrición" }] : []),
-          ...(serviciosActivos.entrenamiento ? [{ k:"deporte", ic: <Dumbbell className="w-4 h-4 shrink-0"/>, lb:"Rutina" }] : []),
-        ].map(({ k, ic, lb }) => (
-          <button 
-            key={k} 
-            onClick={() => setSubtab(k)} 
-            className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-[13px] whitespace-nowrap transition-all flex-1 sm:flex-none shrink-0 ${
-              subtab === k 
-                ?"bg-white shadow-sm text-[var(--brand-primary)] font-bold border border-transparent" 
-                :"text-[#6B7A8D] hover:text-[#0B1929] border border-transparent"
-            }`}
-          >
-            {ic} {lb}
-          </button>
-        ))}
-      </div>
-      )}
+        <div className={!isTemplateMode ? "flex-1 w-full min-w-0 p-0 md:p-8" : ""}>
 
       {loading ? <ListSkeleton rows={4} /> : <>
 
         {/* ── NUTRICIÓN ── */}
         {subtab ==="nutri" && (
           <div>
-            {/* Sub-pestañas: Programar vs Tracking */}
+            {/* Sub-pestaña móvil contextual: Programar vs Tracking */}
             {!isTemplateMode && (
-              isMiPlan ? (
-                /* Móvil Mi Plan: barra contextual compacta continua al header */
-                <div className="md:hidden flex items-center justify-between gap-2 px-4 pt-0.5 pb-2.5 bg-white border-b border-[#E2E8F0]">
-                  <button
-                    type="button"
-                    onClick={() => setNutriView(v => v === "programar" ? "tracking" : "programar")}
-                    className={`h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                      nutriView === "tracking"
-                        ? "bg-[var(--brand-primary)] text-white shadow-2xs"
-                        : "bg-[#F0F4FA] text-[#0B1929]"
-                    }`}
-                  >
-                    {nutriView === "tracking" ? (
-                      <>
-                        <Utensils className="w-3.5 h-3.5" />
-                        <span>Volver al editor</span>
-                      </>
-                    ) : (
-                      <>
-                        <Activity className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
-                        <span>Ver adherencia</span>
-                      </>
-                    )}
-                  </button>
-                  {dias.length > 0 && serviciosActivos.nutricion && (
-                    <button
-                      type="button"
-                      onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "nutricion" } }))}
-                      className="h-[34px] px-3 rounded-xl text-xs font-bold border border-[var(--brand-primary)]/25 bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>Ir a dieta</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
+              <div className="md:hidden flex items-center justify-between gap-2 px-4 pt-0.5 pb-2.5 bg-white border-b border-[#E2E8F0]">
+                <button
+                  type="button"
+                  onClick={() => setNutriView(v => v === "programar" ? "tracking" : "programar")}
+                  className={`h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                    nutriView === "tracking"
+                      ? "bg-[var(--brand-primary)] text-white shadow-2xs"
+                      : "bg-[#F0F4FA] text-[#0B1929]"
+                  }`}
+                >
+                  {nutriView === "tracking" ? (
+                    <>
+                      <Utensils className="w-3.5 h-3.5" />
+                      <span>Volver al editor</span>
+                    </>
+                  ) : (
+                    <>
+                      <Activity className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                      <span>Ver adherencia</span>
+                    </>
                   )}
-                </div>
-              ) : (
-                <div className="flex gap-1 mb-3.5 md:mb-4 mx-3 md:mx-0 bg-[#F0F4FA] rounded-xl p-1 w-[calc(100%-1.5rem)] sm:w-max">
+                </button>
+                {isMiPlan && dias.length > 0 && serviciosActivos.nutricion && (
                   <button
                     type="button"
-                    onClick={() => setNutriView("programar")}
-                    className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-[13px] whitespace-nowrap transition-all flex-1 sm:flex-none cursor-pointer ${
-                      nutriView === "programar"
-                        ? "bg-white shadow-sm text-[var(--brand-primary)] font-bold border border-transparent"
-                        : "text-[#6B7A8D] hover:text-[#0B1929] border border-transparent"
-                    }`}
+                    onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "nutricion" } }))}
+                    className="h-[34px] px-3 rounded-xl text-xs font-bold border border-[var(--brand-primary)]/25 bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <Utensils className="w-3.5 h-3.5" />
-                    <span>Programar</span>
+                    <span>Ir a dieta</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setNutriView("tracking")}
-                    className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-[13px] whitespace-nowrap transition-all flex-1 sm:flex-none cursor-pointer ${
-                      nutriView === "tracking"
-                        ? "bg-white shadow-sm text-[var(--brand-primary)] font-bold border border-transparent"
-                        : "text-[#6B7A8D] hover:text-[#0B1929] border border-transparent"
-                    }`}
-                  >
-                    <Activity className="w-3.5 h-3.5" />
-                    <span>Tracking</span>
-                  </button>
-                </div>
-              )
+                )}
+              </div>
             )}
 
             <div className={isTemplateMode || nutriView === "programar" ? "" : "hidden"}>
@@ -6943,7 +6699,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   </span>
                 </span>
                 {Boolean(!isTemplateMode && parsedActiveCycle.dias && parsedActiveCycle.semanas) && (
-                  <span className={`${isMiPlan ? "hidden md:inline-flex" : ""} text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2.5 py-0.5 rounded-md sm:rounded-lg bg-blue-50 text-[var(--brand-primary)] border border-blue-200/60 shrink-0 whitespace-nowrap`}>
+                  <span className="hidden md:inline-flex text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2.5 py-0.5 rounded-md sm:rounded-lg bg-blue-50 text-[var(--brand-primary)] border border-blue-200/60 shrink-0 whitespace-nowrap">
                     {parsedActiveCycle.dias}d • {parsedActiveCycle.semanas}sem
                   </span>
                 )}
@@ -7184,71 +6940,41 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     {/* ── ENTRENAMIENTO ── */}
     {subtab === "deporte" && (
       <div>
-        {/* Sub-pestañas: Programar vs Tracking */}
+        {/* Sub-pestaña móvil contextual: Programar vs Tracking */}
         {!isTemplateMode && (
-          isMiPlan ? (
-            /* Móvil Mi Plan: barra contextual compacta continua al header */
-            <div className="md:hidden flex items-center justify-between gap-2 px-4 pt-0.5 pb-2.5 bg-white border-b border-[#E2E8F0]">
-              <button
-                type="button"
-                onClick={() => setEntrenoView(v => v === "programar" ? "tracking" : "programar")}
-                className={`h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                  entrenoView === "tracking"
-                    ? "bg-[var(--brand-primary)] text-white shadow-2xs"
-                    : "bg-[#F0F4FA] text-[#0B1929]"
-                }`}
-              >
-                {entrenoView === "tracking" ? (
-                  <>
-                    <Dumbbell className="w-3.5 h-3.5" />
-                    <span>Volver al editor</span>
-                  </>
-                ) : (
-                  <>
-                    <Activity className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
-                    <span>Ver adherencia</span>
-                  </>
-                )}
-              </button>
-              {rutinas.length > 0 && serviciosActivos.entrenamiento && (
-                <button
-                  type="button"
-                  onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "entrenamiento" } }))}
-                  className="h-[34px] px-3 rounded-xl text-xs font-bold border border-[var(--brand-primary)]/25 bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <span>Entrenar</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+          <div className="md:hidden flex items-center justify-between gap-2 px-4 pt-0.5 pb-2.5 bg-white border-b border-[#E2E8F0]">
+            <button
+              type="button"
+              onClick={() => setEntrenoView(v => v === "programar" ? "tracking" : "programar")}
+              className={`h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                entrenoView === "tracking"
+                  ? "bg-[var(--brand-primary)] text-white shadow-2xs"
+                  : "bg-[#F0F4FA] text-[#0B1929]"
+              }`}
+            >
+              {entrenoView === "tracking" ? (
+                <>
+                  <Dumbbell className="w-3.5 h-3.5" />
+                  <span>Volver al editor</span>
+                </>
+              ) : (
+                <>
+                  <Activity className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                  <span>Ver adherencia</span>
+                </>
               )}
-            </div>
-          ) : (
-            <div className="flex gap-1 mb-3.5 md:mb-4 mx-3 md:mx-0 bg-[#F0F4FA] rounded-xl p-1 w-[calc(100%-1.5rem)] sm:w-max">
+            </button>
+            {isMiPlan && rutinas.length > 0 && serviciosActivos.entrenamiento && (
               <button
                 type="button"
-                onClick={() => setEntrenoView("programar")}
-                className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-[13px] whitespace-nowrap transition-all flex-1 sm:flex-none cursor-pointer ${
-                  entrenoView === "programar"
-                    ? "bg-white shadow-sm text-[var(--brand-primary)] font-bold border border-transparent"
-                    : "text-[#6B7A8D] hover:text-[#0B1929] border border-transparent"
-                }`}
+                onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "entrenamiento" } }))}
+                className="h-[34px] px-3 rounded-xl text-xs font-bold border border-[var(--brand-primary)]/25 bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] inline-flex items-center gap-1 cursor-pointer"
               >
-                <Dumbbell className="w-3.5 h-3.5" />
-                <span>Programar</span>
+                <span>Entrenar</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
-              <button
-                type="button"
-                onClick={() => setEntrenoView("tracking")}
-                className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 rounded-lg text-xs sm:text-[13px] whitespace-nowrap transition-all flex-1 sm:flex-none cursor-pointer ${
-                  entrenoView === "tracking"
-                    ? "bg-white shadow-sm text-[var(--brand-primary)] font-bold border border-transparent"
-                    : "text-[#6B7A8D] hover:text-[#0B1929] border border-transparent"
-                }`}
-              >
-                <Activity className="w-3.5 h-3.5" />
-                <span>Tracking</span>
-              </button>
-            </div>
-          )
+            )}
+          </div>
         )}
 
         <div className={isTemplateMode || entrenoView === "programar" ? "" : "hidden"}>
@@ -7492,7 +7218,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   </span>
                 </span>
                 {Boolean(!isTemplateMode && parsedActiveCycle.dias && parsedActiveCycle.semanas) && (
-                  <span className={`${isMiPlan ? "hidden md:inline-flex" : ""} text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2.5 py-0.5 rounded-md sm:rounded-lg bg-blue-50 text-[var(--brand-primary)] border border-blue-200/60 shrink-0 whitespace-nowrap`}>
+                  <span className="hidden md:inline-flex text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2.5 py-0.5 rounded-md sm:rounded-lg bg-blue-50 text-[var(--brand-primary)] border border-blue-200/60 shrink-0 whitespace-nowrap">
                     {parsedActiveCycle.dias}d • {parsedActiveCycle.semanas}sem
                   </span>
                 )}
@@ -7663,8 +7389,8 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
 
     {subtab === "progreso" && (
       <div className="space-y-0 md:space-y-4">
-        {/* Punto 6: Resumen Clínico Inteligente IA dentro de Evaluación en Mi Plan */}
-        {isMiPlan && (clinicalRec?.anamnesis_completada || hasAnamnesisData(clinicalRec?.anamnesis)) && (
+        {/* Resumen Clínico Inteligente IA dentro de Evaluación */}
+        {(clinicalRec?.anamnesis_completada || hasAnamnesisData(clinicalRec?.anamnesis)) && (
           <ClinicalAiSummaryCard
             cliente={selected}
             clinicalRec={clinicalRec}
