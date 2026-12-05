@@ -5282,50 +5282,9 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
 
   const fmtFecha = (f) => f ? new Date(f+"T12:00:00").toLocaleDateString("es-MX",{month:"short",year:"numeric"}) :"";
 
-  // ── Sin cliente seleccionado ──
+  // ── Sin cliente seleccionado (pantalla heredada eliminada; el acceso siempre es desde Directorio) ──
   if (!isTemplateMode && !selected) {
-    const filteredClientes = (clientes || []).filter(c =>
-      c.objetivo !== 'Mi entrenamiento personal' &&
-      ((c.nombre || "").toLowerCase().includes(searchProg.toLowerCase()) ||
-       (c.email || "").toLowerCase().includes(searchProg.toLowerCase()))
-    );
-    return (
-      <div className="bg-white rounded-none md:rounded-2xl border-y md:border border-[#E2E8F0] p-4 md:p-6 shadow-none md:shadow-sm max-w-2xl">
-        <h3 className="text-base font-bold text-[#0B1929] mb-1">Selecciona un paciente para programar</h3>
-        <p className="text-xs text-[#6B7A8D] mb-4">Elige a quién deseas asignarle o editarle su plan de alimentación, rutina o evaluación corporal.</p>
-        <div className="relative mb-4">
-          <Search className="w-4 h-4 text-[#6B7A8D] absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchProg}
-            onChange={e => setSearchProg(e.target.value)}
-            placeholder="Buscar paciente por nombre o correo..."
-            className="w-full pl-10 pr-4 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-sm text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)]"
-          />
-        </div>
-        {filteredClientes.length === 0 ? (
-          <div className="text-center py-8 text-sm text-[#6B7A8D]">No se encontraron pacientes.</div>
-        ) : (
-          <div className="flex flex-col divide-y divide-[#F0F4FA] max-h-80 overflow-y-auto">
-            {filteredClientes.map(c => (
-              <button
-                key={c.id}
-                onClick={() => setSelected(c)}
-                className="flex items-center justify-between py-3 px-3 hover:bg-[#F8FAFC] rounded-xl transition-colors text-left"
-              >
-                <div>
-                  <div className="font-bold text-sm text-[#0B1929]">{c.nombre}</div>
-                  <div className="text-xs text-[#6B7A8D]">{c.email}</div>
-                </div>
-                <span className="text-xs font-bold text-[var(--brand-primary)] bg-[var(--brand-primary)]/10 px-3 py-1 rounded-lg">
-                  Seleccionar
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    );
+    return null;
   }
 
   // ── Verificación de Expediente Inicial para Pacientes Nuevos y Mi Plan ──

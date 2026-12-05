@@ -14,6 +14,7 @@ import {
   generateSmartMacroPrescription,
 } from "../../lib/bodyComposition";
 import { dbPatch, updateQueryCache } from "../../lib/supabase";
+import { useBackButton } from "../../lib/backButtonHandler";
 
 export default function MacroCalculatorModal({
   isOpen,
@@ -127,6 +128,8 @@ export default function MacroCalculatorModal({
       fatPct,
     ]
   );
+
+  useBackButton(isOpen, onClose, 35);
 
   if (!isOpen) return null;
 

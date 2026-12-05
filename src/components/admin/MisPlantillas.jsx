@@ -25,7 +25,7 @@ import {
   summarizeTemplate,
 } from "../../lib/plantillasStore";
 
-export function MisPlantillas({ biblioteca, profileId, setMsg }) {
+export function MisPlantillas({ biblioteca, profileId, setMsg, isActive = true }) {
   const creatorId = resolvePlantillasCreatorId(profileId);
   const [activeType, setActiveType] = useState("nutri"); // 'nutri' | 'rutina'
   const [search, setSearch] = useState("");
@@ -37,7 +37,7 @@ export function MisPlantillas({ biblioteca, profileId, setMsg }) {
   const [editingState, setEditingState] = useState(null); // { type, template }
   const [confirmDeleteTpl, setConfirmDeleteTpl] = useState(null);
 
-  useBackButton(Boolean(editingState), () => setEditingState(null), 15);
+  useBackButton(isActive && Boolean(editingState), () => setEditingState(null), 15);
 
   useEffect(() => {
     let active = true;
