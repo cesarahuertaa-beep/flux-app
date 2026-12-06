@@ -164,7 +164,7 @@ function TabIcon({ id, size = 15, className = "" }) {
 }
 
 // ─── Componente Principal GestionEquipo ──────────────────────────────────────
-export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
+export function GestionEquipo({ setMsg, profileId, isSuperadmin, role, onBack = null }) {
   const myId = profileId || getProfileId();
   const isEstudiante = role === "nutriologo_estudiante";
   const _peekRows = dbPeek("profiles?select=id,nombre,email,telefono,activo,role,nutriologo_id,especialidad,avatar_url&order=nombre.asc");
@@ -1405,6 +1405,16 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
       {/* ── CABECERA BLANCA UNIFICADA (estándar Directorio y Mis Plantillas) ── */}
       <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4 shrink-0">
         <div className="min-w-0">
+          {typeof onBack === "function" && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="md:hidden inline-flex items-center gap-1 text-xs font-bold text-[var(--brand-primary)] mb-1 -ml-1 px-1.5 py-1 rounded-lg hover:bg-[#F0F4FA] cursor-pointer"
+            >
+              <ArrowLeft size={15} />
+              <span>Inicio</span>
+            </button>
+          )}
           <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
             {isSuperadmin ? "Panel de Super Administrador" : "Panel de Administración"}
           </p>

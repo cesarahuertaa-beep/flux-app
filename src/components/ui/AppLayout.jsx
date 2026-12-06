@@ -60,6 +60,13 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
   }, [nav]);
 
   const userName = session?.data?.nombre || session?.nombre || "Usuario";
+  const navList = Array.isArray(nav) ? nav : [];
+  const desktopNav = navList.filter((item) => !item.mobileOnly);
+  const mobileNav = navList.filter((item) => !item.hideOnMobile);
+  const hasNavGroups = desktopNav.some((item) => Boolean(item.group));
+  const isNavItemActive = (item) =>
+    active === item.id || (Array.isArray(item.activeAliases) && item.activeAliases.includes(active));
+
   const ROLE_LABELS = {
     superadmin: "Superadmin",
     nutriologo: "Nutriólogo",
@@ -165,34 +172,47 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
 
         {/* Nav links */}
         <nav className="flex-1 px-2 pt-3 space-y-0.5 overflow-y-auto">
-          {!collapsed && (
+          {!collapsed && !hasNavGroups && (
             <p className="text-[9px] font-semibold tracking-widest text-[#9BA5B0] uppercase px-3 pb-2">Menú</p>
           )}
-          {nav.map(({ id, label, icon }) => {
-            const isActive = active === id;
+          {desktopNav.map((item, idx) => {
+            const { id, label, icon, group } = item;
+            const prevGroup = idx > 0 ? desktopNav[idx - 1].group : null;
+            const showGroupHeader = hasNavGroups && group && group !== prevGroup;
+            const isActive = isNavItemActive(item);
             return (
-              <button
-                key={id}
-                onClick={() => {
-                  setActive(id);
-                }}
-                title={collapsed ? label : undefined}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all ${
-                  isActive
-                    ?"bg-white text-[var(--brand-primary)] shadow-sm border border-[#E2E5EA]"
-                    :"text-[#6B7A8D] hover:bg-white/70 hover:text-[#0B1929]"
-                } ${collapsed ?"justify-center" :""}`}
-              >
-                <span className={`flex-shrink-0 ${isActive ?"text-[var(--brand-primary)]" :""}`}>{icon}</span>
-                {!collapsed && (
-                  <span className={`text-sm font-medium truncate ${isActive ?"text-[var(--brand-primary)] font-semibold" :""}`}>
-                    {label}
-                  </span>
+              <React.Fragment key={id}>
+                {showGroupHeader && (
+                  collapsed
+                    ? (idx > 0 ? <div className="my-2 mx-2 border-t border-[#E2E5EA]" /> : null)
+                    : (
+                      <p className={`text-[9px] font-semibold tracking-widest text-[#9BA5B0] uppercase px-3 ${idx === 0 ? "pb-1.5" : "pt-3.5 pb-1.5"}`}>
+                        {group}
+                      </p>
+                    )
                 )}
-                {!collapsed && isActive && (
-                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)] flex-shrink-0" />
-                )}
-              </button>
+                <button
+                  onClick={() => {
+                    setActive(id);
+                  }}
+                  title={collapsed ? label : undefined}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all ${
+                    isActive
+                      ?"bg-white text-[var(--brand-primary)] shadow-sm border border-[#E2E5EA]"
+                      :"text-[#6B7A8D] hover:bg-white/70 hover:text-[#0B1929]"
+                  } ${collapsed ?"justify-center" :""}`}
+                >
+                  <span className={`flex-shrink-0 ${isActive ?"text-[var(--brand-primary)]" :""}`}>{icon}</span>
+                  {!collapsed && (
+                    <span className={`text-sm font-medium truncate ${isActive ?"text-[var(--brand-primary)] font-semibold" :""}`}>
+                      {label}
+                    </span>
+                  )}
+                  {!collapsed && isActive && (
+                    <span className="ml-auto w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)] flex-shrink-0" />
+                  )}
+                </button>
+              </React.Fragment>
             );
           })}
         </nav>
@@ -240,7 +260,7 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
       {(() => {
         const hideBottomNavInAjustes = active === "perfil" && !showMobileAjustesTab;
         if (hideBottomNavInAjustes) return null;
-        const mobileItemCount = nav.length + (showMobileAjustesTab ? 1 : 0);
+        const mobileItemCount = mobileNav.length + (showMobileAjustesTab ? 1 : 0);
         const isFixedMobileBar = mobileItemCount > 0 && mobileItemCount <= 5;
         return (
           <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-[#E2E8F0] shadow-[0_-2px_10px_rgba(0,0,0,0.02)]" style={{ paddingBottom:"env(safe-area-inset-bottom)" }}>
@@ -271,8 +291,9 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
               className={`${isFixedMobileBar ? "overflow-hidden" : "overflow-x-auto scroll-hide"} w-full relative z-20`}
             >
               <div className={isFixedMobileBar ? "flex items-stretch justify-around w-full" : "flex items-stretch justify-center min-w-full w-max"}>
-                {nav.map(({ id, label, mobileLabel, icon }) => {
-                  const isActive = active === id;
+                {mobileNav.map((item) => {
+                  const { id, label, mobileLabel, icon } = item;
+                  const isActive = isNavItemActive(item);
                   return (
                     <button
                       key={id}

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import { dbPeek, dbGet, dbGetFresh, dbPatch, dbPost } from "../../lib/supabase";
 import { peekClinicalRecord, saveClinicalRecord } from "../../lib/clinicalRecord";
-import { User, LogOut, CheckCircle2, RefreshCw, ShoppingBag, CreditCard, Loader2, XCircle, Trash2, AlertTriangle, X, Banknote } from"lucide-react";
+import { User, LogOut, CheckCircle2, RefreshCw, ShoppingBag, CreditCard, Loader2, XCircle, Trash2, AlertTriangle, X, Banknote, ArrowLeft } from"lucide-react";
 import { useBrand } from"../BrandContext";
 import DatosPersonalesCard from"./DatosPersonalesCard";
 import IdentidadEmpresarialCard from"./IdentidadEmpresarialCard";
@@ -31,6 +31,7 @@ export default function PerfilNutriologo({
   onSectionChange,
   isLocked = false,
   hideExtraSections = false,
+  onBack = null,
 }) {
   const navigate = useNavigate();
   const isPlayApp = isNativePlayApp();
@@ -363,6 +364,16 @@ export default function PerfilNutriologo({
       <div className="px-4 md:px-8 py-3.5 md:pt-8 md:pb-6 bg-white border-b border-[#E2E8F0]">
         <div className="max-w-5xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-3">
           <div>
+            {typeof onBack === "function" && !isLocked && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="md:hidden inline-flex items-center gap-1 text-xs font-bold text-[var(--brand-primary)] mb-1 -ml-1 px-1.5 py-1 rounded-lg hover:bg-[#F0F4FA] cursor-pointer"
+              >
+                <ArrowLeft size={15} />
+                <span>Inicio</span>
+              </button>
+            )}
             <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
               Mi Cuenta
             </p>

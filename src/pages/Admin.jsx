@@ -27,6 +27,7 @@ const ProgramarCliente = lazyRetry(() => import("../components/admin/ProgramarCl
 const MisPlantillas = lazyRetry(() => import("../components/admin/MisPlantillas").then((m) => ({ default: m.MisPlantillas })));
 const GestionEquipo = lazyRetry(() => import("../components/admin/GestionEquipo").then((m) => ({ default: m.GestionEquipo })));
 const AgendaAdmin = lazyRetry(() => import("../components/admin/AgendaAdmin").then((m) => ({ default: m.AgendaAdmin })));
+const InicioConsultorio = lazyRetry(() => import("../components/admin/InicioConsultorio"));
 const ClienteView = lazyRetry(() => import("./Cliente"));
 const UserProfile = lazyRetry(() => import("../components/UserProfile"));
 const PerfilNutriologo = lazyRetry(() => import("../components/admin/PerfilNutriologo"));
@@ -53,10 +54,11 @@ const sanitizeWhatsAppPhone = (phone) => {
 
 export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoAtleta, onChangeRole, onRolesUpdated, multiRoles, clienteData, session }) {
   const isCivil = role ==="civil";
+  const isNutriRole = role === "nutriologo" || role === "nutriologo_estudiante";
   const brand = useBrand();
   const { setBrandColor } = brand;
   
-  const defaultPrimaryTab = isCivil ? "inicio" : "clientes";
+  const defaultPrimaryTab = (isCivil || isNutriRole) ? "inicio" : "clientes";
 
   const [tab, setTab] = useState(() => {
     if (typeof window !== "undefined" && window.location.hash === "#membresia") {
@@ -65,14 +67,14 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
     const saved = sessionStorage.getItem("flux_admin_tab");
     if (saved === "membresia") return isSuperadmin ? "pagos" : "perfil";
     if (saved === "comisiones") return (role === "staff" || role === "administrativo") ? "perfil" : defaultPrimaryTab;
-    if (saved === "pasos" && isCivil) return "progreso_atleta";
-    if (saved === "inicio" && !isCivil) return defaultPrimaryTab;
+    if (saved === "pasos" && (isCivil || isNutriRole)) return "progreso_atleta";
+    if (saved === "inicio" && !isCivil && !isNutriRole) return defaultPrimaryTab;
     return saved || defaultPrimaryTab;
   });
 
   const [progresoSectionReq, setProgresoSectionReq] = useState(() => {
     const saved = sessionStorage.getItem("flux_admin_tab");
-    return isCivil && saved === "pasos" ? { view: "actividad", nonce: 1 } : { view: "metricas", nonce: 0 };
+    return (isCivil || isNutriRole) && saved === "pasos" ? { view: "actividad", nonce: 1 } : { view: "metricas", nonce: 0 };
   });
 
   const [ajustesSection, setAjustesSection] = useState(() => {
@@ -124,19 +126,24 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       return;
     }
 
-    if (isCivil && (resolved === "pasos" || resolved === "actividad")) {
+    if ((isCivil || isNutriRole) && (resolved === "pasos" || resolved === "actividad")) {
       setProgresoSectionReq((p) => ({ view: "actividad", nonce: (p?.nonce || 0) + 1 }));
       setTab("progreso_atleta");
       return;
     }
 
-    if (isCivil && resolved === "progreso") {
+    if ((isCivil || isNutriRole) && resolved === "progreso") {
       setTab("progreso_atleta");
       return;
     }
 
+    if (isNutriRole && resolved === "mi_plan") {
+      setTab("mi_entrenamiento");
+      return;
+    }
+
     setTab(resolved);
-  }, [isSuperadmin, isCivil, role, defaultPrimaryTab]);
+  }, [isSuperadmin, isCivil, isNutriRole, role, defaultPrimaryTab]);
 
   const handleSetTabRef = useRef(handleSetTab);
 
@@ -205,6 +212,9 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
         import("../components/admin/PerfilNutriologo").catch(() => {});
         import("../components/clinical/ExpedienteClinicoModal").catch(() => {});
         import("../components/admin/AgendaAdmin").catch(() => {});
+        if (isNutriRole) {
+          import("../components/admin/InicioConsultorio").catch(() => {});
+        }
         if (isSuperadmin || role === "staff") {
           import("../components/admin/DirectorioSuperadmin").catch(() => {});
           import("../components/admin/Biblioteca").catch(() => {});
@@ -881,6 +891,9 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
   useBackButton(tab === "perfil" && !bloqueado, () => {
     handleSetTabRef.current(prevTabRef.current || defaultPrimaryTab);
   }, 5);
+  useBackButton(isNutriRole && tab === "equipo", () => {
+    handleSetTabRef.current("inicio");
+  }, 5);
 
   useEffect(() => {
     if (tab === "programar" && !selected) {
@@ -1421,6 +1434,25 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
           { id:"clientes",   label:"Clientes", icon: <Users size={18} strokeWidth={1.5} /> },
           { id:"agenda",     label:"Agenda",   icon: <CalendarDays size={18} strokeWidth={1.5} /> },
         ]
+      : isNutriRole
+        ? [
+            { id:"inicio",           label:"Inicio",         mobileLabel:"Inicio",     group:"Consultorio", icon: <Home size={18} strokeWidth={1.5} /> },
+            { id:"clientes",         label:"Clientes",       mobileLabel:"Pacientes",  group:"Consultorio", activeAliases: ["programar"], icon: <Users size={18} strokeWidth={1.5} /> },
+            { id:"agenda",           label:"Agenda",         mobileLabel:"Agenda",     group:"Consultorio", icon: <CalendarDays size={18} strokeWidth={1.5} /> },
+            { id:"plantillas",       label:"Mis Plantillas", mobileLabel:"Plantillas", group:"Consultorio", icon: <Bookmark size={18} strokeWidth={1.5} /> },
+            {
+              id:"mi_entrenamiento",
+              label:"Mi Plan",
+              mobileLabel:"Mi Espacio",
+              group:"Mi Entreno",
+              activeAliases: ["mi_entrenamiento", "nutricion", "entrenamiento", "pasos", "progreso_atleta"],
+              icon: <Activity size={18} strokeWidth={1.5} />,
+            },
+            ...(personalServices.nutricion ? [{ id:"nutricion",     label:"Nutrición",     group:"Mi Entreno", hideOnMobile: true, icon: <UtensilsCrossed size={18} strokeWidth={1.5} /> }] : []),
+            ...(personalServices.entrenamiento ? [{ id:"entrenamiento", label:"Entrenamiento", group:"Mi Entreno", hideOnMobile: true, icon: <Dumbbell size={18} strokeWidth={1.5} /> }] : []),
+            { id:"progreso_atleta",  label:"Progreso",       group:"Mi Entreno", hideOnMobile: true, icon: <Camera size={18} strokeWidth={1.5} /> },
+            { id:"equipo",           label:"Mi Equipo",      group:"Clínica",    hideOnMobile: true, icon: <UsersRound size={18} strokeWidth={1.5} /> },
+          ]
       : [
           { id:"clientes",   label: isSuperadmin ?"Directorio" :"Clientes",   icon: <Users size={18} strokeWidth={1.5} /> },
           { id:"agenda",     label:"Agenda",     icon: <CalendarDays size={18} strokeWidth={1.5} /> },
@@ -1459,11 +1491,11 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       }
       return;
     }
-    if (!isCivil && tab === "inicio") {
+    if (!isCivil && !isNutriRole && tab === "inicio") {
       setTab("clientes");
       return;
     }
-    if (isCivil && tab === "pasos") {
+    if ((isCivil || isNutriRole) && tab === "pasos") {
       setProgresoSectionReq((p) => ({ view: "actividad", nonce: (p?.nonce || 0) + 1 }));
       setTab("progreso_atleta");
       return;
@@ -1475,7 +1507,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
     } else if (tab === "entrenamiento" && !canShowPersonalEntreno) {
       setTab(canShowPersonalNutri ? "nutricion" : fallbackTab);
     }
-  }, [tab, personalCycleLoaded, canShowPersonalNutri, canShowPersonalEntreno, staffHasMiPlan, isCivil, role]);
+  }, [tab, personalCycleLoaded, canShowPersonalNutri, canShowPersonalEntreno, staffHasMiPlan, isCivil, isNutriRole, role]);
 
   const handlePaymentUploaded = async () => {
     try {
@@ -1505,10 +1537,10 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       brand={brand}
       onLogout={onLogout}
       session={session}
-      showMobileAjustesTab={!isCivil}
+      showMobileAjustesTab={!isCivil && !isNutriRole}
       userAvatar={myProfile?.avatar_url || session?.data?.avatar_url || session?.avatar_url}
     >
-      {diasGracia && !isCivil && (
+      {diasGracia && !isCivil && tab !== "inicio" && (
         <button
           type="button"
           onClick={() => handleSetTab("membresia")}
@@ -1517,6 +1549,76 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
           <AlertCircle className="w-4 h-4 shrink-0 text-yellow-200" />
           <span>Tu suscripción vence pronto. Sube tu comprobante en Ajustes → Mi Membresía antes de 48 horas para evitar la suspensión.</span>
         </button>
+      )}
+      {/* Barra contextual móvil para navegar dentro de Mi Espacio del nutriólogo sin saturar la barra inferior */}
+      {isNutriRole && ["mi_entrenamiento", "nutricion", "entrenamiento", "progreso_atleta"].includes(tab) && (
+        <div className="md:hidden shrink-0 bg-white border-b border-[#E2E8F0] px-3 py-2 flex items-center gap-1.5 overflow-x-auto scroll-hide">
+          {[
+            { id: "mi_entrenamiento", label: "Mi Plan", show: true },
+            { id: "nutricion", label: "Nutrición", show: canShowPersonalNutri },
+            { id: "entrenamiento", label: "Entreno", show: canShowPersonalEntreno },
+            { id: "progreso_atleta", label: "Progreso y Pasos", show: true },
+          ]
+            .filter((item) => item.show)
+            .map((item) => {
+              const activeSub = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSetTab(item.id)}
+                  className={`h-[34px] px-3.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                    activeSub
+                      ? "bg-[var(--brand-primary)] text-white shadow-xs"
+                      : "bg-[#F0F4FA] text-[#6B7A8D] hover:text-[#0B1929]"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+        </div>
+      )}
+      {isNutriRole && (tab === "inicio" || visitedTabs.has("inicio")) && (
+        <div className={tab === "inicio" ? "flex-1 flex flex-col bg-[#F7F9FC]" : "hidden"}>
+          <Suspense fallback={<div className="p-6 md:p-8 max-w-6xl w-full mx-auto"><ListSkeleton rows={4} /></div>}>
+            <InicioConsultorio
+              profileId={myId}
+              clinicOwnerId={clinicOwnerId}
+              myProfile={myProfile}
+              session={session}
+              role={role}
+              clientes={clientes}
+              getPatientRetention={getPatientRetention}
+              buildWhatsAppMessage={buildWhatsAppMessage}
+              getWhatsAppUrl={getWhatsAppUrl}
+              onSelectClient={(c) => { setSelected(c); setTab("programar"); }}
+              onOpenWaSheet={(c) => setSelectedWaClient(c)}
+              onNewClient={() => setShowNewClient(true)}
+              onNavigateTab={(nextTab, opts) => {
+                if (opts?.filtro) setFiltroRetencion(opts.filtro);
+                handleSetTab(nextTab);
+              }}
+              onOpenAjustes={(section = "cuenta") => {
+                if (section === "membresia") {
+                  handleSetTab("membresia");
+                  return;
+                }
+                setAjustesSection(section);
+                handleSetTab("perfil");
+              }}
+              hasMultipleRoles={Array.isArray(multiRoles) && multiRoles.length > 1}
+              multiRoles={multiRoles}
+              onChangeRole={onChangeRole}
+              personalActiveCycle={personalActiveCycle}
+              personalServices={personalServices}
+              myShadowClient={myShadowClient}
+              diasGracia={diasGracia}
+              setMsg={setMsg}
+              isActive={tab === "inicio"}
+            />
+          </Suspense>
+        </div>
       )}
       {/* Toast Notification (visible en móvil y escritorio, respeta áreas seguras) */}
       {msg && (
@@ -2006,7 +2108,13 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       {!isCivil && role !== "administrativo" && (role !== "staff" || staffModules.includes("equipo")) && (tab === "equipo" || visitedTabs.has("equipo")) && (
         <div className={tab === "equipo" ? "flex-1 min-h-full flex flex-col w-full min-w-0 max-w-full bg-white md:bg-[#F7F9FC]" : "hidden"}>
           <Suspense fallback={<div className="p-6 md:p-8 w-full"><ListSkeleton rows={4} /></div>}>
-            <GestionEquipo setMsg={setMsg} profileId={myId} isSuperadmin={isSuperadmin} role={role}/>
+            <GestionEquipo
+              setMsg={setMsg}
+              profileId={myId}
+              isSuperadmin={isSuperadmin}
+              role={role}
+              onBack={isNutriRole ? () => handleSetTab("inicio") : undefined}
+            />
           </Suspense>
         </div>
       )}
@@ -2464,6 +2572,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
               activeSection={ajustesSection}
               onSectionChange={setAjustesSection}
               isLocked={bloqueado}
+              onBack={!bloqueado ? () => handleSetTab(prevTabRef.current || defaultPrimaryTab) : undefined}
             />
           </Suspense>
         </div>
@@ -2520,9 +2629,9 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       {/* ════════════ END CIVIL PREMIUM TABS ════════════ */}
 
     
-      {role !== "administrativo" && ((tab === 'inicio' || tab === 'nutricion' || tab === 'entrenamiento' || tab === 'pasos' || tab === 'progreso_atleta') ||
-        visitedTabs.has('inicio') || visitedTabs.has('nutricion') || visitedTabs.has('entrenamiento') || visitedTabs.has('pasos') || visitedTabs.has('progreso_atleta')) && (
-        <div className={(tab === 'inicio' || tab === 'nutricion' || tab === 'entrenamiento' || tab === 'pasos' || tab === 'progreso_atleta') ? "flex-1 flex flex-col" : "hidden"}>
+      {role !== "administrativo" && (((isCivil && (tab === 'inicio' || visitedTabs.has('inicio'))) || tab === 'nutricion' || tab === 'entrenamiento' || tab === 'pasos' || tab === 'progreso_atleta') ||
+        visitedTabs.has('nutricion') || visitedTabs.has('entrenamiento') || visitedTabs.has('pasos') || visitedTabs.has('progreso_atleta')) && (
+        <div className={((isCivil && tab === 'inicio') || tab === 'nutricion' || tab === 'entrenamiento' || tab === 'pasos' || tab === 'progreso_atleta') ? "flex-1 flex flex-col" : "hidden"}>
           {(isCivil ? clienteData : myShadowClient) ? (
             <Suspense fallback={<div className="p-6 md:p-8 max-w-5xl w-full mx-auto"><ListSkeleton rows={4} /></div>}>
               <ClienteView 
@@ -2546,7 +2655,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                     : lastAthleteTab
                 }
                 progresoReq={progresoSectionReq}
-                isEmbeddedVisible={tab === 'inicio' || tab === 'nutricion' || tab === 'entrenamiento' || tab === 'pasos' || tab === 'progreso_atleta'}
+                isEmbeddedVisible={(isCivil && tab === 'inicio') || tab === 'nutricion' || tab === 'entrenamiento' || tab === 'pasos' || tab === 'progreso_atleta'}
                 onNavigateExternalTab={(next) => handleSetTab(next)}
                 onLogout={onLogout}
               />
