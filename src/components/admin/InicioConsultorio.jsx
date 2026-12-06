@@ -391,7 +391,7 @@ export default function InicioConsultorio({
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <AlertCircle size={18} className="text-amber-600 shrink-0" />
-              <p className="text-xs font-semibold text-amber-900 truncate sm:whitespace-normal">
+              <p className="text-xs font-semibold text-amber-900 leading-snug">
                 Tu suscripción del consultorio requiere atención en las próximas 48 h. Revisa el estado en Ajustes.
               </p>
             </div>
@@ -466,14 +466,16 @@ export default function InicioConsultorio({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab?.("agenda")}
-                  className="text-xs font-bold text-[var(--brand-primary)] hover:underline flex items-center gap-1 shrink-0 cursor-pointer py-1 px-2 rounded-lg hover:bg-[#F8FAFC]"
-                >
-                  <span>Ver Agenda</span>
-                  <ChevronRight size={14} />
-                </button>
+                {(citasHoy.length > 0 || citasPendientes.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab?.("agenda")}
+                    className="text-xs font-bold text-[var(--brand-primary)] hover:underline flex items-center gap-1 shrink-0 cursor-pointer py-1 px-2 rounded-lg hover:bg-[#F8FAFC]"
+                  >
+                    <span>Ver Agenda</span>
+                    <ChevronRight size={14} />
+                  </button>
+                )}
               </div>
 
               {citasHoy.length === 0 && citasPendientes.length === 0 ? (
@@ -572,32 +574,28 @@ export default function InicioConsultorio({
             </section>
 
             {/* Bloque Retención y Pacientes en Atención */}
-            <section className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
-              <div className="px-4 md:px-5 py-3.5 border-b border-[#F0F4FA] flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-                    <Users size={16} />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-sm md:text-base font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
-                      Seguimiento Prioritario
-                    </h2>
-                    <p className="text-[11px] text-[#6B7A8D] truncate">
+            <section className="flux-card rounded-2xl overflow-hidden">
+              <div className="px-4 md:px-5 py-3.5 flux-hairline-b flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                  <Users size={16} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-sm md:text-base font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
+                    Seguimiento Prioritario
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab?.("clientes", { filtro: "todos" })}
+                    className="text-[11px] font-medium text-[var(--brand-primary)] hover:underline inline-flex items-center gap-0.5 cursor-pointer text-left"
+                  >
+                    <span>
                       {metricsAndQueue.totalAttention > 0
                         ? `${metricsAndQueue.totalAttention} paciente${metricsAndQueue.totalAttention === 1 ? "" : "s"} por contactar o renovar`
                         : "Todos tus pacientes activos van al día"}
-                    </p>
-                  </div>
+                    </span>
+                    <ChevronRight size={12} className="shrink-0" />
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab?.("clientes", { filtro: "todos" })}
-                  className="text-xs font-bold text-[var(--brand-primary)] hover:underline flex items-center gap-1 shrink-0 cursor-pointer py-1 px-2 rounded-lg hover:bg-[#F8FAFC]"
-                >
-                  <span>Pacientes</span>
-                  <ChevronRight size={14} />
-                </button>
               </div>
 
               {metricsAndQueue.attentionQueue.length === 0 ? (
