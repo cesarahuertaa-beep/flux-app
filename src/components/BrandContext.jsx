@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { dbGet, getProfileId } from "../lib/supabase";
+import { dbPeek, dbGet, getProfileId } from "../lib/supabase";
 import { cacheMediaUrl } from "../lib/mediaCache";
 
 const BrandContext = createContext(null);
@@ -61,6 +61,68 @@ export function BrandProvider({ children, session }) {
   useEffect(() => {
     let active = true;
 
+    const resolveTargetProfileId = () => {
+      if (session?.role === "cliente" && session.data?.nutriologo_id) {
+        return session.data.nutriologo_id;
+      }
+      if (session?.role === "administrativo" && session.data?.nutriologo_id) {
+        return session.data.nutriologo_id;
+      }
+      if (
+        session?.role === "nutriologo" ||
+        session?.role === "nutriologo_estudiante" ||
+        session?.role === "superadmin" ||
+        session?.role === "admin"
+      ) {
+        return session.profileId || getProfileId() || session.data?.id || null;
+      }
+      return null;
+    };
+
+    const applyResolvedBrand = (resolved) => {
+      if (!active || !resolved) return;
+      setBrand((prev) =>
+        prev &&
+        prev.nombre_marca === resolved.nombre_marca &&
+        prev.color_primario === resolved.color_primario &&
+        prev.logo_url === resolved.logo_url
+          ? prev
+          : resolved
+      );
+    };
+
+    // Resolución instantánea desde caché local (0 ms al cambiar de perfil / clínica)
+    const peekBrandSync = () => {
+      const saPeek = dbPeek("profiles?role=eq.superadmin&select=nombre_marca,color_primario,logo_url&limit=1");
+      const baseBrand = { ...FLUX_DEFAULT };
+      if (Array.isArray(saPeek) && saPeek.length > 0) {
+        const sa = saPeek[0];
+        if (sa.nombre_marca?.trim()) baseBrand.nombre_marca = sa.nombre_marca.trim();
+        if (sa.color_primario?.trim()) baseBrand.color_primario = sa.color_primario.trim();
+        if (sa.logo_url?.trim()) baseBrand.logo_url = sa.logo_url.trim();
+      }
+      const targetId = resolveTargetProfileId();
+      if (targetId) {
+        const profPeek =
+          dbPeek(`profiles?id=eq.${targetId}&select=nombre_marca,color_primario,logo_url`) ||
+          dbPeek(`profiles?id=eq.${targetId}`);
+        if (Array.isArray(profPeek) && profPeek.length > 0) {
+          const p = profPeek[0];
+          applyResolvedBrand({
+            nombre_marca: p.nombre_marca?.trim() || baseBrand.nombre_marca,
+            color_primario: p.color_primario?.trim() || baseBrand.color_primario,
+            logo_url: p.logo_url?.trim() || baseBrand.logo_url,
+          });
+          return;
+        }
+      }
+      if (Array.isArray(saPeek) && saPeek.length > 0 && !targetId) {
+        applyResolvedBrand(baseBrand);
+      }
+    };
+
+    peekBrandSync();
+
     const fetchBrand = async () => {
       try {
         // 1. Obtener la marca oficial configurada por el Superadmin en la BD (FLUX), base y fallback de todo el sistema
@@ -83,60 +145,30 @@ export function BrandProvider({ children, session }) {
         }
         try {
           localStorage.setItem("flux_official_brand_color", officialColor);
-        } catch (e) {}
+        } catch {
+          // ignore storage write errors
+        }
 
         // 2. Determinar si hay un perfil específico según la sesión
-        let profileIdToFetch = null;
-
-        if (session?.role === "cliente" && session.data?.nutriologo_id) {
-          // Cliente ve la marca de su nutriólogo
-          profileIdToFetch = session.data.nutriologo_id;
-        } else if (
-          session?.role === "nutriologo" ||
-          session?.role === "nutriologo_estudiante" ||
-          session?.role === "superadmin" ||
-          session?.role === "admin"
-        ) {
-          // Nutriólogo (titulado o estudiante) o Superadmin
-          profileIdToFetch = session.profileId || getProfileId() || session.data?.id;
-        }
+        const profileIdToFetch = resolveTargetProfileId();
 
         // 3. Si hay perfil asignado a consultar
         if (profileIdToFetch) {
           const res = await dbGet(`profiles?id=eq.${profileIdToFetch}&select=nombre_marca,color_primario,logo_url`);
           if (active && res && res.length > 0) {
             const p = res[0];
-            // Si el nutriólogo tiene definido su propio logo o color, se respeta.
-            // Si NO tiene logo o color definido, se utiliza exactamente el color y logo fijados por el Superadmin para FLUX.
-            const resolved = {
+            applyResolvedBrand({
               nombre_marca: p.nombre_marca?.trim() || superadminBrand.nombre_marca,
               color_primario: p.color_primario?.trim() || superadminBrand.color_primario,
               logo_url: p.logo_url?.trim() || superadminBrand.logo_url,
-            };
-            setBrand((prev) =>
-              prev &&
-              prev.nombre_marca === resolved.nombre_marca &&
-              prev.color_primario === resolved.color_primario &&
-              prev.logo_url === resolved.logo_url
-                ? prev
-                : resolved
-            );
+            });
             return;
           }
         }
 
         // 4. Si es atleta independiente (civil), staff, o paciente directo de FLUX:
-        if (active) {
-          setBrand((prev) =>
-            prev &&
-            prev.nombre_marca === superadminBrand.nombre_marca &&
-            prev.color_primario === superadminBrand.color_primario &&
-            prev.logo_url === superadminBrand.logo_url
-              ? prev
-              : superadminBrand
-          );
-        }
-      } catch (e) {
+        applyResolvedBrand(superadminBrand);
+      } catch {
         if (active) {
           setBrand((prev) => prev || FLUX_DEFAULT);
         }

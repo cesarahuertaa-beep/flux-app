@@ -1570,6 +1570,8 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       showMobileAjustesTab={false}
       hideMobileBottomBar={tab === "programar"}
       userAvatar={myProfile?.avatar_url || session?.data?.avatar_url || session?.avatar_url}
+      multiRoles={multiRoles}
+      onChangeRole={onChangeRole}
     >
       {diasGracia && !isCivil && tab !== "inicio" && (
         <button

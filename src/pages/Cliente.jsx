@@ -932,6 +932,8 @@ export default function ClienteView({
       session={session}
       onLogout={onLogout}
       showMobileAjustesTab={false}
+      multiRoles={multiRoles}
+      onChangeRole={onChangeRole}
     >
       {innerContent}
     </AppLayout>

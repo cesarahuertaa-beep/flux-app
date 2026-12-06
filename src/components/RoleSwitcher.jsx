@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { RefreshCw, CheckCircle2, User, Loader2 } from 'lucide-react';
 import { showFluxAlert } from './ui/ConfirmModal';
 
-export default function RoleSwitcher({ currentRole, currentData, multiRoles, onChangeRole, activeNutriologo }) {
+export default function RoleSwitcher({ currentRole, currentData, multiRoles, onChangeRole, activeNutriologo, embedded = false }) {
   const [switchingTo, setSwitchingTo] = useState(null);
 
   const rolesToShow = (multiRoles || []).filter(
@@ -29,13 +29,15 @@ export default function RoleSwitcher({ currentRole, currentData, multiRoles, onC
   };
 
   return (
-    <div className="bg-white px-4 pt-4 pb-4 md:p-5 rounded-none md:rounded-2xl shadow-none md:shadow-sm border-t md:border border-[#E2E8F0]">
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <h3 className="text-sm font-bold text-[#0B1929] flex items-center gap-2">
-          <RefreshCw size={16} className="text-[var(--brand-primary)]" /> Cambiar Perfil
-        </h3>
-        <span className="text-[11px] font-mono text-[#6B7A8D]">{rolesToShow.length} perfiles</span>
-      </div>
+    <div className={embedded ? "w-full" : "bg-white px-4 pt-4 pb-4 md:p-5 rounded-none md:rounded-2xl border-t md:border border-[rgba(15,23,42,0.08)] md:shadow-[var(--shadow-card)]"}>
+      {!embedded && (
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h3 className="text-sm font-bold text-[#0B1929] flex items-center gap-2">
+            <RefreshCw size={16} className="text-[var(--brand-primary)]" /> Cambiar Perfil
+          </h3>
+          <span className="text-[11px] font-mono text-[#6B7A8D]">{rolesToShow.length} perfiles</span>
+        </div>
+      )}
       <div className="flex flex-col gap-2">
         {rolesToShow.map((r, i) => {
           const isCivilRole = r.role === 'cliente' && !r.data?.nutriologo_id;
@@ -94,9 +96,14 @@ export default function RoleSwitcher({ currentRole, currentData, multiRoles, onC
           return (
             <button
               key={i}
+              type="button"
               disabled={isActive || isSwitching}
               onClick={() => handleSwitch(r)}
-              className={`flex items-center justify-between p-4 rounded-xl border transition-all ${isActive ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)]/5' : 'border-[#E2E8F0] bg-white hover:border-[#CBD5E1]'}`}
+              className={`flex items-center justify-between px-3.5 py-3.5 rounded-xl border transition-all cursor-pointer disabled:cursor-default ${
+                isActive
+                  ? 'border-[var(--brand-primary)]/40 bg-[var(--brand-primary)]/[0.07]'
+                  : 'border-[rgba(15,23,42,0.08)] bg-white hover:bg-[#F7F9FC] hover:border-[rgba(15,23,42,0.16)]'
+              }`}
             >
               <div className="text-left min-w-0 flex-1 pr-4">
                 <p className={`font-bold text-sm truncate ${isActive ? 'text-[var(--brand-primary)]' : 'text-[#0B1929]'}`}>

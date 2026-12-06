@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import {
   Users,
   CalendarDays,
@@ -998,40 +999,55 @@ export default function InicioOperativo({
       </div>
 
       {/* ── MODAL CAMBIAR PERFIL RÁPIDO ── */}
-      {showRoleModal && (
+      {showRoleModal && typeof document !== "undefined" && createPortal(
         <div
           onClick={() => setShowRoleModal(false)}
-          className="fixed inset-0 z-[120] bg-[#0B1929]/60 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-4"
+          className="fixed inset-0 z-[130] bg-[#0B1929]/50 backdrop-blur-[2px] flex items-end md:items-center justify-center p-0 md:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white w-full md:max-w-md rounded-t-3xl md:rounded-2xl shadow-2xl border border-[#E2E8F0] overflow-hidden modal-safe-footer"
+            className="bg-white w-full md:max-w-md rounded-t-3xl md:rounded-2xl shadow-2xl border border-[rgba(15,23,42,0.08)] overflow-hidden max-h-[85vh] flex flex-col"
           >
-            <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
+            <div className="px-5 py-4 flux-hairline-b flex items-center justify-between modal-safe-header">
               <h3 className="text-base font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
                 Cambiar Perfil
               </h3>
               <button
                 type="button"
                 onClick={() => setShowRoleModal(false)}
-                className="w-8 h-8 rounded-lg bg-[#F0F4FA] text-[#6B7A8D] hover:text-[#0B1929] flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-[#F3F6FA] text-[#6B7A8D] hover:text-[#0B1929] flex items-center justify-center cursor-pointer"
+                aria-label="Cerrar"
               >
                 <X size={16} />
               </button>
             </div>
-            <div className="p-4">
+            <div className="p-4 overflow-y-auto flex-1 min-h-0">
               <RoleSwitcher
+                embedded={true}
                 currentRole={role}
                 currentData={myProfile || { id: profileId }}
                 multiRoles={multiRoles}
-                onChangeRole={(target) => {
+                onChangeRole={(target, all) => {
                   setShowRoleModal(false);
-                  onChangeRole?.(target);
+                  onChangeRole?.(target, all);
                 }}
               />
             </div>
+            <div className="px-5 py-3 flux-hairline-t bg-[#F7F9FC] modal-safe-footer flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowRoleModal(false);
+                  onOpenAjustes?.("cuenta");
+                }}
+                className="text-xs font-bold text-[var(--brand-primary)] hover:underline cursor-pointer"
+              >
+                Ir a Ajustes completos →
+              </button>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

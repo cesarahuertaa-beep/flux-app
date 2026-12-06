@@ -97,3 +97,27 @@ Every upcoming screen optimization evaluates real-world benchmarks from world-cl
 - **Play Store & Platform Store Compliance (`isNativePlayApp()`):** Native Android/iOS builds intentionally hide external pricing tiers, Stripe checkout triggers, external store buttons, and SPEI payment instructions (`MiMembresia.jsx`, `MiMembresiaCivil.jsx`, `UpgradeModal.jsx`, `UserProfile.jsx`, `PerfilNutriologo.jsx`), showing read-only status and multiplatform notices instead. **Never expose external payment flows inside native mobile layouts.**
 - **Offline-First Integrity:** Never bypass `src/lib/supabase.js` helpers (`dbPeek`, `dbGet`, `dbGetFresh`, `updateQueryCache`, `invalidateCache`, `dbPost`/`dbPatch`/`dbDel`) or break Dexie persistence (`src/lib/offlineStore.js`).
 - **Build & Sync Discipline:** Every `src/` edit verified with `npm run build` (`0` errors) and `npx cap sync android` before commit; never touch `public/version.json` prematurely prior to Play Store release approval.
+
+---
+
+## 8. Lenguaje Visual Oficial v2: Híbrido Minimal-Editorial + 12 Leyes UX
+
+Para evitar el aspecto "Tailwind genérico" (exceso de bordes grises, tarjetas anidadas y muros de botones) sin perder ni una sola función clínica, comercial o deportiva, toda la interfaz sigue el sistema **Híbrido Minimal-Editorial** (calma estructural `M3/D1` + foco cromático adaptativo `M1/D2`) regido por las **12 Leyes UX**:
+
+1. **Ley de Prägnanz (Simplicidad visual):** Superficies limpias (`#F7F9FC` lienzo + `#FFFFFF` bloques elevados con hairline `rgba(15, 23, 42, 0.08)` y sombra sutil `.flux-card`). Evitar tarjetas con borde dentro de tarjetas con borde y eliminar la *pill-itis* (metadatos secundarios en texto limpio separado por `·` o dots en avatar).
+2. **Ley de Hick (Menos opciones simultáneas):** Reducir drásticamente la cantidad de botones visibles por zona usando el componente unificado `<ActionMenu />` (`⋮`).
+3. **Ley de Tesler (Complejidad irreducible = Zero Feature Loss):** Ninguna función real se elimina; la complejidad clínica/administrativa se organiza en flujos por pasos, inspectores laterales en escritorio y listas contextuales `⋮`.
+4. **Ley de Proximidad:** Agrupar controles que operan sobre el mismo objeto (sidebar agrupada por contexto, metadato junto al nombre, menú `⋮` pegado al elemento que controla).
+5. **Efecto de Posición Serial:** En barra móvil fija (`<= 5` tabs), **`Inicio`** va primero y el acceso personal/secundario al final. Dentro de `<ActionMenu />` (`⋮`), la acción más frecuente va **primero** y las acciones destructivas (`Eliminar`, `Dar de baja`) van **al final en rojo** separadas por una línea fina.
+6. **Ley de Fitts:** Botones y controles principales con altura cómoda (`>= 40–42px`, `.flux-touch`), tarjetas tocables completas para abrir detalles y menús contextuales presentados como **hoja inferior (bottom sheet)** en móvil (`< 640px`, zona del pulgar) y popover anclado en escritorio.
+7. **Ley de Parkinson:** Atajos de 1 toque para tareas frecuentes (`Confirmar cita`, `WhatsApp`, `+250ml`, `Registrar serie`, `Aprobar`).
+8. **Efecto Von Restorff (Un único punto focal):** Máximo **1 tarjeta focal de alto contraste** (`.flux-focal-card`) o **1 CTA primario** con `--brand-primary` por vista; los elementos secundarios permanecen sobrios para que lo importante resalte de inmediato.
+9. **Principio de Pareto (80/20):** El 20% de acciones críticas diarias queda en primer plano visible; el 80% de acciones de gestión ocasional vive en `<ActionMenu />` (`⋮`) o `Ajustes`.
+10. **Efecto Zeigarnik:** Mostrar avances abiertos claros (hidratación, comidas/series pendientes del día, citas por confirmar, recibos SPEI pendientes) que se limpian al completarse.
+11. **Ley de Miller:** Máximo 5 destinos en barra móvil y 3–4 datos escaneables por fila en listas/tablas.
+12. **Ley de Jakob:** Convenciones familiares: barra inferior nativa, avatar superior izquierdo en `Inicio` para Perfil/Switch, menú `⋮`, listas tipo WhatsApp y Back físico de Android (`useBackButton`).
+
+### Regla de Presupuesto de Acciones (`1 + ⋮`)
+- **Tarjetas, filas y listas:** `0` o máximo `1` botón visible directo (si toda la fila/tarjeta abre el detalle, omitir botón redundante `"Ver"`). Si existen `>= 2` acciones secundarias sobre el mismo elemento (`Editar`, `WhatsApp`, `Expediente`, `Histórico`, `Modo Atleta`, `Cambiar estado`, `Eliminar`), colapsarlas dentro de `<ActionMenu />` (`⋮`).
+- **Cabeceras de pantalla/editor:** `1` único CTA principal + `1` botón `<ActionMenu />` (`⋮`) neutro para acciones de contexto.
+- **Excepción única:** Decisiones binarias operativas inmediatas (`Aprobar` / `Rechazar` en inspectores, o `+250ml` / `+500ml` en hidratación).

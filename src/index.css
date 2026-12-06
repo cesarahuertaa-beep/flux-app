@@ -6,7 +6,7 @@ html, body, #root {
 }
 
 :root {
-  /* Neutral colors from Figma */
+  /* Neutral colors from Figma & Minimal-Editorial System (DESIGN.md v2) */
   --background: #F7F9FC;
   --foreground: #0B1929;
   --card: #FFFFFF;
@@ -14,6 +14,12 @@ html, body, #root {
   --muted: #F0F4FA;
   --muted-foreground: #6B7A8D;
   --border: #E2E8F0;
+  --surface-canvas: #F7F9FC;
+  --surface-elevated: #FFFFFF;
+  --surface-subtle: #F3F6FA;
+  --border-hairline: rgba(15, 23, 42, 0.08);
+  --shadow-card: 0 1px 2px rgba(11, 25, 41, 0.04), 0 4px 16px -4px rgba(11, 25, 41, 0.04);
+  --shadow-popover: 0 12px 32px -6px rgba(11, 25, 41, 0.14), 0 2px 6px rgba(11, 25, 41, 0.06);
   
   /* These will be overridden dynamically by BrandContext.jsx */
   --brand-primary: #56CCF2;
@@ -24,6 +30,38 @@ html, body, #root {
   --sab: env(safe-area-inset-bottom, 0px);
   --sal: env(safe-area-inset-left, 0px);
   --sar: env(safe-area-inset-right, 0px);
+}
+
+/* Utilidades Minimal-Editorial (Prägnanz + Von Restorff + Fitts) */
+.flux-card {
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-card);
+}
+
+.flux-focal-card {
+  background: linear-gradient(145deg, #0B1929 0%, #132840 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 28px -8px rgba(11, 25, 41, 0.35);
+}
+
+.flux-hairline-b {
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.flux-hairline-t {
+  border-top: 1px solid var(--border-hairline);
+}
+
+.flux-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.flux-touch {
+  min-height: 40px;
+  min-width: 40px;
 }
 
 * {

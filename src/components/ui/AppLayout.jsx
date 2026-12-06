@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Settings, User } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Settings, User, X } from "lucide-react";
 import { useBrand } from "../BrandContext";
-import { Capacitor } from "@capacitor/core";
 import { CachedImage } from "../../lib/mediaCache";
+import { useBackButton } from "../../lib/backButtonHandler";
+import RoleSwitcher from "../RoleSwitcher";
 
 
 /**
@@ -18,23 +19,37 @@ import { CachedImage } from "../../lib/mediaCache";
  * @param {Function} setActive - Función para cambiar tab
  * @param {Object}   session  - Objeto de sesión (para nombre/rol)
  */
-export function AppLayout({ children, nav, active, setActive, session, userAvatar: userAvatarProp, showMobileAjustesTab = true, hideMobileBottomBar = false }) {
-  const navigate = useNavigate();
+export function AppLayout({
+  children,
+  nav,
+  active,
+  setActive,
+  session,
+  userAvatar: userAvatarProp,
+  showMobileAjustesTab = true,
+  hideMobileBottomBar = false,
+  multiRoles = null,
+  onChangeRole = null,
+}) {
   const [collapsed, setCollapsed] = useState(false);
+  const [showRoleModal, setShowRoleModal] = useState(false);
   const brand = useBrand();
 
-  const initialAvatar = userAvatarProp || session?.data?.avatar_url || session?.avatar_url || session?.data?.foto_url || null;
-  const [liveAvatar, setLiveAvatar] = useState(initialAvatar);
+  useBackButton(showRoleModal, () => setShowRoleModal(false), 55);
 
-  useEffect(() => {
-    const next = userAvatarProp || session?.data?.avatar_url || session?.avatar_url || session?.data?.foto_url || null;
-    if (next) setLiveAvatar(next);
-  }, [userAvatarProp, session?.data?.avatar_url, session?.avatar_url, session?.data?.foto_url]);
+  const visibleRolesCount = Array.isArray(multiRoles)
+    ? multiRoles.filter((r) => (r.data?.objetivo || "").trim() !== "Mi entrenamiento personal").length
+    : 0;
+  const canQuickSwitchRole = visibleRolesCount > 1 && typeof onChangeRole === "function";
+
+  const propAvatar = userAvatarProp || session?.data?.avatar_url || session?.avatar_url || session?.data?.foto_url || null;
+  const [eventAvatar, setEventAvatar] = useState(undefined);
+  const liveAvatar = eventAvatar !== undefined ? eventAvatar : propAvatar;
 
   useEffect(() => {
     const onProfileUpdated = (e) => {
       if (e.detail?.avatar_url !== undefined) {
-        setLiveAvatar(e.detail.avatar_url || null);
+        setEventAvatar(e.detail.avatar_url || null);
       }
     };
     window.addEventListener("flux:profile-updated", onProfileUpdated);
@@ -86,26 +101,26 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
           SIDEBAR — sólo visible en pantallas ≥ md
       ══════════════════════════════════════════════ */}
       <aside
-        className="hidden md:flex flex-shrink-0 flex-col h-full bg-[#F0F2F5] border-r border-[#E2E5EA] transition-all duration-300"
-        style={{ width: collapsed ? 64 : 220 }}
+        className="hidden md:flex flex-shrink-0 flex-col h-full bg-white border-r border-[rgba(15,23,42,0.08)] transition-all duration-300"
+        style={{ width: collapsed ? 64 : 228 }}
       >
         {/* Logo de Marca Dinámico */}
-        <div className={`flex items-center gap-3 px-4 py-5 border-b border-[#E2E5EA] min-h-[72px] ${collapsed ? "justify-center" : ""}`}>
+        <div className={`flex items-center gap-3 px-4 py-4 flux-hairline-b min-h-[68px] ${collapsed ? "justify-center" : ""}`}>
           <CachedImage
             src={brand.logo_url}
             alt="Logo"
-            className="w-9 h-9 rounded-xl object-cover flex-shrink-0 bg-white"
+            className="w-9 h-9 rounded-xl object-cover flex-shrink-0 bg-[#F7F9FC] border border-[rgba(15,23,42,0.06)]"
             fallback={
               <img
                 src="/flux_logo.jpeg"
                 alt="Logo"
-                className="w-9 h-9 rounded-xl object-cover flex-shrink-0 bg-white"
+                className="w-9 h-9 rounded-xl object-cover flex-shrink-0 bg-[#F7F9FC]"
               />
             }
           />
           {!collapsed && (
             <div className="leading-tight truncate pr-2">
-              <p className="text-[16px] font-bold tracking-tight text-[#0B1929] truncate" style={{ fontFamily:"DM Sans, sans-serif" }}>
+              <p className="text-[15px] font-bold tracking-tight text-[#0B1929] truncate" style={{ fontFamily:"DM Sans, sans-serif" }}>
                 {brand.nombre_marca}
               </p>
               <p className="text-[10px] font-semibold tracking-widest text-[var(--brand-primary)] uppercase truncate">
@@ -115,20 +130,24 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
           )}
         </div>
 
-        {/* User Pill -> Ajustes y Cambio de Perfil */}
+        {/* User Pill -> Ajustes + Switch Rápido de Perfil en 1 clic */}
         {!collapsed ? (
-          <div className="mx-3 mt-4 mb-1 flex items-center justify-between">
+          <div className="mx-3 mt-3.5 mb-1 flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setActive("perfil")}
-              title="Ajustes y Cambiar Perfil"
-              className={`flex-1 min-w-0 px-3 py-2.5 rounded-xl border flex items-center gap-2.5 transition-all text-left cursor-pointer ${active ==="perfil" ?"bg-white border-[var(--brand-primary)] shadow-sm" :"bg-white border-[#E2E5EA] shadow-sm hover:border-[var(--brand-primary)]"}`}
+              title="Abrir Ajustes y Cuenta"
+              className={`flex-1 min-w-0 px-2.5 py-2 rounded-xl flex items-center gap-2.5 transition-all text-left cursor-pointer ${
+                active === "perfil"
+                  ? "bg-[var(--brand-primary)]/[0.09] text-[var(--brand-primary)]"
+                  : "bg-[#F7F9FC] hover:bg-[#F0F4FA]"
+              }`}
             >
               {liveAvatar ? (
                 <CachedImage
                   src={liveAvatar}
                   alt={userName}
-                  className="w-7 h-7 rounded-full object-cover flex-shrink-0 border border-slate-200"
+                  className="w-7 h-7 rounded-full object-cover flex-shrink-0 border border-[rgba(15,23,42,0.08)]"
                   fallback={
                     <div className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0" style={{ background:"var(--brand-primary)" }}>
                       <User size={13} strokeWidth={2} className="text-white" />
@@ -146,13 +165,24 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
               </div>
               <Settings size={14} className={`shrink-0 transition-colors ${active === "perfil" ? "text-[var(--brand-primary)]" : "text-[#94A3B8]"}`} />
             </button>
+            {canQuickSwitchRole && (
+              <button
+                type="button"
+                onClick={() => setShowRoleModal(true)}
+                title="Cambiar de perfil o clínica"
+                aria-label="Cambiar de perfil"
+                className="w-9 h-9 rounded-xl bg-[#F7F9FC] hover:bg-[var(--brand-primary)]/[0.1] text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+              >
+                <ArrowLeftRight size={14} />
+              </button>
+            )}
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-2 mt-4 mb-1">
+          <div className="flex flex-col items-center gap-2 mt-3.5 mb-1">
             <button
               type="button"
               onClick={() => setActive("perfil")}
-              title="Ajustes y Cambiar Perfil"
+              title="Ajustes y Cuenta"
               className={`w-8 h-8 rounded-full flex items-center justify-center transition-all overflow-hidden cursor-pointer ${active ==="perfil" ?"ring-2 ring-offset-2 ring-[var(--brand-primary)]" :"hover:scale-105"}`}
               style={{ background:"var(--brand-primary)" }}
             >
@@ -167,11 +197,22 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
                 <User size={13} strokeWidth={2} className="text-white" />
               )}
             </button>
+            {canQuickSwitchRole && (
+              <button
+                type="button"
+                onClick={() => setShowRoleModal(true)}
+                title="Cambiar de perfil"
+                aria-label="Cambiar de perfil"
+                className="w-8 h-8 rounded-lg bg-[#F7F9FC] hover:bg-[var(--brand-primary)]/[0.1] text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <ArrowLeftRight size={13} />
+              </button>
+            )}
           </div>
         )}
 
         {/* Nav links */}
-        <nav className="flex-1 px-2 pt-3 space-y-0.5 overflow-y-auto">
+        <nav className="flex-1 px-2.5 pt-3 space-y-0.5 overflow-y-auto">
           {!collapsed && !hasNavGroups && (
             <p className="text-[9px] font-semibold tracking-widest text-[#9BA5B0] uppercase px-3 pb-2">Menú</p>
           )}
@@ -184,27 +225,28 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
               <React.Fragment key={id}>
                 {showGroupHeader && (
                   collapsed
-                    ? (idx > 0 ? <div className="my-2 mx-2 border-t border-[#E2E5EA]" /> : null)
+                    ? (idx > 0 ? <div className="my-2 mx-2 flux-hairline-t" /> : null)
                     : (
-                      <p className={`text-[9px] font-semibold tracking-widest text-[#9BA5B0] uppercase px-3 ${idx === 0 ? "pb-1.5" : "pt-3.5 pb-1.5"}`}>
+                      <p className={`text-[9px] font-semibold tracking-widest text-[#9BA5B0] uppercase px-3 ${idx === 0 ? "pb-1.5" : "pt-4 pb-1.5"}`}>
                         {group}
                       </p>
                     )
                 )}
                 <button
+                  type="button"
                   onClick={() => {
                     setActive(id);
                   }}
                   title={collapsed ? label : undefined}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all ${
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${
                     isActive
-                      ?"bg-white text-[var(--brand-primary)] shadow-sm border border-[#E2E5EA]"
-                      :"text-[#6B7A8D] hover:bg-white/70 hover:text-[#0B1929]"
-                  } ${collapsed ?"justify-center" :""}`}
+                      ? "bg-[var(--brand-primary)]/[0.09] text-[var(--brand-primary)]"
+                      : "text-[#6B7A8D] hover:bg-[#F3F6FA] hover:text-[#0B1929]"
+                  } ${collapsed ? "justify-center" : ""}`}
                 >
-                  <span className={`flex-shrink-0 ${isActive ?"text-[var(--brand-primary)]" :""}`}>{icon}</span>
+                  <span className={`flex-shrink-0 ${isActive ? "text-[var(--brand-primary)]" : ""}`}>{icon}</span>
                   {!collapsed && (
-                    <span className={`text-sm font-medium truncate ${isActive ?"text-[var(--brand-primary)] font-semibold" :""}`}>
+                    <span className={`text-[13.5px] truncate ${isActive ? "text-[var(--brand-primary)] font-semibold" : "font-medium"}`}>
                       {label}
                     </span>
                   )}
@@ -218,11 +260,12 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
         </nav>
 
         {/* Footer: colapsar */}
-        <div className={`px-2 pb-5 pt-3 border-t border-[#E2E5EA] flex flex-col gap-1 ${collapsed ?"items-center" :""}`}>
+        <div className={`px-2.5 pb-4 pt-2.5 flux-hairline-t flex flex-col gap-1 ${collapsed ? "items-center" : ""}`}>
           <button
+            type="button"
             onClick={() => setCollapsed(!collapsed)}
-            className="flex items-center gap-2 px-3 py-2 rounded-xl text-[#6B7A8D] hover:bg-white hover:text-[var(--brand-primary)] transition-all text-xs font-medium border border-transparent hover:border-[#E2E5EA] w-full mt-1"
-            style={{ justifyContent: collapsed ?"center" :"flex-start" }}
+            className="flex items-center gap-2 px-3 py-2 rounded-xl text-[#6B7A8D] hover:bg-[#F3F6FA] hover:text-[#0B1929] transition-all text-xs font-medium w-full cursor-pointer"
+            style={{ justifyContent: collapsed ? "center" : "flex-start" }}
           >
             {collapsed
               ? <ChevronRight size={16} strokeWidth={1.5} />
@@ -263,7 +306,7 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
         const mobileItemCount = mobileNav.length + (showMobileAjustesTab ? 1 : 0);
         const isFixedMobileBar = mobileItemCount > 0 && mobileItemCount <= 5;
         return (
-          <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-[#E2E8F0] shadow-[0_-2px_10px_rgba(0,0,0,0.02)]" style={{ paddingBottom:"env(safe-area-inset-bottom)" }}>
+          <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-[rgba(15,23,42,0.08)] shadow-[0_-4px_16px_rgba(11,25,41,0.04)]" style={{ paddingBottom:"env(safe-area-inset-bottom)" }}>
             {!isFixedMobileBar && (
               <>
                 {/* Left Indicator */}
@@ -290,7 +333,7 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
               onScroll={checkScroll}
               className={`${isFixedMobileBar ? "overflow-hidden" : "overflow-x-auto scroll-hide"} w-full relative z-20`}
             >
-              <div className={isFixedMobileBar ? "flex items-stretch justify-around w-full" : "flex items-stretch justify-center min-w-full w-max"}>
+              <div className={isFixedMobileBar ? "flex items-stretch justify-around w-full px-1" : "flex items-stretch justify-center min-w-full w-max"}>
                 {mobileNav.map((item) => {
                   const { id, label, mobileLabel, icon } = item;
                   const isActive = isNavItemActive(item);
@@ -305,16 +348,16 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
                         isFixedMobileBar
                           ? "flex-1 min-w-0 px-1"
                           : "flex-1 min-w-[70px] max-w-[88px] flex-shrink-0"
-                      } flex flex-col items-center justify-center gap-0.5 py-2.5 transition-all ${isActive ? "text-[var(--brand-primary)]" : "text-[#9BA5B0]"}`}
+                      } flex flex-col items-center justify-center gap-0.5 py-2 transition-all cursor-pointer ${isActive ? "text-[var(--brand-primary)]" : "text-[#8A97A8]"}`}
                     >
                       <span
-                        className="block h-0.5 w-5 rounded-full mb-1 transition-all"
-                        style={{ background: isActive ? "var(--brand-primary)" : "transparent" }}
-                      />
-                      <span className={`transition-transform ${isActive ? "scale-110" : "scale-100"}`}>
+                        className={`flex items-center justify-center px-3 py-1 rounded-full transition-all ${
+                          isActive ? "bg-[var(--brand-primary)]/[0.11] text-[var(--brand-primary)]" : "bg-transparent"
+                        }`}
+                      >
                         {icon}
                       </span>
-                      <span className={`text-[10px] font-medium leading-none mt-0.5 truncate max-w-full ${isActive ? "font-semibold" : ""}`}>
+                      <span className={`text-[10px] leading-none mt-0.5 truncate max-w-full ${isActive ? "font-bold text-[var(--brand-primary)]" : "font-medium"}`}>
                         {mobileLabel || label}
                       </span>
                     </button>
@@ -360,6 +403,61 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
           </div>
         );
       })()}
+
+      {/* Modal rápido de cambio de perfil desde el Sidebar de Escritorio */}
+      {showRoleModal && canQuickSwitchRole && typeof document !== "undefined" && createPortal(
+        <div
+          onClick={() => setShowRoleModal(false)}
+          className="fixed inset-0 z-[130] bg-[#0B1929]/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[rgba(15,23,42,0.08)] overflow-hidden max-h-[85vh] flex flex-col"
+          >
+            <div className="px-5 py-4 flux-hairline-b flex items-center justify-between modal-safe-header">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
+                  Cambiar Perfil
+                </h3>
+                <p className="text-xs text-[#6B7A8D]">{visibleRolesCount} perfiles disponibles</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRoleModal(false)}
+                className="w-8 h-8 rounded-lg bg-[#F3F6FA] text-[#6B7A8D] hover:text-[#0B1929] flex items-center justify-center cursor-pointer"
+                aria-label="Cerrar"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="p-4 overflow-y-auto flex-1 min-h-0">
+              <RoleSwitcher
+                embedded={true}
+                currentRole={session?.role}
+                currentData={session?.data || { id: session?.profileId }}
+                multiRoles={multiRoles}
+                onChangeRole={(target, all) => {
+                  setShowRoleModal(false);
+                  onChangeRole?.(target, all);
+                }}
+              />
+            </div>
+            <div className="px-5 py-3 flux-hairline-t bg-[#F7F9FC] modal-safe-footer flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowRoleModal(false);
+                  setActive("perfil");
+                }}
+                className="text-xs font-bold text-[var(--brand-primary)] hover:underline cursor-pointer"
+              >
+                Ir a Ajustes completos →
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
 
     </div>
   );

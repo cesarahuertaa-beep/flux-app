@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import {
   UtensilsCrossed,
   Dumbbell,
@@ -966,27 +967,31 @@ export default function InicioAtleta({
         </div>
       </div>
 
-      {showRoleModal && (
+      {showRoleModal && typeof document !== "undefined" && createPortal(
         <div
-          className="fixed inset-0 z-[120] bg-[#0B1929]/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-[130] bg-[#0B1929]/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setShowRoleModal(false)}
         >
           <div
-            className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-xl border border-[#E2E8F0] overflow-hidden max-h-[85vh] flex flex-col"
+            className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-[rgba(15,23,42,0.08)] overflow-hidden max-h-[85vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between modal-safe-header">
-              <span className="text-sm font-bold text-[#0B1929]">Seleccionar perfil</span>
+            <div className="px-5 py-4 flux-hairline-b flex items-center justify-between modal-safe-header">
+              <span className="text-base font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
+                Cambiar Perfil
+              </span>
               <button
                 type="button"
                 onClick={() => setShowRoleModal(false)}
-                className="p-1.5 rounded-lg text-[#6B7A8D] hover:text-[#0B1929] hover:bg-[#F0F4FA] cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-[#F3F6FA] text-[#6B7A8D] hover:text-[#0B1929] flex items-center justify-center cursor-pointer"
+                aria-label="Cerrar"
               >
                 <X size={16} />
               </button>
             </div>
-            <div className="overflow-y-auto flex-1 min-h-0">
+            <div className="p-4 overflow-y-auto flex-1 min-h-0">
               <RoleSwitcher
+                embedded={true}
                 currentRole={isCivil ? "civil" : session?.role}
                 currentData={cliente}
                 multiRoles={multiRoles}
@@ -996,7 +1001,7 @@ export default function InicioAtleta({
                 }}
               />
             </div>
-            <div className="px-4 py-3 border-t border-[#E2E8F0] bg-[#F7F9FC] modal-safe-footer flex justify-end">
+            <div className="px-5 py-3 flux-hairline-t bg-[#F7F9FC] modal-safe-footer flex justify-end">
               <button
                 type="button"
                 onClick={() => {
@@ -1009,7 +1014,8 @@ export default function InicioAtleta({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
