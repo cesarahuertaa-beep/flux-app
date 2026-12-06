@@ -18,7 +18,7 @@ import { CachedImage } from "../../lib/mediaCache";
  * @param {Function} setActive - Función para cambiar tab
  * @param {Object}   session  - Objeto de sesión (para nombre/rol)
  */
-export function AppLayout({ children, nav, active, setActive, session, userAvatar: userAvatarProp, showMobileAjustesTab = true }) {
+export function AppLayout({ children, nav, active, setActive, session, userAvatar: userAvatarProp, showMobileAjustesTab = true, hideMobileBottomBar = false }) {
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
   const brand = useBrand();
@@ -258,7 +258,7 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
           Fija en la parte inferior de la pantalla.
       ══════════════════════════════════════════════ */}
       {(() => {
-        const hideBottomNavInAjustes = active === "perfil" && !showMobileAjustesTab;
+        const hideBottomNavInAjustes = hideMobileBottomBar || (active === "perfil" && !showMobileAjustesTab);
         if (hideBottomNavInAjustes) return null;
         const mobileItemCount = mobileNav.length + (showMobileAjustesTab ? 1 : 0);
         const isFixedMobileBar = mobileItemCount > 0 && mobileItemCount <= 5;

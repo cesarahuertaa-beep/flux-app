@@ -51,7 +51,7 @@ import {
 import {
   Scale, Microscope, Ruler, Stethoscope, BarChart2, Dumbbell,
   Calendar, Edit2, Eye, Camera, FileText, Activity, BicepsFlexed, Plus, Trash2, Heart, ArrowUp, ArrowDown, X, AlertCircle, CheckCircle2, Target, Lock,
-  UtensilsCrossed, Droplets, Check, ChevronDown, ClipboardList, ArrowLeft, Save, Layers, Clock, Zap, Utensils, Moon, Sparkles, Flame, Calculator, Ban, Loader2, SlidersHorizontal, RotateCcw, Upload, Footprints, Info, TrendingUp, Trophy
+  UtensilsCrossed, Droplets, Check, ChevronDown, ClipboardList, ArrowLeft, Save, Layers, Clock, Zap, Utensils, Moon, Sparkles, Flame, Calculator, Ban, Loader2, SlidersHorizontal, RotateCcw, Upload, Footprints, Info, TrendingUp, Trophy, ChevronRight
 } from "lucide-react";
 import { EvolutionCharts } from "../ui/EvolutionCharts";
 import { BeforeAfterComparator } from "../ui/BeforeAfterComparator";
@@ -674,6 +674,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
   const [loading,      setLoading]      = useState(false);
   const [saving,       setSaving]       = useState(false);
   const [showModal,    setShowModal]    = useState(false);
+  const [wizardStep,   setWizardStep]   = useState(1);
   const [showExpediente, setShowExpediente] = useState(false);
   const [clinicalRec,  setClinicalRec]  = useState(() => peekClinicalRecord(selected?.id));
   const [evalSexo,     setEvalSexo]     = useState(() => {
@@ -912,7 +913,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
   }, [activeMetricas, ciclos]);
 
   const currentCiclo = cicloActivo || cicloSel;
-  const isReadOnly = propReadOnly ?? Boolean(isMiPlan || (currentCiclo && !currentCiclo.activo));
+  const isReadOnly = propReadOnly ?? Boolean(currentCiclo && !currentCiclo.activo);
   const canEditTracking = !(propReadOnly ?? Boolean(currentCiclo && !currentCiclo.activo));
 
   const [nutriEditModal, setNutriEditModal] = useState(null);
@@ -1669,6 +1670,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
     setPreviewUrls([]);
     setInbodyOcrResult(null);
     setAnalyzingInbody(false);
+    setWizardStep(1);
     setShowModal(true);
   }, [isCivil, cicloActivo, cicloSel, selected?.objetivo, selected?.genero, selected?.sexo, selected?.fecha_nacimiento, clinicalRec, rutinas, allLinkedMetricas, metricas, cycleInfo.semanas, fetchFreshAdherenceSnapshot, selected?.id]);
 
@@ -2968,6 +2970,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
     setExistingFotos(parseFotos(m.fotos));
     setPendingFotos([]);
     setPreviewUrls([]);
+    setWizardStep(1);
     setShowModal(true);
   };
 
@@ -3182,7 +3185,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                     }
                     generateProgresoPDF(selected, displayedMetricas, brand);
                   }}
-                  className="w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 rounded-xl border border-[#E2E8F0] bg-white text-[#0B1929] hover:bg-gray-50 transition-colors flex items-center justify-center sm:gap-1.5 cursor-pointer shadow-2xs relative text-xs sm:text-sm font-bold"
+                  className="h-[38px] min-w-[38px] px-2.5 sm:px-3.5 rounded-xl border border-[#E2E8F0] bg-white text-[#0B1929] hover:bg-gray-50 transition-colors flex items-center justify-center sm:gap-1.5 cursor-pointer shadow-2xs relative text-xs sm:text-sm font-bold"
                   title="Descargar Reporte PDF"
                 >
                   <FileText className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
@@ -3200,7 +3203,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
               {!isReadOnly && (
                 <button
                   onClick={openNewEvaluation}
-                  className={`${displayedMetricas.length === 0 ? "hidden sm:inline-flex" : "inline-flex"} w-8 h-8 sm:w-auto sm:px-3.5 sm:py-1.5 rounded-xl bg-[var(--brand-primary)] text-white hover:opacity-90 transition-colors items-center justify-center sm:gap-1.5 cursor-pointer shadow-sm text-xs sm:text-sm font-bold`}
+                  className={`${displayedMetricas.length === 0 ? "hidden sm:inline-flex" : "inline-flex"} h-[38px] min-w-[38px] px-2.5 sm:px-3.5 rounded-xl bg-[var(--brand-primary)] text-white hover:opacity-90 transition-colors items-center justify-center sm:gap-1.5 cursor-pointer shadow-sm text-xs sm:text-sm font-bold`}
                   title="Nueva evaluación"
                 >
                   <Plus className="w-4 h-4 shrink-0" />
@@ -4480,6 +4483,35 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                 </div>
               )}
 
+              {/* Selector de Pasos Móvil (< lg): Wizard 1/5 -> 5/5 */}
+              <div className="lg:hidden bg-[#F8FAFC] border-t border-[#E2E8F0] px-3 py-2 flex items-center gap-1.5 overflow-x-auto scroll-hide">
+                {[
+                  { n: 1, label: "1. Check-in" },
+                  { n: 2, label: "2. Gustos" },
+                  { n: 3, label: "3. R24H" },
+                  { n: 4, label: "4. Medidas" },
+                  { n: 5, label: "5. Metas y Macros" },
+                ].map((step) => {
+                  const isActiveStep = wizardStep === step.n;
+                  return (
+                    <button
+                      key={step.n}
+                      type="button"
+                      onClick={() => setWizardStep(step.n)}
+                      className={`h-[34px] px-3 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                        isActiveStep
+                          ? "bg-[var(--brand-primary)] text-white shadow-2xs"
+                          : wizardStep > step.n
+                          ? "bg-white border border-emerald-200 text-emerald-700"
+                          : "bg-white border border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929]"
+                      }`}
+                    >
+                      {step.label}
+                    </button>
+                  );
+                })}
+              </div>
+
               {/* Mobile Live Indicators Strip (< lg) */}
               {hasLiveCalc && (
                 <div className="lg:hidden bg-[#F0F4FA]/90 border-t border-[#E2E8F0] px-4 py-2 flex items-center gap-3 overflow-x-auto scroll-hide text-xs">
@@ -4504,11 +4536,11 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             </div>
 
             {/* Main Responsive Grid Container */}
-            <div className="max-w-7xl w-full mx-auto px-0 py-0 pb-28 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-0 md:gap-6">
+            <div className="max-w-7xl w-full mx-auto px-0 py-0 pb-32 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-0 md:gap-6">
               {/* Left Column: Protocol & Anthropometric Fields */}
               <div className="lg:col-span-8 flex flex-col gap-0 md:gap-5">
                 {/* Paso 1: Check-in de Seguimiento */}
-                <div className="bg-white rounded-none md:rounded-2xl border-b border-[#E2E8F0] md:border p-4 sm:p-6 shadow-none md:shadow-xs relative overflow-hidden space-y-4 sm:space-y-5">
+                <div className={`${wizardStep === 1 ? "block" : "hidden lg:block"} bg-white rounded-none md:rounded-2xl border-b border-[#E2E8F0] md:border p-4 sm:p-6 shadow-none md:shadow-xs relative overflow-hidden space-y-4 sm:space-y-5`}>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
                     <div className="flex items-start sm:items-center gap-3 min-w-0">
                       <div className="hidden sm:flex w-10 h-10 rounded-xl bg-blue-50 text-[var(--brand-primary)] items-center justify-center shrink-0">
@@ -4823,7 +4855,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                 </div>
 
                 {/* Paso 2: Preferencias Alimentarias (16 Grupos SMAE en 3 Estados: Favoritos, Neutro, Disgusto) */}
-                <div className="bg-white rounded-none md:rounded-2xl border-b border-[#CBD5E1] md:border md:border-[#E2E8F0] p-4 sm:p-6 shadow-none md:shadow-sm space-y-4">
+                <div className={`${wizardStep === 2 ? "block" : "hidden lg:block"} bg-white rounded-none md:rounded-2xl border-b border-[#CBD5E1] md:border md:border-[#E2E8F0] p-4 sm:p-6 shadow-none md:shadow-sm space-y-4`}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                       <div className="hidden sm:flex w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 items-center justify-center shrink-0">
@@ -5148,7 +5180,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                   );
                   const showFollowUpView = !isFirstEvaluationEver && !showFullR24hInFollowUp && !hasR24hFilled;
                   return (
-                    <div className="bg-white rounded-none md:rounded-2xl border-b border-[#CBD5E1] md:border md:border-[#E2E8F0] p-4 sm:p-6 shadow-none md:shadow-sm space-y-4">
+                    <div className={`${wizardStep === 3 ? "block" : "hidden lg:block"} bg-white rounded-none md:rounded-2xl border-b border-[#CBD5E1] md:border md:border-[#E2E8F0] p-4 sm:p-6 shadow-none md:shadow-sm space-y-4`}>
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                           <div className="hidden sm:flex w-9 h-9 rounded-xl bg-purple-50 text-purple-600 items-center justify-center shrink-0">
@@ -5382,7 +5414,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                 })()}
 
                 {/* Paso 4: Mediciones Corporales y Antropometría */}
-                <div className="bg-white rounded-none md:rounded-2xl border-b-0 md:border md:border-[#E2E8F0] px-4 pt-4 pb-2 sm:px-6 sm:pt-6 sm:pb-3 md:p-6 shadow-none md:shadow-sm space-y-4">
+                <div className={`${wizardStep === 4 ? "block" : "hidden lg:block"} bg-white rounded-none md:rounded-2xl border-b-0 md:border md:border-[#E2E8F0] px-4 pt-4 pb-2 sm:px-6 sm:pt-6 sm:pb-3 md:p-6 shadow-none md:shadow-sm space-y-4`}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
                       <div className="hidden sm:flex w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 items-center justify-center shrink-0">
@@ -5675,7 +5707,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                 </div>
 
                 {/* Paso 5: Enfoque y Prescripción del Ciclo */}
-                <div className="bg-white rounded-none md:rounded-2xl border-b border-[#CBD5E1] md:border md:border-[#E2E8F0] p-4 sm:p-6 shadow-none md:shadow-sm space-y-4">
+                <div className={`${wizardStep === 5 ? "block" : "hidden lg:block"} bg-white rounded-none md:rounded-2xl border-b border-[#CBD5E1] md:border md:border-[#E2E8F0] p-4 sm:p-6 shadow-none md:shadow-sm space-y-4`}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start sm:items-center gap-2.5 min-w-0">
                       <div className="hidden sm:flex w-9 h-9 rounded-xl bg-blue-50 text-[var(--brand-primary)] items-center justify-center shrink-0">
@@ -5995,7 +6027,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
               </div>
 
               {/* Right Column: Sticky Live Clinical Summary & AI Macro Prescription */}
-              <div className="lg:col-span-4 lg:sticky lg:top-20 lg:self-start flex flex-col gap-0 md:gap-4">
+              <div className={`${wizardStep === 5 ? "flex" : "hidden lg:flex"} lg:col-span-4 lg:sticky lg:top-20 lg:self-start flex-col gap-0 md:gap-4`}>
                 <div className="bg-white rounded-none md:rounded-2xl border-b border-[#CBD5E1] md:border md:border-[#E2E8F0] p-4 sm:p-5 shadow-none md:shadow-sm">
                   <div className="flex items-center gap-2 mb-3 pb-0 md:pb-2.5 border-b-0 md:border-b md:border-[#F0F4FA]">
                     <Activity className="w-4 h-4 text-[var(--brand-primary)]" />
@@ -7191,6 +7223,58 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                     </div>
                   )}
                 </div>
+              </div>
+            </div>
+
+            {/* Barra inferior fija de navegación por pasos en móvil (< lg) */}
+            <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-sm border-t border-[#E2E8F0] px-4 py-2.5 flex items-center justify-between gap-2.5 shadow-[0_-4px_16px_rgba(11,25,41,0.06)] modal-safe-footer">
+              <div className="min-w-0">
+                <span className="text-[10px] font-mono font-bold text-[#6B7A8D] uppercase block leading-tight">
+                  Paso {wizardStep} de 5
+                </span>
+                <span className="text-xs font-extrabold text-[#0B1929] truncate block">
+                  {activePrescription?.targetKcal > 0
+                    ? `${activePrescription.targetKcal} kcal · ${activePrescription.proteinG}P/${activePrescription.carbsG}C/${activePrescription.fatsG}G`
+                    : wizardStep === 4
+                    ? "Ingresa peso y medidas"
+                    : "Evaluación clínica"}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {wizardStep > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setWizardStep((s) => Math.max(1, s - 1))}
+                    className="h-[40px] px-3.5 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-bold text-[#0B1929] flex items-center gap-1 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Anterior</span>
+                  </button>
+                )}
+
+                {wizardStep < 5 ? (
+                  <button
+                    type="button"
+                    onClick={() => setWizardStep((s) => Math.min(5, s + 1))}
+                    className="h-[40px] px-4 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-bold shadow-xs hover:opacity-90 flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>Siguiente</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                ) : (
+                  !isReadOnly && (
+                    <button
+                      type="button"
+                      onClick={saveMetrica}
+                      disabled={saving}
+                      className="h-[40px] px-4 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-bold shadow-xs hover:opacity-90 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+                    >
+                      {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                      <span>{saving ? "Guardando..." : "Guardar"}</span>
+                    </button>
+                  )
+                )}
               </div>
             </div>
           </div>

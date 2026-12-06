@@ -246,6 +246,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       return s ? JSON.parse(s) : null;
     } catch(e) { return null; }
   });
+  const [masterCollapsed, setMasterCollapsed] = useState(false);
 
   useEffect(() => {
     if (selected) sessionStorage.setItem("flux_admin_selected_client", JSON.stringify(selected));
@@ -1538,6 +1539,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       onLogout={onLogout}
       session={session}
       showMobileAjustesTab={!isCivil && !isNutriRole}
+      hideMobileBottomBar={tab === "programar"}
       userAvatar={myProfile?.avatar_url || session?.data?.avatar_url || session?.avatar_url}
     >
       {diasGracia && !isCivil && tab !== "inicio" && (
@@ -1651,7 +1653,389 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
             toggleActivo={toggleActivo}
           />
         </Suspense>
-      ) : (tab === "clientes" || visitedTabs.has("clientes")) && (
+      ) : !isCivil && isNutriRole && (tab === "clientes" || tab === "programar" || visitedTabs.has("clientes") || visitedTabs.has("programar")) ? (
+        <div className={(tab === "clientes" || tab === "programar") ? "flex-1 flex flex-col lg:flex-row min-h-full bg-white md:bg-[#F7F9FC]" : "hidden"}>
+          {/* Panel Master Izquierdo (Móvil solo en tab clientes; Escritorio sticky lateral colapsable) */}
+          <div
+            className={`${
+              tab === "clientes" ? "flex-1 flex flex-col" : "hidden lg:flex lg:flex-col"
+            } ${
+              masterCollapsed
+                ? "lg:hidden"
+                : "lg:flex-none lg:w-[330px] xl:w-[360px] lg:border-r lg:border-[#E2E8F0] lg:bg-white lg:sticky lg:top-0 lg:h-[calc(100dvh-env(safe-area-inset-top,0px))] lg:overflow-hidden"
+            }`}
+          >
+            {/* Cabecera Master */}
+            <div className="px-4 pt-3 pb-2.5 md:pt-6 md:pb-4 lg:px-4 lg:pt-5 lg:pb-3 bg-white border-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 lg:gap-3 shrink-0">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="hidden md:block lg:hidden text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
+                    Panel de Administración
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-lg md:text-2xl lg:text-lg font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
+                      Pacientes
+                    </h1>
+                    <span className="hidden lg:inline-flex text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#F0F4FA] text-[#6B7A8D]">
+                      {activeCount}/{clientes.length}
+                    </span>
+                  </div>
+                  <p className="hidden md:block lg:hidden text-sm text-[#6B7A8D] mt-1">
+                    {activeCount} pacientes activos de {clientes.length} totales
+                  </p>
+                </div>
+
+                {selected && (
+                  <button
+                    type="button"
+                    onClick={() => setMasterCollapsed(true)}
+                    className="hidden lg:inline-flex text-[11px] font-bold text-[#6B7A8D] hover:text-[#0B1929] px-2 py-1 rounded-lg hover:bg-[#F0F4FA] transition-colors cursor-pointer"
+                    title="Ocultar lista de pacientes"
+                  >
+                    Ocultar
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 w-full">
+                <div className="relative flex-1 min-w-0">
+                  <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
+                  <input
+                    type="text"
+                    placeholder="Buscar por nombre o email..."
+                    value={searchClientes}
+                    onChange={(e) => setSearchClientes(e.target.value)}
+                    className="w-full bg-[#F0F4FA] text-[#0B1929] text-sm rounded-xl pl-9 pr-3 py-2.5 outline-none focus:ring-2 focus:ring-[var(--brand-primary)] transition-all placeholder:text-[#9BA5B0]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowNewClient(true)}
+                  className="flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white h-[42px] px-3 sm:px-4 lg:px-3 rounded-xl text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer"
+                  title="Nuevo Paciente"
+                  aria-label="Nuevo Paciente"
+                >
+                  <Plus size={18} strokeWidth={2.5} className="shrink-0" />
+                  <span className="hidden sm:inline lg:hidden">Nuevo Paciente</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5 pt-0 overflow-x-auto scroll-hide pb-0.5 -mx-4 px-4 lg:mx-0 lg:px-0">
+                {[
+                  { key: "todos", label: `Todos (${clientes.length})`, Icon: null },
+                  { key: "inactivos", label: `Inactivos >5d (${inactivosCount})`, Icon: AlertCircle },
+                  { key: "venciendo", label: `Por Vencer (${venciendoCount})`, Icon: Clock },
+                  { key: "al_dia", label: `Al Día (${alDiaCount})`, Icon: CheckCircle2 },
+                ].map(({ key, label, Icon }) => {
+                  const isSelectedFilter = filtroRetencion === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setFiltroRetencion(key)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                        isSelectedFilter
+                          ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                          : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#F0F4FA] hover:text-[#0B1929]"
+                      }`}
+                    >
+                      {Icon && <Icon size={12} />}
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Lista de Pacientes (Móvil compacto / Tablet grid / Desktop Master rows) */}
+            <div className="flex-1 px-0 py-0 pb-28 md:p-6 lg:p-0 lg:pb-4 lg:overflow-y-auto">
+              {loading ? (
+                <div className="p-4">
+                  <CardGridSkeleton count={6} />
+                </div>
+              ) : filteredClientes.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 px-6 text-center opacity-70">
+                  <div className="w-14 h-14 bg-[#F0F4FA] rounded-full flex items-center justify-center mb-3">
+                    <Users size={26} className="text-[#6B7A8D]" />
+                  </div>
+                  <h2 className="text-base font-bold text-[#0B1929] mb-1" style={{ fontFamily: "DM Sans" }}>
+                    No se encontraron pacientes
+                  </h2>
+                  <p className="text-xs text-[#6B7A8D]">Agrega un nuevo paciente o cambia el filtro activo.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:flex lg:flex-col gap-0 md:gap-4 lg:gap-0 lg:divide-y lg:divide-[#F0F4FA]">
+                  {filteredClientes.map((c) => {
+                    const ret = getPatientRetention(c);
+                    const clinRec = peekClinicalRecord(c.id);
+                    const activeCycle = ret.activeCycle;
+                    const cleanCycleName = activeCycle?.nombre ? activeCycle.nombre.split("|")[0].trim() : null;
+                    const isIntakePending = clinRec?.solicitud_activa === "historia_inicial" && !clinRec?.anamnesis_completada;
+                    const isCurrentMaster = selected?.id === c.id;
+                    const dotCls = !c.activo
+                      ? "bg-slate-400"
+                      : ret.isInactivo
+                      ? "bg-rose-500"
+                      : ret.isVenciendo
+                      ? "bg-amber-400"
+                      : "bg-emerald-500";
+                    const masterStatusText = !c.activo
+                      ? "Suspendido"
+                      : ret.isVenciendo
+                      ? ret.isVencido
+                        ? `Vencido ${Math.abs(ret.daysToExpire)}d`
+                        : ret.daysToExpire === 0
+                        ? "Vence hoy"
+                        : `Vence en ${ret.daysToExpire}d`
+                      : ret.isInactivo
+                      ? `Inactivo ${ret.daysInactive || ""}d`
+                      : isIntakePending
+                      ? "Cuestionario pendiente"
+                      : cleanCycleName || c.objetivo || "Activo y al día";
+
+                    const retentionBadges = (
+                      <>
+                        {c.activo && ret.isVenciendo && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
+                            <Clock size={10} />
+                            {ret.isVencido ? `Vencido (${Math.abs(ret.daysToExpire)}d)` : (ret.daysToExpire === 0 ? "Vence hoy" : `Vence en ${ret.daysToExpire}d`)}
+                          </span>
+                        )}
+                        {c.activo && ret.isInactivo && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 whitespace-nowrap">
+                            <AlertCircle size={10} />
+                            {ret.daysInactive ? `Inactivo (${ret.daysInactive}d)` : "Inactivo"}
+                          </span>
+                        )}
+                        {c.activo && ret.isAlDia && !ret.isVenciendo && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                            <CheckCircle2 size={10} />
+                            Al día
+                          </span>
+                        )}
+                        {isIntakePending && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
+                            <Clock size={10} />
+                            Expediente solicitado
+                          </span>
+                        )}
+                      </>
+                    );
+
+                    const whatsappControl = c.telefono ? (
+                      <div className="inline-flex items-stretch h-6 md:h-7 rounded-lg overflow-hidden shadow-2xs border border-emerald-500/20 shrink-0 ml-auto" onClick={e => e.stopPropagation()}>
+                        <a
+                          href={getWhatsAppUrl(
+                            c.telefono,
+                            buildWhatsAppMessage(
+                              c,
+                              isIntakePending ? "cuestionario" : (ret.isVenciendo ? "renovacion" : (ret.isInactivo ? "inactividad" : (ret.isNuevo ? "bienvenida" : "seguimiento")))
+                            )
+                          )}
+                          target="_blank"
+                          rel="noreferrer"
+                          className={`inline-flex items-center gap-1 text-[11px] font-bold text-white px-2 transition-colors ${
+                            isIntakePending ? 'bg-blue-600 hover:bg-blue-700' : ret.isVenciendo ? 'bg-amber-600 hover:bg-amber-700' : ret.isInactivo ? 'bg-rose-600 hover:bg-rose-700' : 'bg-[#25D366] hover:bg-[#20bd5a]'
+                          }`}
+                          title="Enviar mensaje por WhatsApp a 1 clic"
+                        >
+                          <MessageCircle size={11} className="fill-white shrink-0" />
+                          <span>{isIntakePending ? "Quest" : ret.isVenciendo ? "Renovar" : ret.isInactivo ? "Check-in" : "WhatsApp"}</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedWaClient(c)}
+                          className={`w-5 flex items-center justify-center border-l border-white/20 transition-colors text-white shrink-0 cursor-pointer ${
+                            ret.isVenciendo ? 'bg-amber-700 hover:bg-amber-800' : ret.isInactivo ? 'bg-rose-700 hover:bg-rose-800' : 'bg-[#20bd5a] hover:bg-[#1caa50]'
+                          }`}
+                          title="Ver todas las plantillas de mensaje"
+                        >
+                          <ChevronDown size={11} />
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-[#9BA5B0] italic flex items-center gap-1 shrink-0 ml-auto">
+                        <Phone size={11} className="text-slate-300" /> Sin tel
+                      </span>
+                    );
+
+                    const openClientDetail = () => {
+                      setSelected(c);
+                      if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                        setTab("programar");
+                      }
+                    };
+
+                    return (
+                      <div
+                        key={c.id}
+                        onClick={openClientDetail}
+                        className={`cursor-pointer group transition-all overflow-hidden ${
+                          isCurrentMaster
+                            ? "lg:bg-[var(--brand-primary)]/10 lg:border-l-4 lg:border-l-[var(--brand-primary)] bg-white rounded-none md:rounded-2xl lg:rounded-none md:border lg:border-0 border-[#E2E8F0]"
+                            : "lg:hover:bg-[#F8FAFC] lg:border-l-4 lg:border-l-transparent bg-white rounded-none md:rounded-2xl lg:rounded-none border-0 md:border lg:border-0 border-[#E2E8F0] md:shadow-xs lg:shadow-none"
+                        }`}
+                      >
+                        {/* Vista Móvil y Tablet (< lg) */}
+                        <div className="px-4 py-2.5 md:p-4 lg:hidden flex items-center gap-3">
+                          <div className="relative shrink-0">
+                            {c.avatar_url || c.foto_url ? (
+                              <CachedImage
+                                src={c.avatar_url || c.foto_url}
+                                alt={c.nombre}
+                                className="w-12 h-12 rounded-2xl object-cover border border-slate-200/80 shadow-2xs bg-[#F7F9FC]"
+                                fallback={
+                                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] font-black text-sm tracking-wide shadow-2xs">
+                                    {getInitials(c.nombre)}
+                                  </div>
+                                }
+                              />
+                            ) : (
+                              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] font-black text-sm tracking-wide shadow-2xs">
+                                {getInitials(c.nombre)}
+                              </div>
+                            )}
+                            <span className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${dotCls}`} />
+                          </div>
+
+                          <div className="flex-1 min-w-0 flex flex-col gap-1">
+                            <div className="flex items-center justify-between gap-2 min-w-0">
+                              <h3 className="font-semibold text-[#0B1929] text-[15px] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors" title={c.nombre}>
+                                {formatShortName(c.nombre, c.apellidos)}
+                              </h3>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {c.activo && ret.isNuevo && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
+                                    <Sparkles size={10} /> Nuevo
+                                  </span>
+                                )}
+                                {whatsappControl}
+                              </div>
+                            </div>
+                            {(c.activo && (ret.isVenciendo || ret.isInactivo || ret.isAlDia) || isIntakePending) && (
+                              <div className="flex flex-wrap items-center gap-1 min-w-0">
+                                {retentionBadges}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Fila Master de Escritorio (lg+) */}
+                        <div className="hidden lg:flex items-center gap-3 px-4 py-3">
+                          <div className="relative shrink-0">
+                            {c.avatar_url || c.foto_url ? (
+                              <CachedImage
+                                src={c.avatar_url || c.foto_url}
+                                alt={c.nombre}
+                                className="w-10 h-10 rounded-xl object-cover border border-slate-200/80 bg-[#F7F9FC]"
+                                fallback={
+                                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] font-black text-xs">
+                                    {getInitials(c.nombre)}
+                                  </div>
+                                }
+                              />
+                            ) : (
+                              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] font-black text-xs">
+                                {getInitials(c.nombre)}
+                              </div>
+                            )}
+                            <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${dotCls}`} />
+                          </div>
+
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <h3 className={`text-sm font-bold truncate transition-colors ${isCurrentMaster ? "text-[var(--brand-primary)]" : "text-[#0B1929] group-hover:text-[var(--brand-primary)]"}`} title={c.nombre}>
+                                {formatShortName(c.nombre, c.apellidos)}
+                              </h3>
+                              {c.activo && ret.isNuevo && (
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                                  Nuevo
+                                </span>
+                              )}
+                            </div>
+                            <p className={`text-[11px] truncate mt-0.5 ${
+                              ret.isInactivo ? "text-rose-600 font-semibold" : ret.isVenciendo ? "text-amber-700 font-semibold" : "text-[#6B7A8D]"
+                            }`}>
+                              {masterStatusText}
+                            </p>
+                          </div>
+
+                          {c.telefono && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedWaClient(c);
+                              }}
+                              className="w-7 h-7 rounded-lg text-[#6B7A8D] hover:text-[#25D366] hover:bg-emerald-50 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                              title="Plantillas WhatsApp"
+                            >
+                              <MessageCircle size={14} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Panel Detail Derecho (Escritorio lado a lado; Móvil pantalla completa al seleccionar) */}
+          <div className={`${tab === "programar" ? "flex" : "hidden lg:flex"} flex-1 min-w-0 flex-col bg-[#F7F9FC]`}>
+            {selected ? (
+              <Suspense fallback={<div className="p-6 md:p-8 w-full"><ListSkeleton rows={4} /></div>}>
+                <ProgramarCliente
+                  key={`programar_${selected?.id || "empty"}`}
+                  clientes={clientes}
+                  selected={selected}
+                  setSelected={setSelected}
+                  onBackToList={() => { setSelected(null); setTab("clientes"); }}
+                  onToggleMaster={() => setMasterCollapsed((v) => !v)}
+                  isMasterCollapsed={masterCollapsed}
+                  showMasterToggle={true}
+                  onEditClient={(c) => setEditClient(c)}
+                  setMsg={setMsg}
+                  biblioteca={biblioteca}
+                  profileId={myId}
+                />
+              </Suspense>
+            ) : (
+              <div className="hidden lg:flex flex-1 flex-col items-center justify-center p-10 text-center">
+                <div className="w-16 h-16 rounded-2xl bg-white border border-[#E2E8F0] shadow-xs flex items-center justify-center mb-4">
+                  <Users size={28} className="text-[var(--brand-primary)]" />
+                </div>
+                <h2 className="text-lg font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
+                  Selecciona un paciente
+                </h2>
+                <p className="text-sm text-[#6B7A8D] max-w-sm mt-1">
+                  Elige un paciente de la lista izquierda para consultar o editar su evaluación, plan nutricional y rutina en tiempo real.
+                </p>
+                <div className="flex items-center gap-2.5 mt-5">
+                  {masterCollapsed && (
+                    <button
+                      type="button"
+                      onClick={() => setMasterCollapsed(false)}
+                      className="h-[42px] px-4 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-sm font-bold text-[#0B1929] transition-colors cursor-pointer"
+                    >
+                      Mostrar lista de pacientes
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowNewClient(true)}
+                    className="h-[42px] px-4 rounded-xl bg-[var(--brand-primary)] text-white text-sm font-bold shadow-sm hover:opacity-90 transition-opacity flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus size={16} />
+                    <span>Nuevo Paciente</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : !isCivil && role === "administrativo" && (tab === "clientes" || visitedTabs.has("clientes")) && (
         <div className={tab === "clientes" ? "flex-1 flex flex-col bg-white md:bg-[#F7F9FC]" : "hidden"}>
           {/* Header */}
           <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4">
@@ -2087,7 +2471,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
         </div>
       )}
 
-      {!isCivil && role !== "administrativo" && (tab === "programar" || visitedTabs.has("programar")) && selected && (
+      {!isCivil && !isNutriRole && role !== "administrativo" && (tab === "programar" || visitedTabs.has("programar")) && selected && (
         <div className={tab === "programar" ? "flex-1 min-h-full flex flex-col w-full min-w-0 max-w-full bg-white md:bg-[#F7F9FC]" : "hidden"}>
           <Suspense fallback={<div className="p-6 md:p-8 w-full"><ListSkeleton rows={4} /></div>}>
             <ProgramarCliente
