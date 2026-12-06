@@ -63,7 +63,7 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
   const currentLogo = tempLogoFile || form.logo_url;
 
   return (
-    <div className="bg-white px-4 pt-4 pb-4 md:p-6 rounded-none md:rounded-2xl shadow-none md:shadow-sm border-t md:border border-[#E2E8F0] mb-0">
+    <div className="flux-card rounded-2xl p-4 md:p-6">
       {/* Logo de la marca arriba centrado */}
       <div className="flex flex-col items-center gap-1.5 mb-4">
         {readOnly ? (

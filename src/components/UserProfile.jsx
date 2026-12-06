@@ -1,8 +1,21 @@
-import { useState, useEffect, Suspense } from "react";
-import { useNavigate } from "react-router-dom";
-import { dbPatch, dbGet, dbGetFresh, dbPost, dbDel, storageListFolder, storageRemoveMany } from "../lib/supabase";
-import { LogOut, ShoppingBag, RefreshCw, CheckCircle2, MapPin, User, Mail, Phone, Trash2, AlertTriangle, X, CreditCard, ArrowLeft } from "lucide-react";
-import { Capacitor } from "@capacitor/core";
+import { useState, useEffect, useMemo, Suspense } from "react";
+import { dbPeek, dbPatch, dbGet, dbGetFresh } from "../lib/supabase";
+import {
+  LogOut,
+  ShoppingBag,
+  MapPin,
+  User,
+  Mail,
+  Trash2,
+  AlertTriangle,
+  X,
+  ArrowLeft,
+  ChevronRight,
+  Pencil,
+  Target,
+  Info,
+  MessageCircle,
+} from "lucide-react";
 import DatosPersonalesCard from "./admin/DatosPersonalesCard";
 import { syncPersonalData } from "../lib/supabase";
 import RoleSwitcher from "./RoleSwitcher";
@@ -13,6 +26,9 @@ import { refreshUserRoles, deletePatientAccount, deleteNutriologoAccount, delete
 import { peekClinicalRecord, saveClinicalRecord } from "../lib/clinicalRecord";
 import { lazyWithRetry as lazyRetry } from "../lib/chunkRecovery";
 import { ListSkeleton } from "./ui/Skeleton";
+import { calcEdadFromBirthdate } from "../lib/bodyComposition";
+import { getInitials } from "../utils/helpers";
+import { isNativePlayApp } from "../lib/playBilling";
 
 const MiMembresiaCivil = lazyRetry(() => import("./admin/MiMembresiaCivil"));
 
@@ -27,18 +43,50 @@ export default function UserProfile({
   setMsg,
   onBack = null,
 }) {
-  const navigate = useNavigate();
+  const isPlayApp = isNativePlayApp();
   const user = session?.data || session; // Cliente o Admin
   const isCliente = session?.role === "cliente" || session?.role === "civil";
   const isCivilAccount = session?.role === "civil";
   const isSuperadmin = session?.role === "superadmin" || user?.role === "superadmin";
 
-  const [internalSection, setInternalSection] = useState("cuenta");
-  const currentSection = activeSection || internalSection;
-  const setCurrentSection = (sec) => {
-    if (typeof onSectionChange === "function") onSectionChange(sec);
-    else setInternalSection(sec);
+  // Sub-vistas internas estilo ajustes nativos: null (hub) | "personal" | "membresia"
+  const [subView, setSubView] = useState(() =>
+    isCivilAccount && activeSection === "membresia" ? "membresia" : null
+  );
+
+  useEffect(() => {
+    if (isCivilAccount && activeSection === "membresia") {
+      setSubView("membresia");
+    } else if (activeSection === "cuenta") {
+      setSubView((prev) => (prev === "membresia" ? null : prev));
+    }
+  }, [activeSection, isCivilAccount]);
+
+  const openSubView = (next) => {
+    setSubView(next);
+    if (typeof onSectionChange === "function") {
+      onSectionChange(next === "membresia" ? "membresia" : "cuenta");
+    }
   };
+
+  const closeSubView = () => {
+    setSubView(null);
+    if (typeof onSectionChange === "function") onSectionChange("cuenta");
+  };
+
+  useBackButton(Boolean(subView), closeSubView, 15);
+
+  const _peekCivilRecs = isCivilAccount && user?.id
+    ? dbPeek(`recibos_pago_civil?cliente_id=eq.${user.id}&order=created_at.desc`)
+    : null;
+  const [civilRecibos, setCivilRecibos] = useState(() => (Array.isArray(_peekCivilRecs) ? _peekCivilRecs : []));
+
+  useEffect(() => {
+    if (!isCivilAccount || !user?.id) return;
+    dbGet(`recibos_pago_civil?cliente_id=eq.${user.id}&order=created_at.desc`)
+      .then((rows) => { if (Array.isArray(rows)) setCivilRecibos(rows); })
+      .catch(() => {});
+  }, [isCivilAccount, user?.id]);
   
   const [currentMultiRoles, setCurrentMultiRoles] = useState(multiRoles || []);
   const hasMultipleRoles = (currentMultiRoles || []).filter(
@@ -265,231 +313,413 @@ export default function UserProfile({
     }
   };
 
+  const fullNameDisplay = [form.nombre, form.apellidos].filter(Boolean).join(" ").trim() || "Mi Cuenta";
+  const edadCalculada = calcEdadFromBirthdate(form.fecha_nacimiento, null);
+  const ubicacionDisplay = [form.estado_provincia, form.pais].filter(Boolean).join(", ");
+  const metaPillParts = [
+    edadCalculada ? `${edadCalculada} años` : null,
+    ubicacionDisplay || null,
+  ].filter(Boolean);
+  const metaPillText = metaPillParts.length > 0
+    ? metaPillParts.join(" · ")
+    : (isCivilAccount ? "Atleta Independiente" : "Completa tus datos personales");
+
+  const civilMembershipSummary = useMemo(() => {
+    if (!isCivilAccount) return null;
+    const isPremium = user?.plan_tipo === "premium";
+    const hasPending = civilRecibos.some((r) => r.estado === "pendiente");
+    const approved = civilRecibos
+      .filter((r) => r.estado === "aprobado" && r.fecha_corte_mes)
+      .sort((a, b) => String(b.fecha_corte_mes).localeCompare(String(a.fecha_corte_mes)));
+    const lastApproved = approved[0] || null;
+
+    let vigenciaText = isPremium ? "Acceso completo a planes, IA y métricas" : "Funciones básicas activas";
+    if (lastApproved?.fecha_corte_mes) {
+      const rawCut = String(lastApproved.fecha_corte_mes).split("T")[0];
+      const expDate = new Date(`${rawCut}T23:59:59`);
+      const expFmt = expDate.toLocaleDateString("es-MX", { day: "numeric", month: "short" });
+      vigenciaText = `Vigencia al ${expFmt}`;
+    } else if (hasPending) {
+      vigenciaText = "Comprobante en revisión";
+    }
+
+    const pillText = isPremium
+      ? (hasPending ? "Premium · Renovando" : "Plan Premium · Activo")
+      : (hasPending ? "En revisión" : "Plan Estándar");
+    const statusTone = isPremium
+      ? "bg-[var(--brand-primary)]/[0.12] text-[var(--brand-primary)]"
+      : hasPending
+      ? "bg-amber-50 text-amber-700"
+      : "bg-[#F3F6FA] text-[#475569]";
+
+    return { isPremium, pillText, statusTone, vigenciaText };
+  }, [isCivilAccount, user?.plan_tipo, civilRecibos]);
+
+  const showWebStoreBtn =
+    typeof window !== "undefined" &&
+    !(window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true) &&
+    !(window.Capacitor && window.Capacitor.isNativePlatform());
+
+  const subViewTitles = {
+    personal: "Datos Personales",
+    membresia: "Mi Membresía",
+  };
+
   return (
     <div className="w-full flex-1 flex flex-col bg-[#F7F9FC]">
-      <div className="px-4 md:px-8 py-3.5 md:pt-7 md:pb-5 bg-white flux-hairline-b">
-        <div className="max-w-5xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-3">
-          <div>
-            {typeof onBack === "function" && (
-              <button
-                type="button"
-                onClick={onBack}
-                className="md:hidden inline-flex items-center gap-1 text-xs font-bold text-[var(--brand-primary)] mb-1 -ml-1 px-1.5 py-1 rounded-lg hover:bg-[#F0F4FA] cursor-pointer"
-              >
-                <ArrowLeft size={15} />
-                <span>Inicio</span>
-              </button>
-            )}
-            <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
-              Mi Cuenta
-            </p>
-            <h1 className="text-lg md:text-2xl font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
-              Ajustes
-            </h1>
-            <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
-              {currentSection === "membresia" && isCivilAccount
-                ? "Consulta tu suscripción actual y gestiona tu plan."
-                : "Gestiona tu información personal, cambio de perfil e identidad en la plataforma."}
-            </p>
-          </div>
-
-          {isCivilAccount && (
-            <div className="inline-flex p-1 bg-[#F0F4FA] rounded-xl border border-[#E2E8F0] self-start md:self-auto w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => setCurrentSection("cuenta")}
-                className={`flex-1 sm:flex-initial h-[36px] md:h-[38px] px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                  currentSection !== "membresia"
-                    ? "bg-white text-[var(--brand-primary)] shadow-2xs"
-                    : "text-[#6B7A8D] hover:text-[#0B1929]"
-                }`}
-              >
-                <User size={14} />
-                <span>Mi Perfil</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setCurrentSection("membresia")}
-                className={`flex-1 sm:flex-initial h-[36px] md:h-[38px] px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                  currentSection === "membresia"
-                    ? "bg-white text-[var(--brand-primary)] shadow-2xs"
-                    : "text-[#6B7A8D] hover:text-[#0B1929]"
-                }`}
-              >
-                <CreditCard size={14} />
-                <span>Mi Membresía</span>
-              </button>
+      {/* ── CABECERA MINIMAL-EDITORIAL (Exacta a referencia móvil + escritorio global) ── */}
+      <div className="px-4 md:px-8 py-3.5 md:py-5 bg-white flux-hairline-b shrink-0">
+        <div className="max-w-5xl mx-auto">
+          {subView ? (
+            <div className="grid grid-cols-3 items-center md:flex md:items-center md:justify-between gap-2">
+              <div className="flex items-center">
+                <button
+                  type="button"
+                  onClick={closeSubView}
+                  className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--brand-primary)] -ml-1.5 px-2 py-1 rounded-lg hover:bg-[#F3F6FA] transition-colors cursor-pointer"
+                >
+                  <ArrowLeft size={16} />
+                  <span>Ajustes</span>
+                </button>
+              </div>
+              <h1 className="text-base md:text-xl font-bold text-[#0B1929] text-center md:text-left truncate" style={{ fontFamily: "DM Sans" }}>
+                {subViewTitles[subView] || "Ajustes"}
+              </h1>
+              <div />
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 items-center md:flex md:items-center md:justify-between gap-2">
+              <div className="flex items-center md:hidden">
+                {typeof onBack === "function" && (
+                  <button
+                    type="button"
+                    onClick={onBack}
+                    className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--brand-primary)] -ml-1.5 px-2 py-1 rounded-lg hover:bg-[#F3F6FA] transition-colors cursor-pointer"
+                  >
+                    <ArrowLeft size={16} />
+                    <span>Inicio</span>
+                  </button>
+                )}
+              </div>
+              <div className="text-center md:text-left">
+                <h1 className="text-base md:text-2xl font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
+                  Ajustes
+                </h1>
+                <p className="hidden md:block text-sm text-[#6B7A8D] mt-0.5">
+                  Cuenta, perfiles activos y preferencias
+                </p>
+              </div>
+              <div />
             </div>
           )}
         </div>
       </div>
 
-      <div className={`max-w-5xl mx-auto w-full ${onBack ? "pb-10" : "pb-28"} md:pb-10 px-0 md:px-8 pt-0 md:pt-6 overflow-x-hidden`}>
-        {isCivilAccount && currentSection === "membresia" ? (
-          <Suspense fallback={<div className="p-6 md:p-8"><ListSkeleton rows={4} /></div>}>
+      {/* ── CUERPO PRINCIPAL ── */}
+      <div className={`max-w-5xl mx-auto w-full ${onBack ? "pb-12" : "pb-28"} md:pb-12 px-4 md:px-8 pt-4 md:pt-7 overflow-x-hidden`}>
+        {isCivilAccount && subView === "membresia" ? (
+          <Suspense fallback={<div className="py-4"><ListSkeleton rows={4} /></div>}>
             <MiMembresiaCivil clienteData={user} setMsg={setMsg} />
           </Suspense>
-        ) : (
-        <div className="flex flex-col lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
-          {hasMultipleRoles && (
-            <div className="order-1 lg:col-span-5 lg:col-start-8 lg:row-start-1">
-              <RoleSwitcher currentRole={session?.role} currentData={user} multiRoles={currentMultiRoles} onChangeRole={onChangeRole} activeNutriologo={miNutriologo} />
-            </div>
-          )}
-
-          <div className="order-2 lg:col-span-7 lg:col-start-1 lg:row-start-1 lg:row-span-4 flex flex-col lg:gap-6">
-            <DatosPersonalesCard 
-              form={form} 
-              setForm={setForm} 
-              onSave={handleSavePersonal} 
-              loading={false} 
-              isSaving={isSaving} 
+        ) : subView === "personal" ? (
+          <div className="max-w-2xl mx-auto space-y-4">
+            <DatosPersonalesCard
+              form={form}
+              setForm={setForm}
+              onSave={handleSavePersonal}
+              loading={false}
+              isSaving={isSaving}
             />
 
             {isCliente && (
-              <div className="bg-white px-4 py-4 md:p-6 rounded-none md:rounded-2xl flux-hairline-t md:border md:border-[rgba(15,23,42,0.08)] md:shadow-[var(--shadow-card)]">
-                <label className="block text-sm font-medium text-[#0B1929] mb-1.5">
+              <div className="flux-card rounded-2xl p-4 md:p-6">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#6B7A8D] mb-2">
                   Objetivo Principal
                 </label>
-                <textarea 
-                  value={objetivo} 
-                  onChange={e => setObjetivo(e.target.value)}
+                <textarea
+                  value={objetivo}
+                  onChange={(e) => setObjetivo(e.target.value)}
                   onBlur={handleSaveObjetivo}
                   placeholder="Ej. Pérdida de grasa, hipertrofia..."
                   rows={3}
-                  className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2.5 text-sm text-[#0B1929] outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all resize-none"
+                  className="w-full min-w-0 bg-[#F7F9FC] border border-[rgba(15,23,42,0.1)] rounded-xl px-4 py-2.5 text-sm text-[#0B1929] outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all resize-none"
+                />
+                <p className="text-[11px] text-[#6B7A8D] mt-1.5">
+                  Se guarda automáticamente al salir del campo.
+                </p>
+              </div>
+            )}
+          </div>
+        ) : (
+          /* ═══════════════════════════════════════════════════════════════════
+             HUB RAÍZ DE AJUSTES (1 col móvil exacto a referencia | 2 cols desktop)
+          ═══════════════════════════════════════════════════════════════════ */
+          <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+            {/* BLOQUE 1: CAMBIAR PERFIL */}
+            {hasMultipleRoles && (
+              <div className="order-1 lg:col-span-5 lg:col-start-8 lg:row-start-1">
+                <RoleSwitcher
+                  currentRole={session?.role}
+                  currentData={user}
+                  multiRoles={currentMultiRoles}
+                  onChangeRole={onChangeRole}
+                  activeNutriologo={miNutriologo}
                 />
               </div>
             )}
-          </div>
 
-          <div className={`order-3 lg:col-span-5 lg:col-start-8 ${hasMultipleRoles ? "lg:row-start-2" : "lg:row-start-1"} flex flex-col lg:gap-6`}>
-            {isCliente && miNutriologo && (
-              <div className="bg-white px-4 py-4 md:p-6 rounded-none md:rounded-2xl flux-hairline-t md:border md:border-[rgba(15,23,42,0.08)] md:shadow-[var(--shadow-card)]">
-                <h2 className="text-lg font-bold text-[#0B1929] flex items-center gap-2 mb-3">
-                  <User size={18} className="text-[var(--brand-primary)]" />
-                  Mi Especialista
-                </h2>
-                <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row gap-4">
-                  <div className="flex justify-center sm:justify-start gap-3 shrink-0">
-                    {miNutriologo.logo_url && (
-                      <CachedImage 
-                        src={miNutriologo.logo_url} 
-                        alt="Logo" 
-                        className="w-16 h-16 rounded-2xl object-cover border-2 border-white shadow-sm bg-[#F7F9FC]" 
-                        fallback={
-                          <div className="w-16 h-16 rounded-2xl bg-[#F0F4FA] text-[#6B7A8D] flex items-center justify-center border border-[#CBD5E1]">
-                            <User size={28} />
-                          </div>
-                        }
-                      />
-                    )}
-                    {miNutriologo.avatar_url && (
-                      <CachedImage 
-                        src={miNutriologo.avatar_url} 
-                        alt="Avatar" 
-                        className="w-16 h-16 rounded-2xl object-cover border-2 border-white shadow-sm bg-[#F7F9FC]" 
-                        fallback={
-                          <div className="w-16 h-16 rounded-2xl bg-[#F0F4FA] text-[#6B7A8D] flex items-center justify-center border border-[#CBD5E1]">
-                            <User size={28} />
-                          </div>
-                        }
-                      />
-                    )}
-                    {!miNutriologo.logo_url && !miNutriologo.avatar_url && (
-                      <div className="w-16 h-16 rounded-2xl bg-[#F0F4FA] text-[#6B7A8D] flex items-center justify-center border border-dashed border-[#CBD5E1]">
-                        <User size={28} />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0 flex flex-col justify-center">
-                    <h3 className="text-base font-bold text-[#0B1929]">{miNutriologo.nombre}</h3>
-                    {miNutriologo.nombre_marca && <p className="text-sm font-semibold text-[var(--brand-primary)] mb-0.5">{miNutriologo.nombre_marca}</p>}
-                    {miNutriologo.especialidad && <p className="text-[11px] text-[#6B7A8D] uppercase tracking-wider font-bold mb-2">{miNutriologo.especialidad}</p>}
-                    
-                    <div className="space-y-2 mt-1">
-                      {miNutriologo.email && (
-                        <div className="flex items-center gap-2 text-sm text-[#6B7A8D]">
-                          <Mail size={15} className="shrink-0" /> <a href={`mailto:${miNutriologo.email}`} className="text-[#0B1929] hover:underline truncate">{miNutriologo.email}</a>
+            {/* COLUMNA PRINCIPAL: BLOQUE 2 (MI PERFIL) + BLOQUE 3 (MI MEMBRESÍA / MI ESPECIALISTA) */}
+            <div className="order-2 lg:col-span-7 lg:col-start-1 lg:row-start-1 lg:row-span-4 flex flex-col gap-4 md:gap-5">
+              {/* BLOQUE 2 — MI PERFIL */}
+              <section className="flux-card rounded-2xl p-4 md:p-5 space-y-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B7A8D]">
+                  Mi Perfil
+                </p>
+
+                <div className="flex items-center gap-3.5 min-w-0">
+                  {form.avatar_url ? (
+                    <CachedImage
+                      src={form.avatar_url}
+                      alt={fullNameDisplay}
+                      className="w-14 h-14 rounded-full object-cover border border-[rgba(15,23,42,0.08)] bg-[#F7F9FC] shrink-0"
+                      fallback={
+                        <div className="w-14 h-14 rounded-full bg-[#F3F6FA] text-[var(--brand-primary)] font-bold text-base flex items-center justify-center shrink-0">
+                          {getInitials(fullNameDisplay)}
                         </div>
-                      )}
-                        {miNutriologo.telefono && (() => {
-                          const cleanPhone = miNutriologo.telefono.replace(/\D/g, '');
-                          return (
-                            <div className="flex items-center gap-2 text-sm text-[#6B7A8D]">
-                              <svg className="w-4 h-4 shrink-0 text-[#25D366]" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.888-.788-1.489-1.761-1.663-2.06-.173-.299-.018-.461.13-.611.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-                              <a href={`https://wa.me/${cleanPhone}`} target="_blank" rel="noopener noreferrer" className="text-[#0B1929] hover:underline font-medium">{miNutriologo.telefono}</a>
-                            </div>
-                          );
-                        })()}
-                      {(miNutriologo.pais || miNutriologo.estado || miNutriologo.ubicacion_texto) && (
-                        <div className="flex items-start gap-2 text-sm text-[#6B7A8D]">
-                          <MapPin size={15} className="shrink-0 mt-0.5" /> 
-                          <span className="text-[#0B1929]">
-                            {miNutriologo.ubicacion_texto ? miNutriologo.ubicacion_texto : [miNutriologo.estado, miNutriologo.pais].filter(Boolean).join(", ")}
-                          </span>
-                        </div>
-                      )}
+                      }
+                    />
+                  ) : (
+                    <div className="w-14 h-14 rounded-full bg-[#F3F6FA] text-[var(--brand-primary)] font-bold text-base flex items-center justify-center shrink-0">
+                      {getInitials(fullNameDisplay)}
                     </div>
-                    {miNutriologo.mapa_url && (
-                      <div className="mt-4">
-                        <a href={miNutriologo.mapa_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-xs font-bold text-[var(--brand-primary)] bg-[var(--brand-primary)]/10 px-4 py-2.5 rounded-xl hover:bg-[var(--brand-primary)]/20 transition-colors">
-                          <MapPin size={15} /> Ver ubicación en Maps
-                        </a>
-                      </div>
+                  )}
+
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-base md:text-lg font-bold text-[#0B1929] leading-tight truncate" style={{ fontFamily: "DM Sans" }}>
+                      {fullNameDisplay}
+                    </h2>
+                    {form.email && (
+                      <p className="text-xs text-[#6B7A8D] truncate mt-0.5">{form.email}</p>
+                    )}
+                    {form.telefono && (
+                      <p className="text-xs text-[#6B7A8D] flux-num truncate mt-0.5">{form.telefono}</p>
                     )}
                   </div>
                 </div>
-              </div>
-            )}
 
-            <div className="bg-white px-4 py-4 md:p-5 rounded-none md:rounded-2xl shadow-none md:shadow-sm border-t md:border border-[#E2E8F0] flex flex-col gap-3">
-              {!(window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) && !(window.Capacitor && window.Capacitor.isNativePlatform()) && (
-                <button 
-                  onClick={() => window.location.href = "/"}
-                  className="w-full min-w-0 px-5 py-3 rounded-xl font-bold text-sm text-[#0B1929] bg-[#F7F9FC] hover:bg-gray-100 flex items-center justify-center gap-2 transition-all border border-[#E2E8F0] cursor-pointer"
+                <div className="bg-[#F3F6FA] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[#475569] truncate">
+                    {metaPillText}
+                  </span>
+                </div>
+
+                {isCliente && (
+                  <div className="flux-hairline-t">
+                    <button
+                      type="button"
+                      onClick={() => openSubView("personal")}
+                      className="w-full py-3 flex items-center justify-between gap-3 text-left hover:opacity-80 transition-opacity cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5 text-sm font-medium text-[#0B1929] shrink-0">
+                        <Target size={16} className="text-[#475569] shrink-0" />
+                        <span>Objetivo Principal</span>
+                      </span>
+                      <span className="flex items-center gap-1.5 text-xs font-medium text-[#6B7A8D] min-w-0 max-w-[52%]">
+                        <span className="truncate">{objetivo || "Definir objetivo"}</span>
+                        <ChevronRight size={15} className="text-[#94A3B8] shrink-0" />
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                <div className="flux-hairline-t pt-3 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => openSubView("personal")}
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--brand-primary)] hover:opacity-80 py-1 px-3 rounded-lg transition-opacity cursor-pointer"
+                  >
+                    <Pencil size={14} />
+                    <span>Editar datos personales</span>
+                  </button>
+                </div>
+              </section>
+
+              {/* BLOQUE 3A — MI MEMBRESÍA (Atleta Independiente / Civil) */}
+              {isCivilAccount && civilMembershipSummary && (
+                <section
+                  onClick={!isPlayApp ? () => openSubView("membresia") : undefined}
+                  className={`flux-card rounded-2xl p-4 md:p-5 space-y-3 ${!isPlayApp ? "cursor-pointer hover:border-[var(--brand-primary)]/35 transition-colors" : ""}`}
                 >
-                  <ShoppingBag size={17} /> Ir a la tienda FLUX
-                </button>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B7A8D]">
+                      Mi Membresía
+                    </p>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${civilMembershipSummary.statusTone}`}>
+                      {civilMembershipSummary.pillText}
+                    </span>
+                  </div>
+
+                  <p className="text-xs text-[#6B7A8D]">{civilMembershipSummary.vigenciaText}</p>
+
+                  {isPlayApp ? (
+                    <div className="bg-[#F3F6FA] rounded-xl px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-[#475569]">
+                      <Info size={15} className="text-[#6B7A8D] shrink-0 mt-0.5" />
+                      <span>Administra tu plan y facturación desde el portal web</span>
+                    </div>
+                  ) : (
+                    <div className="flux-hairline-t pt-3 flex items-center justify-between text-xs font-semibold text-[var(--brand-primary)]">
+                      <span>{civilMembershipSummary.isPremium ? "Ver vigencia y pagos" : "Conocer Plan Premium"}</span>
+                      <ChevronRight size={15} />
+                    </div>
+                  )}
+                </section>
               )}
 
-              {onLogout && (
-                <button 
-                  onClick={onLogout}
-                  className="w-full min-w-0 px-5 py-3 rounded-xl font-bold text-sm text-red-600 bg-red-50 hover:bg-red-100 flex items-center justify-center gap-2 transition-all border border-red-100 cursor-pointer"
-                >
-                  <LogOut size={17} /> Cerrar Sesión
-                </button>
+              {/* BLOQUE 3B — MI ESPECIALISTA (Paciente con nutriólogo) */}
+              {isCliente && !isCivilAccount && miNutriologo && (
+                <section className="flux-card rounded-2xl p-4 md:p-5 space-y-3.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B7A8D]">
+                    Mi Especialista
+                  </p>
+
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    {miNutriologo.avatar_url || miNutriologo.logo_url ? (
+                      <CachedImage
+                        src={miNutriologo.avatar_url || miNutriologo.logo_url}
+                        alt={miNutriologo.nombre || "Especialista"}
+                        className="w-13 h-13 rounded-full object-cover border border-[rgba(15,23,42,0.08)] bg-[#F7F9FC] shrink-0"
+                        fallback={
+                          <div className="w-13 h-13 rounded-full bg-[#F3F6FA] text-[#6B7A8D] flex items-center justify-center shrink-0">
+                            <User size={22} />
+                          </div>
+                        }
+                      />
+                    ) : (
+                      <div className="w-13 h-13 rounded-full bg-[#F3F6FA] text-[#6B7A8D] flex items-center justify-center shrink-0">
+                        <User size={22} />
+                      </div>
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-bold text-[#0B1929] leading-tight truncate" style={{ fontFamily: "DM Sans" }}>
+                        {miNutriologo.nombre}
+                      </h3>
+                      {(miNutriologo.nombre_marca || miNutriologo.especialidad) && (
+                        <p className="text-xs text-[#6B7A8D] truncate mt-0.5">
+                          {[miNutriologo.nombre_marca, miNutriologo.especialidad].filter(Boolean).join(" · ")}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="divide-y divide-[rgba(15,23,42,0.06)] flux-hairline-t">
+                    {miNutriologo.telefono && (() => {
+                      const cleanPhone = miNutriologo.telefono.replace(/\D/g, "");
+                      return (
+                        <a
+                          href={`https://wa.me/${cleanPhone}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="py-2.5 flex items-center justify-between gap-3 text-sm text-[#0B1929] hover:opacity-80 transition-opacity"
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <MessageCircle size={15} className="text-[#16A34A] shrink-0" />
+                            <span className="truncate flux-num">{miNutriologo.telefono}</span>
+                          </span>
+                          <ChevronRight size={15} className="text-[#94A3B8] shrink-0" />
+                        </a>
+                      );
+                    })()}
+
+                    {miNutriologo.email && (
+                      <a
+                        href={`mailto:${miNutriologo.email}`}
+                        className="py-2.5 flex items-center justify-between gap-3 text-sm text-[#0B1929] hover:opacity-80 transition-opacity"
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Mail size={15} className="text-[#475569] shrink-0" />
+                          <span className="truncate">{miNutriologo.email}</span>
+                        </span>
+                        <ChevronRight size={15} className="text-[#94A3B8] shrink-0" />
+                      </a>
+                    )}
+
+                    {(miNutriologo.ubicacion_texto || miNutriologo.estado || miNutriologo.pais) && (
+                      miNutriologo.mapa_url ? (
+                        <a
+                          href={miNutriologo.mapa_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="py-2.5 flex items-center justify-between gap-3 text-sm text-[#0B1929] hover:opacity-80 transition-opacity"
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <MapPin size={15} className="text-[var(--brand-primary)] shrink-0" />
+                            <span className="truncate">
+                              {miNutriologo.ubicacion_texto || [miNutriologo.estado, miNutriologo.pais].filter(Boolean).join(", ")}
+                            </span>
+                          </span>
+                          <ChevronRight size={15} className="text-[#94A3B8] shrink-0" />
+                        </a>
+                      ) : (
+                        <div className="py-2.5 flex items-center gap-2.5 text-sm text-[#475569]">
+                          <MapPin size={15} className="text-[#6B7A8D] shrink-0" />
+                          <span className="truncate">
+                            {miNutriologo.ubicacion_texto || [miNutriologo.estado, miNutriologo.pais].filter(Boolean).join(", ")}
+                          </span>
+                        </div>
+                      )
+                    )}
+                  </div>
+                </section>
               )}
             </div>
 
-            {/* Zona de Privacidad y Eliminación de Cuenta (Requisito Google Play) */}
-            {!isSuperadmin && (
-              <div className="bg-white px-4 pt-4 pb-6 md:p-5 rounded-none md:rounded-2xl shadow-none md:shadow-sm border-t md:border border-[#E2E8F0] md:border-red-100 flex flex-col gap-3">
-                <div className="space-y-1">
-                  <h3 className="text-sm font-bold text-[#0B1929] flex items-center gap-2">
-                    <Trash2 size={15} className="text-red-500" />
-                    Eliminar mi cuenta y datos personales
-                  </h3>
-                  <p className="text-xs text-[#6B7A8D] leading-relaxed">
-                    Puedes solicitar la baja definitiva e irreversible de tu cuenta, credenciales de acceso y registros personales asociados en cualquier momento.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmDeleteText("");
-                    setDeleteError("");
-                    setShowDeleteModal(true);
-                  }}
-                  className="w-full sm:w-auto self-start px-4 py-2.5 rounded-xl text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors shrink-0 cursor-pointer"
-                >
-                  Eliminar cuenta
-                </button>
+            {/* BLOQUE 4 (SESIÓN LIMPIO) + PIE DISCRETO ELIMINAR CUENTA */}
+            <div className={`order-3 lg:col-span-5 lg:col-start-8 ${hasMultipleRoles ? "lg:row-start-2" : "lg:row-start-1"} flex flex-col gap-4`}>
+              <div className="flux-card rounded-2xl overflow-hidden divide-y divide-[rgba(15,23,42,0.06)]">
+                {showWebStoreBtn && (
+                  <button
+                    type="button"
+                    onClick={() => (window.location.href = "/")}
+                    className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-sm font-medium text-[#0B1929] hover:bg-[#F7F9FC] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3">
+                      <ShoppingBag size={17} className="text-[#475569]" />
+                      <span>Ir a la tienda FLUX</span>
+                    </span>
+                    <ChevronRight size={15} className="text-[#94A3B8]" />
+                  </button>
+                )}
+
+                {onLogout && (
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    className="w-full px-4 py-3.5 flex items-center gap-3 text-sm font-medium text-[#0B1929] hover:bg-[#F7F9FC] transition-colors cursor-pointer text-left"
+                  >
+                    <LogOut size={17} className="text-[#475569]" />
+                    <span>Cerrar Sesión</span>
+                  </button>
+                )}
               </div>
-            )}
+
+              {!isSuperadmin && (
+                <div className="flex justify-center pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDeleteText("");
+                      setDeleteError("");
+                      setShowDeleteModal(true);
+                    }}
+                    className="text-xs font-semibold text-rose-600/85 hover:text-rose-700 py-2 px-3 rounded-lg transition-colors cursor-pointer"
+                  >
+                    Eliminar mi cuenta
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
         )}
 
       {/* Modal de Confirmación de Eliminación de Cuenta */}

@@ -82,7 +82,7 @@ export default function DatosPersonalesCard({ form, setForm, loading, onSave, is
   }
 
   return (
-    <div className="bg-white px-4 pt-4 pb-4 md:p-6 rounded-none md:rounded-2xl shadow-none md:shadow-sm border-t md:border border-[#E2E8F0] mb-0">
+    <div className="flux-card rounded-2xl p-4 md:p-6">
       {/* Foto de perfil arriba */}
       <div className="flex flex-col items-center gap-1.5 mb-4">
         <PhotoUploadBox
