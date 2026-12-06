@@ -5593,53 +5593,36 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                 </div>
               </div>
 
-              {/* Botón rápido móvil: Expediente (en Mi Plan) o Editar datos (en Paciente) */}
-              {isMiPlan ? (
+              {/* Botón rápido móvil: Editar datos (en vista Paciente) */}
+              {!isMiPlan && onEditClient && selected && (
                 <button
                   type="button"
-                  onClick={() => setShowExpediente(true)}
-                  className="md:hidden h-[36px] px-3 rounded-xl text-xs font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
-                  title="Abrir Expediente Clínico Integral"
+                  onClick={() => onEditClient(selected)}
+                  className="md:hidden w-9 h-9 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F0F4FA] text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors shadow-2xs shrink-0 cursor-pointer"
+                  title="Editar datos básicos del paciente"
+                  aria-label="Editar datos básicos del paciente"
                 >
-                  <ClipboardList className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
-                  <span>Expediente</span>
-                  {clinicalRec?.solicitud_activa && (
-                    <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" title="Solicitud activa de llenado" />
-                  )}
+                  <Edit2 className="w-4 h-4" />
                 </button>
-              ) : (
-                onEditClient && selected && (
-                  <button
-                    type="button"
-                    onClick={() => onEditClient(selected)}
-                    className="md:hidden w-9 h-9 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F0F4FA] text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors shadow-2xs shrink-0 cursor-pointer"
-                    title="Editar datos básicos del paciente"
-                    aria-label="Editar datos básicos del paciente"
-                  >
-                    <Edit2 className="w-4 h-4" />
-                  </button>
-                )
               )}
             </div>
 
-            {/* Botones de acción derecha: Escritorio (Mi Plan y Paciente) + Móvil (Paciente: Histórico + Expediente) */}
-            <div className={`${isMiPlan ? "hidden md:flex" : "grid grid-cols-2 md:flex"} items-center gap-2 shrink-0`}>
-              {!isMiPlan && (
-                <button
-                  type="button"
-                  onClick={() => setShowHistorico(true)}
-                  className="h-[36px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
-                  title="Abrir progreso histórico plan a plan en pantalla completa"
-                >
-                  <TrendingUp className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
-                  <span>Histórico</span>
-                </button>
-              )}
+            {/* Botones de acción derecha: Histórico + Expediente (+ Editar en escritorio) */}
+            <div className="grid grid-cols-2 md:flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowHistorico(true)}
+                className="h-[38px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                title="Abrir progreso histórico plan a plan en pantalla completa"
+              >
+                <TrendingUp className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
+                <span>Histórico</span>
+              </button>
 
               <button
                 type="button"
                 onClick={() => setShowExpediente(true)}
-                className="h-[36px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                className="h-[38px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
                 title="Abrir Expediente Clínico Integral"
               >
                 <ClipboardList className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />

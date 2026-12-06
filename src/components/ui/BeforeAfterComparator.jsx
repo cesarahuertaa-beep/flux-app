@@ -57,6 +57,7 @@ export function BeforeAfterComparator({
   initialAfterIdx,
   onClose,
   isActive = true,
+  embedded = false,
 }) {
   // Sort photos chronologically if they have dates, but keep given order as fallback
   // Typically photos are passed newest-first or oldest-first
@@ -293,7 +294,13 @@ export function BeforeAfterComparator({
   const timeDiff = getDaysDiff(beforeItem?.fecha, afterItem?.fecha);
 
   return (
-    <div className="bg-white rounded-none md:rounded-3xl px-4 py-4 md:p-7 shadow-none md:shadow-sm border-b md:border border-[#E2E8F0] my-0 md:my-6 transition-all">
+    <div
+      className={
+        embedded
+          ? "bg-white px-4 py-4 md:p-6 transition-all"
+          : "bg-white rounded-none md:rounded-3xl px-4 py-4 md:p-7 shadow-none md:shadow-sm border-b md:border border-[#E2E8F0] my-0 md:my-6 transition-all"
+      }
+    >
       {/* ── TOP HEADER ── */}
       <div className="flex items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-2.5 min-w-0">

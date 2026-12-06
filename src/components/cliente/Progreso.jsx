@@ -146,10 +146,10 @@ export default function Progreso({
   const [comparatorAfterIdx, setComparatorAfterIdx] = useState(null);
   const [lightboxIndex, setLightboxIndex] = useState(null);
   const fileInputRef = useRef(null);
-  const comparatorRef = useRef(null);
   const touchStartXRef = useRef(null);
 
   useBackButton(isActive && lightboxIndex !== null, () => setLightboxIndex(null), 100);
+  useBackButton(isActive && showComparator && lightboxIndex === null && !confirmDelete, () => setShowComparator(false), 90);
 
   const loadData = useCallback(async () => {
     if (!cliente?.id) return;
@@ -619,9 +619,6 @@ export default function Progreso({
     }
     setShowComparator(true);
     setLightboxIndex(null);
-    setTimeout(() => {
-      comparatorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 120);
   };
 
   const handlePrevLightbox = useCallback(() => {
@@ -920,86 +917,33 @@ export default function Progreso({
             </button>
           </div>
 
-          {/* Controles integrados de Galería dentro del header blanco */}
+          {/* Controles primarios de Galería en escritorio dentro del header */}
           {view === 'galeria' && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-2 w-full lg:w-auto">
-              <div className="flex items-center gap-1.5 overflow-x-auto scroll-hide">
+            <div className="hidden lg:flex items-center gap-2 shrink-0">
+              {unifiedPhotos.length >= 2 && (
                 <button
                   type="button"
-                  onClick={() => setGalleryFilter('todas')}
-                  className={`h-[34px] px-3 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                    galleryFilter === 'todas'
-                      ? 'bg-[#0B1929] text-white shadow-xs'
-                      : 'bg-[#F0F4FA] text-[#6B7A8D] hover:text-[#0B1929]'
+                  onClick={() => setShowComparator(true)}
+                  className={`h-[42px] flex items-center justify-center gap-1.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    showComparator
+                      ? 'bg-[var(--brand-primary)] text-white shadow-sm'
+                      : 'bg-white border border-[#E2E8F0] text-[#0B1929] hover:bg-gray-50'
                   }`}
                 >
-                  Todas ({unifiedPhotos.length})
+                  <Sparkles size={14} className={showComparator ? 'text-white' : 'text-[var(--brand-primary)]'} />
+                  <span>Comparar Fotos</span>
                 </button>
+              )}
 
-                {evalCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setGalleryFilter('evaluaciones')}
-                    className={`h-[34px] flex items-center gap-1.5 px-3 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                      galleryFilter === 'evaluaciones'
-                        ? 'bg-[var(--brand-primary)] text-white shadow-xs'
-                        : 'bg-[#F0F4FA] text-[#6B7A8D] hover:text-[#0B1929]'
-                    }`}
-                  >
-                    <Stethoscope size={13} />
-                    <span>{isSelfManaged ? 'Evaluaciones' : 'Nutriólogo'} ({evalCount})</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setGalleryFilter('personales')}
-                  className={`h-[34px] flex items-center gap-1.5 px-3 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                    galleryFilter === 'personales'
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'bg-[#F0F4FA] text-[#6B7A8D] hover:text-[#0B1929]'
-                  }`}
-                >
-                  <Lock size={13} />
-                  <span>Mis Fotos ({personalCount})</span>
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                {unifiedPhotos.length >= 2 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowComparator(prev => !prev)}
-                    className={`h-[38px] md:h-[42px] flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                      showComparator
-                        ? 'bg-[var(--brand-primary)] text-white shadow-sm'
-                        : 'bg-white border border-[#E2E8F0] text-[#0B1929] hover:bg-gray-50'
-                    }`}
-                  >
-                    <Sparkles size={14} className={showComparator ? 'text-white' : 'text-[var(--brand-primary)]'} />
-                    <span>{showComparator ? 'Ocultar Comparador' : 'Comparar'}</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploadingPersonal}
-                  className="h-[38px] md:h-[42px] flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 rounded-xl text-xs font-bold bg-[#0B1929] text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 shadow-sm"
-                >
-                  <Camera size={14} />
-                  <span>{uploadingPersonal ? 'Subiendo...' : 'Subir Foto'}</span>
-                </button>
-
-                <input
-                  type="file"
-                  multiple
-                  accept="image/*"
-                  className="hidden"
-                  ref={fileInputRef}
-                  onChange={handlePersonalUpload}
-                />
-              </div>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingPersonal}
+                className="h-[42px] flex items-center justify-center gap-1.5 px-4 rounded-xl text-xs font-bold bg-[#0B1929] text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 shadow-sm"
+              >
+                <Camera size={14} />
+                <span>{uploadingPersonal ? 'Subiendo...' : 'Subir Foto'}</span>
+              </button>
             </div>
           )}
         </div>
@@ -1683,27 +1627,97 @@ export default function Progreso({
 
         {/* ── PESTAÑA GALERÍA ── */}
         {view === 'galeria' && (
-          <div className="space-y-3 md:space-y-6 pt-3 md:pt-0">
+          <div className="space-y-3 md:space-y-5 pt-3 md:pt-0">
+            <input
+              type="file"
+              multiple
+              accept="image/*"
+              className="hidden"
+              ref={fileInputRef}
+              onChange={handlePersonalUpload}
+            />
+
+            {/* ── BARRA COMPACTA DE ACCIONES (MÓVIL) Y FILTROS DE GALERÍA ── */}
+            <div className="px-3 md:px-0 space-y-2.5">
+              <div className={`lg:hidden grid gap-2 ${unifiedPhotos.length >= 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                {unifiedPhotos.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowComparator(true)}
+                    className="h-[40px] flex items-center justify-center gap-1.5 px-3.5 rounded-xl text-xs font-bold bg-white border border-[#E2E8F0] text-[#0B1929] hover:bg-gray-50 shadow-2xs transition-all cursor-pointer"
+                  >
+                    <Sparkles size={14} className="text-[var(--brand-primary)]" />
+                    <span>Comparar</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingPersonal}
+                  className="h-[40px] flex items-center justify-center gap-1.5 px-3.5 rounded-xl text-xs font-bold bg-[#0B1929] text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 shadow-xs"
+                >
+                  <Camera size={14} />
+                  <span>{uploadingPersonal ? 'Subiendo...' : 'Subir Foto'}</span>
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-1.5 overflow-x-auto scroll-hide pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setGalleryFilter('todas')}
+                    className={`h-[36px] px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                      galleryFilter === 'todas'
+                        ? 'bg-[#0B1929] text-white shadow-xs'
+                        : 'bg-white border border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929]'
+                    }`}
+                  >
+                    Todas ({unifiedPhotos.length})
+                  </button>
+
+                  {evalCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setGalleryFilter('evaluaciones')}
+                      className={`h-[36px] flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                        galleryFilter === 'evaluaciones'
+                          ? 'bg-[var(--brand-primary)] text-white shadow-xs'
+                          : 'bg-white border border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929]'
+                      }`}
+                    >
+                      <Stethoscope size={13} />
+                      <span>{isSelfManaged ? 'Evaluaciones' : 'Nutriólogo'} ({evalCount})</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setGalleryFilter('personales')}
+                    className={`h-[36px] flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                      galleryFilter === 'personales'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'bg-white border border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929]'
+                    }`}
+                  >
+                    <Lock size={13} />
+                    <span>Mis Fotos ({personalCount})</span>
+                  </button>
+                </div>
+
+                {unifiedPhotos.length >= 2 && (
+                  <p className="hidden md:block text-xs text-[#6B7A8D]">
+                    {filteredPhotos.length} foto{filteredPhotos.length === 1 ? '' : 's'} • Pulsa <span className="font-semibold text-[#0B1929]">Comparar Fotos</span> para abrir el comparador
+                  </p>
+                )}
+              </div>
+            </div>
+
             {/* ── BANNER DE SUBIDA OPTIMISTA ── */}
             {uploadingPersonal && (
               <div className="mx-3 md:mx-0 flex items-center gap-2.5 bg-blue-50 border border-blue-200 text-blue-700 px-4 py-2.5 rounded-2xl text-xs font-bold animate-pulse">
                 <UploadCloud size={17} className="animate-bounce shrink-0" />
                 <span>Subiendo y comprimiendo tus fotos de forma segura en tu galería privada...</span>
-              </div>
-            )}
-
-            {/* ── SECCIÓN COMPARADOR ANTES VS DESPUÉS ── */}
-            {showComparator && unifiedPhotos.length >= 2 && (
-              <div ref={comparatorRef} className="px-3 md:px-0 animate-fadeIn">
-                <BeforeAfterComparator
-                  photos={unifiedPhotos}
-                  brand={brand}
-                  clienteNombre={cliente?.nombre}
-                  initialBeforeIdx={comparatorBeforeIdx}
-                  initialAfterIdx={comparatorAfterIdx}
-                  onClose={() => setShowComparator(false)}
-                  isActive={isActive && showComparator}
-                />
               </div>
             )}
 
@@ -2049,6 +2063,30 @@ export default function Progreso({
           </div>
         );
       })()}
+
+      {/* ── MODAL COMPARADOR ANTES VS DESPUÉS ── */}
+      {showComparator && unifiedPhotos.length >= 2 && (
+        <div
+          onClick={() => setShowComparator(false)}
+          className="fixed inset-0 z-[110] bg-[#0B1929]/65 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full md:max-w-4xl bg-white rounded-t-3xl md:rounded-3xl max-h-[94dvh] md:max-h-[90vh] overflow-y-auto shadow-2xl border-t md:border border-[#E2E8F0] modal-safe-footer"
+          >
+            <BeforeAfterComparator
+              photos={unifiedPhotos}
+              brand={brand}
+              clienteNombre={cliente?.nombre}
+              initialBeforeIdx={comparatorBeforeIdx}
+              initialAfterIdx={comparatorAfterIdx}
+              onClose={() => setShowComparator(false)}
+              isActive={isActive && showComparator && lightboxIndex === null && !confirmDelete}
+              embedded
+            />
+          </div>
+        </div>
+      )}
 
       <ConfirmModal
         isOpen={Boolean(confirmDelete)}

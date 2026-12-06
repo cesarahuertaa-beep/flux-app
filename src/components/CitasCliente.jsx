@@ -1,11 +1,11 @@
-import { useState, useEffect, useCallback, useRef } from"react";
+import { useState, useEffect, useCallback, useRef, useMemo } from"react";
 import { dbPeek, dbGet, dbGetFresh, dbPost, dbPatch } from"../lib/supabase";
 import {
   CalendarDays, Clock, Video, MapPin, Check, X,
-  AlertCircle, Plus, CheckCircle2, ChevronRight, Star, Lock
+  AlertCircle, Plus, CheckCircle2, Star, Lock, RefreshCw
 } from"lucide-react";
 import { useBackButton } from"../lib/backButtonHandler";
-import { showFluxAlert } from"./ui/ConfirmModal";
+import { ConfirmModal, showFluxAlert } from"./ui/ConfirmModal";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const DIAS_FULL = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
@@ -114,23 +114,25 @@ export function CitasCliente({ cliente }) {
   const [saving, setSaving] = useState(false);
   const [errorReq, setErrorReq] = useState("");
   const [exito, setExito] = useState(false);
-  
+  const [cancelingId, setCancelingId] = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null);
+
   // Estados del Modal de Calificar
   const [ratingModal, setRatingModal] = useState({ open: false, citaId: null, puntuacion: 5, comentario:"" });
-  
-  useBackButton(ratingModal.open, () => setRatingModal(prev => ({ ...prev, open: false })), 30);
-  useBackButton(showModal, () => {
-    setShowModal(false);
-    setSelectedDate("");
-    setSelectedSlot(null);
-  }, 20);
-  
+
   // Formulario
   const [selectedDate, setSelectedDate] = useState("");
   const [slots, setSlots] = useState([]);
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [modalidad, setModalidad] = useState("presencial");
   const [nutriologoDuracion, setNutriologoDuracion] = useState(60);
+
+  useBackButton(ratingModal.open && !confirmAction, () => setRatingModal(prev => ({ ...prev, open: false })), 30);
+  useBackButton(showModal && !confirmAction, () => {
+    setShowModal(false);
+    setSelectedDate("");
+    setSelectedSlot(null);
+  }, 20);
 
   const loadData = useCallback(async () => {
     if (!hasLoadedRef.current) setLoading(true);
@@ -326,15 +328,93 @@ export function CitasCliente({ cliente }) {
     setSaving(false);
   };
 
-  const diasDisponibles = [...new Set(disponibilidad.map(d => d.dia_semana))];
+  const diasDisponibles = useMemo(
+    () => [...new Set(disponibilidad.map((d) => d.dia_semana))].sort((a, b) => a - b),
+    [disponibilidad]
+  );
 
   // Calcular fecha mínima (mañana) usando la hora LOCAL, evitando el bug del UTC
-  const today = new Date();
-  today.setDate(today.getDate() + 1); // Mañana
-  const minYear = today.getFullYear();
-  const minMonth = String(today.getMonth() + 1).padStart(2,"0");
-  const minDay = String(today.getDate()).padStart(2,"0");
-  const minDate = `${minYear}-${minMonth}-${minDay}`;
+  const minDate = useMemo(() => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const minYear = tomorrow.getFullYear();
+    const minMonth = String(tomorrow.getMonth() + 1).padStart(2, "0");
+    const minDay = String(tomorrow.getDate()).padStart(2, "0");
+    return `${minYear}-${minMonth}-${minDay}`;
+  }, []);
+
+  // Próximas 8 fechas abiertas que coinciden con días de atención del especialista
+  const nextOpenDates = useMemo(() => {
+    if (!diasDisponibles.length) return [];
+    const results = [];
+    const cursor = new Date();
+    for (let offset = 1; offset <= 35 && results.length < 8; offset += 1) {
+      const d = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + offset, 12, 0, 0);
+      if (!diasDisponibles.includes(d.getDay())) continue;
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      results.push({
+        iso,
+        weekdayShort: d.toLocaleDateString("es-MX", { weekday: "short" }).replace(".", ""),
+        dayNum: d.getDate(),
+        monthShort: d.toLocaleDateString("es-MX", { month: "short" }).replace(".", ""),
+      });
+    }
+    return results;
+  }, [diasDisponibles]);
+
+  const selectedDayNum = selectedDate ? new Date(`${selectedDate}T12:00:00`).getDay() : null;
+  const isClosedWeekday = Boolean(selectedDate && selectedDayNum !== null && !diasDisponibles.includes(selectedDayNum));
+
+  const requestCancelOrReschedule = (cita, { reopenModal = false } = {}) => {
+    if (!cita?.id) return;
+    const { dia, hora } = fmtFechaHora(cita.fecha_hora);
+    setConfirmAction({
+      title: reopenModal ? "¿Reprogramar solicitud?" : "¿Cancelar solicitud de cita?",
+      description: reopenModal
+        ? `Cancelaremos tu solicitud pendiente del ${dia} a las ${hora} y podrás elegir otra fecha y horario.`
+        : `Se cancelará tu solicitud pendiente del ${dia} a las ${hora} y avisaremos a tu especialista.`,
+      confirmText: reopenModal ? "Elegir nuevo horario" : "Sí, cancelar",
+      danger: !reopenModal,
+      icon: reopenModal ? "alert" : "trash",
+      onConfirm: async () => {
+        setConfirmAction(null);
+        setCancelingId(cita.id);
+        try {
+          await dbPatch(`citas?id=eq.${cita.id}`, { estado: "cancelada" });
+          setCitas((prev) => prev.map((c) => (c.id === cita.id ? { ...c, estado: "cancelada" } : c)));
+
+          if (nutriologoId) {
+            await dbPost(
+              "notificaciones",
+              {
+                profile_id: nutriologoId,
+                titulo: reopenModal ? "Solicitud Reprogramada" : "Cita Cancelada por el Paciente",
+                mensaje: `${cliente?.nombre || "Un paciente"} canceló su cita solicitada del ${dia} (${hora}).`,
+                tipo: "plan",
+                link_url: "agenda",
+                entidad_id: cita.id,
+              },
+              { headers: { Prefer: "return=minimal" } }
+            ).catch(() => {});
+          }
+
+          await loadData();
+          if (reopenModal) {
+            setExito(false);
+            setErrorReq("");
+            setSelectedDate("");
+            setSelectedSlot(null);
+            setShowModal(true);
+          }
+        } catch (err) {
+          console.error("Error al cancelar solicitud de cita:", err);
+          showFluxAlert("No se pudo cancelar", err?.message || "Inténtalo nuevamente.");
+        } finally {
+          setCancelingId(null);
+        }
+      },
+    });
+  };
 
   const citasProximas = citas.filter(c => new Date(c.fecha_hora) >= new Date() && !["cancelada","rechazada","completada"].includes(c.estado));
   const citasPasadas  = citas.filter(c => new Date(c.fecha_hora) <  new Date() || ["cancelada","rechazada","completada"].includes(c.estado));
@@ -343,8 +423,8 @@ export function CitasCliente({ cliente }) {
     <div className="flex-1 flex flex-col bg-[#F7F9FC]">
       {/* ── Header ── */}
       <div className="px-4 md:px-8 py-3 md:pt-8 md:pb-6 bg-white border-b border-[#E2E8F0] pr-12 md:pr-8 mb-0 md:mb-6">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
+        <div className="flex items-center justify-between gap-4 max-w-6xl mx-auto w-full">
+          <div className="min-w-0">
             <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
               Agenda
             </p>
@@ -357,14 +437,15 @@ export function CitasCliente({ cliente }) {
               </p>
             )}
           </div>
-          
+
           {disponibilidad.length > 0 && (
             <button
+              type="button"
               onClick={() => { setShowModal(true); setExito(false); setErrorReq(""); }}
-              className="flex items-center gap-2 bg-[var(--brand-primary)] text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-sm hover:opacity-90 transition-opacity"
+              className="h-[42px] flex items-center gap-2 bg-[var(--brand-primary)] text-white px-4 md:px-5 rounded-xl text-xs md:text-sm font-semibold shadow-sm hover:opacity-90 transition-opacity cursor-pointer shrink-0"
             >
-              <CalendarDays size={18} />
-              Solicitar cita
+              <CalendarDays size={17} />
+              <span>Solicitar cita</span>
             </button>
           )}
         </div>
@@ -372,7 +453,7 @@ export function CitasCliente({ cliente }) {
 
       {/* Mensaje de Éxito Flotante */}
       {exito && (
-        <div className="mx-4 md:mx-8 mb-6 bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex items-start gap-4 shadow-sm animate-in fade-in slide-in-from-top-4">
+        <div className="mx-4 md:mx-8 mt-4 md:mt-0 mb-4 md:mb-6 max-w-6xl lg:mx-auto w-auto lg:w-full bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex items-start gap-4 shadow-sm animate-in fade-in slide-in-from-top-4">
           <CheckCircle2 className="text-emerald-500 flex-shrink-0 mt-0.5" size={24} />
           <div className="flex-1">
             <h4 className="text-sm font-bold text-emerald-800">¡Solicitud enviada con éxito!</h4>
@@ -380,14 +461,14 @@ export function CitasCliente({ cliente }) {
               Tu nutriólogo revisará la solicitud y te confirmará en breve. Podrás ver el estatus en tus citas próximas.
             </p>
           </div>
-          <button onClick={() => setExito(false)} className="text-emerald-400 hover:text-emerald-600 p-1">
+          <button type="button" onClick={() => setExito(false)} className="text-emerald-400 hover:text-emerald-600 p-1 cursor-pointer">
             <X size={18} />
           </button>
         </div>
       )}
 
       {/* ── Main Content ── */}
-      <div className="px-0 md:px-8 flex-1 pb-28 md:pb-8">
+      <div className="px-0 md:px-8 flex-1 pb-28 md:pb-10 max-w-6xl w-full mx-auto">
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 text-[#6B7A8D]">
             <div className="w-10 h-10 border-4 border-[#F0F4FA] border-t-[var(--brand-primary)] rounded-full animate-spin mb-4" />
@@ -406,68 +487,95 @@ export function CitasCliente({ cliente }) {
             </p>
           </div>
         ) : (
-          <>
-            {/* Próximas Citas */}
-            {citasProximas.length > 0 && (
-              <div className="mb-0 md:mb-8">
-                <p className="text-[10px] font-bold tracking-widest text-[#9BA5B0] uppercase py-2.5 md:py-0 px-4 md:px-0 bg-[#F8FAFC] md:bg-transparent border-b md:border-b-0 border-[#E2E8F0] mb-0 md:mb-4">
-                  Citas Próximas
-                </p>
-                <div className="space-y-0 md:space-y-4">
-                  {citasProximas.map(cita => {
-                    const estado = ESTADOS[cita.estado] || ESTADOS.pendiente;
-                    const { dia, hora } = fmtFechaHora(cita.fecha_hora);
-                    return (
-                      <div key={cita.id} className="bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] shadow-none md:shadow-xs overflow-hidden flex relative">
-                        <div className="p-5 flex-1 min-w-0">
-                          <div className="flex flex-wrap items-center justify-between gap-4 mb-3">
-                            <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${estado.bg} ${estado.border} ${estado.text}`}>
-                              {estado.icon}
-                              {estado.label}
+          <div className="lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+            {/* Columna principal: Próximas + Historial */}
+            <div className="lg:col-span-7 space-y-0 md:space-y-6">
+              {/* Próximas Citas */}
+              {citasProximas.length > 0 && (
+                <div>
+                  <p className="text-[10px] font-bold tracking-widest text-[#9BA5B0] uppercase py-2.5 md:py-0 px-4 md:px-0 bg-[#F8FAFC] md:bg-transparent border-b md:border-b-0 border-[#E2E8F0] mb-0 md:mb-3">
+                    Citas Próximas ({citasProximas.length})
+                  </p>
+                  <div className="space-y-0 md:space-y-3">
+                    {citasProximas.map(cita => {
+                      const estado = ESTADOS[cita.estado] || ESTADOS.pendiente;
+                      const { dia, hora } = fmtFechaHora(cita.fecha_hora);
+                      const isPending = cita.estado === "pendiente";
+                      const isProcessing = cancelingId === cita.id;
+                      return (
+                        <div key={cita.id} className="bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] shadow-none md:shadow-xs overflow-hidden flex relative">
+                          <div className="p-4 md:p-5 flex-1 min-w-0">
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                              <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${estado.bg} ${estado.border} ${estado.text}`}>
+                                {estado.icon}
+                                {estado.label}
+                              </div>
+
+                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#E2E8F0] bg-[#F7F9FC] text-[#6B7A8D] text-[11px] font-semibold">
+                                {cita.modalidad === "virtual" ? <Video size={12}/> : <MapPin size={12}/>}
+                                <span className="capitalize">{cita.modalidad}</span>
+                              </div>
                             </div>
-                            
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#E2E8F0] bg-[#F7F9FC] text-[#6B7A8D] text-[11px] font-semibold">
-                              {cita.modalidad === "virtual" ? <Video size={12}/> : <MapPin size={12}/>}
-                              <span className="capitalize">{cita.modalidad}</span>
-                            </div>
+
+                            <h3 className="text-base md:text-lg font-bold text-[#0B1929] capitalize tracking-tight mb-1">
+                              {dia}
+                            </h3>
+                            <p className="text-sm font-semibold text-[var(--brand-primary)] flex items-center gap-2">
+                              <Clock size={16} />
+                              {hora}
+                            </p>
+
+                            {cita.motivo_rechazo && (
+                              <div className="mt-4 p-3 bg-red-50 border border-red-100 rounded-lg text-sm text-red-700 flex gap-2 items-start">
+                                <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
+                                <p><strong className="font-semibold">Motivo de rechazo:</strong> {cita.motivo_rechazo}</p>
+                              </div>
+                            )}
+
+                            {isPending && (
+                              <div className="mt-4 pt-3.5 border-t border-[#F0F4FA] flex flex-wrap items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={isProcessing}
+                                  onClick={() => requestCancelOrReschedule(cita, { reopenModal: true })}
+                                  className="h-[38px] px-3.5 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  <RefreshCw size={13} className={isProcessing ? "animate-spin text-[var(--brand-primary)]" : "text-[var(--brand-primary)]"} />
+                                  <span>Reprogramar</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isProcessing}
+                                  onClick={() => requestCancelOrReschedule(cita, { reopenModal: false })}
+                                  className="h-[38px] px-3.5 rounded-xl border border-red-200 bg-red-50/70 hover:bg-red-100 text-red-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                                >
+                                  <X size={13} />
+                                  <span>{isProcessing ? "Cancelando..." : "Cancelar solicitud"}</span>
+                                </button>
+                              </div>
+                            )}
                           </div>
-
-                          <h3 className="text-lg font-bold text-[#0B1929] capitalize tracking-tight mb-1">
-                            {dia}
-                          </h3>
-                          <p className="text-sm font-semibold text-[var(--brand-primary)] flex items-center gap-2">
-                            <Clock size={16} />
-                            {hora}
-                          </p>
-
-                          {cita.motivo_rechazo && (
-                            <div className="mt-4 p-3 bg-red-50 border border-red-100 rounded-lg text-sm text-red-700 flex gap-2 items-start">
-                              <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
-                              <p><strong className="font-semibold">Motivo de rechazo:</strong> {cita.motivo_rechazo}</p>
-                            </div>
-                          )}
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Historial */}
-            {citasPasadas.length > 0 && (
-              <div>
-                <p className="text-[10px] font-bold tracking-widest text-[#9BA5B0] uppercase py-2.5 md:py-0 px-4 md:px-0 bg-[#F8FAFC] md:bg-transparent border-b md:border-b-0 border-[#E2E8F0] mb-0 md:mb-4">
-                  Historial de Citas
-                </p>
-                <div className="space-y-0 md:space-y-3">
+              {/* Historial */}
+              {citasPasadas.length > 0 && (
+                <div>
+                  <p className="text-[10px] font-bold tracking-widest text-[#9BA5B0] uppercase py-2.5 md:py-0 px-4 md:px-0 bg-[#F8FAFC] md:bg-transparent border-b md:border-b-0 border-[#E2E8F0] mb-0 md:mb-3">
+                    Historial de Citas ({citasPasadas.length})
+                  </p>
+                  <div className="space-y-0 md:space-y-3">
                     {citasPasadas.map(cita => {
                       const estado = ESTADOS[cita.estado] || ESTADOS.cancelada;
                       const yaCalificado = ratedCitas[cita.id];
                       return (
-                        <div key={cita.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-none md:rounded-xl border-b first:border-t md:first:border-t-0 md:border border-[#E2E8F0] p-4 shadow-none md:shadow-sm">
-                          <div className="flex-1">
-                            <p className="text-sm font-semibold text-[#0B1929] capitalize">
+                        <div key={cita.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-none md:rounded-xl border-b first:border-t md:first:border-t-0 md:border border-[#E2E8F0] p-4 shadow-none md:shadow-xs">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold text-[#0B1929] capitalize truncate">
                               {fmtFechaCorta(cita.fecha_hora)}
                             </p>
                           </div>
@@ -480,9 +588,9 @@ export function CitasCliente({ cliente }) {
                             </span>
                             {cita.estado === "completada" && (
                               yaCalificado ? (
-                                <span className="inline-flex items-center gap-1 text-sm font-bold text-amber-500 bg-amber-50 px-2 py-0.5 rounded-md ml-2 border border-amber-200"><Star size={14} className="fill-amber-500"/> {yaCalificado}.0</span>
+                                <span className="inline-flex items-center gap-1 text-sm font-bold text-amber-500 bg-amber-50 px-2 py-0.5 rounded-md ml-1 border border-amber-200"><Star size={14} className="fill-amber-500"/> {yaCalificado}.0</span>
                               ) : (
-                                <button onClick={() => setRatingModal({ open: true, citaId: cita.id, puntuacion: 5, comentario: "" })} className="text-xs font-semibold text-white bg-[var(--brand-primary)] px-3 py-1.5 rounded-lg hover:opacity-90 transition-all flex items-center gap-1 shadow-sm ml-2">
+                                <button type="button" onClick={() => setRatingModal({ open: true, citaId: cita.id, puntuacion: 5, comentario: "" })} className="h-[34px] text-xs font-semibold text-white bg-[var(--brand-primary)] px-3 rounded-lg hover:opacity-90 transition-all flex items-center gap-1 shadow-sm ml-1 cursor-pointer">
                                   <Star size={12} className="fill-white"/> Calificar
                                 </button>
                               )
@@ -491,24 +599,113 @@ export function CitasCliente({ cliente }) {
                         </div>
                       );
                     })}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {citas.length === 0 && (
-              <div className="mx-0 flex flex-col items-center justify-center py-20 text-center bg-white border-b md:border border-[#E2E8F0] rounded-none md:rounded-2xl shadow-none md:shadow-sm px-6">
-                <div className="w-16 h-16 bg-[#F0F4FA] rounded-full flex items-center justify-center mb-4">
-                  <Plus size={32} className="text-[#CBD5E1]" />
+              {citas.length === 0 && (
+                <div className="mx-0 flex flex-col items-center justify-center py-16 text-center bg-white border-b md:border border-[#E2E8F0] rounded-none md:rounded-2xl shadow-none md:shadow-xs px-6">
+                  <div className="w-16 h-16 bg-[#F0F4FA] rounded-full flex items-center justify-center mb-4">
+                    <Plus size={32} className="text-[#CBD5E1]" />
+                  </div>
+                  <h3 className="text-lg font-bold text-[#0B1929] mb-2" style={{ fontFamily: "DM Sans" }}>
+                    Sin citas agendadas
+                  </h3>
+                  <p className="text-sm text-[#6B7A8D] max-w-sm">
+                    Aún no tienes un historial de citas. Selecciona un día disponible o pulsa &ldquo;Solicitar cita&rdquo; para programar tu consulta.
+                  </p>
                 </div>
-                <h3 className="text-lg font-bold text-[#0B1929] mb-2" style={{ fontFamily: "DM Sans" }}>
-                  Sin citas agendadas
-                </h3>
-                <p className="text-sm text-[#6B7A8D] max-w-sm">
-                  Aún no tienes un historial de citas. Utiliza el botón superior para programar tu primer consulta con tu nutriólogo.
-                </p>
+              )}
+            </div>
+
+            {/* Columna derecha escritorio: Disponibilidad y acceso rápido */}
+            <aside className="hidden lg:block lg:col-span-5 lg:sticky lg:top-6 space-y-4">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-xs space-y-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
+                      Disponibilidad
+                    </p>
+                    <h2 className="text-base font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
+                      Horarios de Atención
+                    </h2>
+                  </div>
+                  <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                    disponibilidad.length > 0
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : "bg-slate-100 text-[#6B7A8D] border-slate-200"
+                  }`}>
+                    {disponibilidad.length > 0 ? "Agenda abierta" : "Sin horarios"}
+                  </span>
+                </div>
+
+                {diasDisponibles.length > 0 ? (
+                  <>
+                    <div>
+                      <p className="text-xs font-semibold text-[#6B7A8D] mb-2">Días que atiende tu especialista</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {diasDisponibles.map((d) => (
+                          <span
+                            key={d}
+                            className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] border border-[var(--brand-primary)]/20"
+                          >
+                            {DIAS_FULL[d]}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="bg-[#F8FAFC] rounded-xl p-3.5 border border-[#E2E8F0] flex items-center justify-between text-xs">
+                      <span className="text-[#6B7A8D] font-medium flex items-center gap-1.5">
+                        <Clock size={14} className="text-[var(--brand-primary)]" />
+                        Duración de consulta
+                      </span>
+                      <span className="font-bold text-[#0B1929]">{nutriologoDuracion} minutos</span>
+                    </div>
+
+                    {nextOpenDates.length > 0 && (
+                      <div>
+                        <p className="text-xs font-semibold text-[#6B7A8D] mb-2">Próximas fechas abiertas</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {nextOpenDates.slice(0, 4).map((d) => (
+                            <button
+                              key={d.iso}
+                              type="button"
+                              onClick={() => {
+                                setSelectedDate(d.iso);
+                                setExito(false);
+                                setErrorReq("");
+                                setShowModal(true);
+                              }}
+                              className="h-[42px] px-3 rounded-xl border border-[#E2E8F0] bg-white hover:border-[var(--brand-primary)] hover:bg-[#F8FAFC] text-left flex items-center justify-between transition-all cursor-pointer group"
+                            >
+                              <span className="text-xs font-bold text-[#0B1929] capitalize">
+                                {d.weekdayShort} {d.dayNum} {d.monthShort}
+                              </span>
+                              <CalendarDays size={14} className="text-[#9BA5B0] group-hover:text-[var(--brand-primary)]" />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => { setShowModal(true); setExito(false); setErrorReq(""); }}
+                      className="w-full h-[42px] rounded-xl bg-[var(--brand-primary)] text-white text-sm font-bold shadow-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <CalendarDays size={16} />
+                      <span>Elegir fecha y horario</span>
+                    </button>
+                  </>
+                ) : (
+                  <p className="text-xs text-[#6B7A8D] leading-relaxed">
+                    Tu nutriólogo todavía no tiene horarios configurados para nuevas reservas.
+                  </p>
+                )}
               </div>
-            )}
-          </>
+            </aside>
+          </div>
         )}
       </div>
 
@@ -547,6 +744,34 @@ export function CitasCliente({ cliente }) {
                 <label className="block text-xs font-bold text-[#0B1929] uppercase tracking-widest mb-2">
                   1. Selecciona la Fecha
                 </label>
+
+                {nextOpenDates.length > 0 && (
+                  <div className="mb-3">
+                    <p className="text-[11px] font-medium text-[#6B7A8D] mb-1.5">
+                      Próximos días disponibles
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {nextOpenDates.map((d) => {
+                        const active = selectedDate === d.iso;
+                        return (
+                          <button
+                            key={d.iso}
+                            type="button"
+                            onClick={() => setSelectedDate(d.iso)}
+                            className={`h-[38px] px-3 rounded-xl border text-xs font-bold capitalize transition-all cursor-pointer ${
+                              active
+                                ? "bg-[var(--brand-primary)] border-[var(--brand-primary)] text-white shadow-xs"
+                                : "bg-white border-[#E2E8F0] text-[#0B1929] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]"
+                            }`}
+                          >
+                            {d.weekdayShort} {d.dayNum} {d.monthShort}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 <input
                   type="date"
                   value={selectedDate}
@@ -554,6 +779,15 @@ export function CitasCliente({ cliente }) {
                   onChange={e => setSelectedDate(e.target.value)}
                   className="w-full bg-white border border-[#E2E8F0] rounded-xl px-4 py-3 text-sm font-semibold text-[#0B1929] focus:outline-none focus:border-[var(--brand-primary)] focus:ring-1 focus:ring-[var(--brand-primary)] transition-shadow"
                 />
+
+                {isClosedWeekday && (
+                  <div className="mt-2.5 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2">
+                    <AlertCircle size={15} className="shrink-0 mt-0.5 text-amber-600" />
+                    <span>
+                      Tu especialista no atiende los <strong>{DIAS_FULL[selectedDayNum]}</strong>. Selecciona una fecha disponible arriba.
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Selector de Horario */}
@@ -716,6 +950,17 @@ export function CitasCliente({ cliente }) {
           </div>
         </div>
       )}
+      <ConfirmModal
+        isOpen={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={confirmAction?.onConfirm}
+        title={confirmAction?.title}
+        description={confirmAction?.description}
+        confirmText={confirmAction?.confirmText || "Confirmar"}
+        cancelText="Volver"
+        danger={confirmAction?.danger ?? true}
+        icon={confirmAction?.icon || "trash"}
+      />
     </div>
   );
 }
