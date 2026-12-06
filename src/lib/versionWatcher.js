@@ -14,7 +14,7 @@ import { flushMutations } from "./supabase";
  */
 
 const CHECK_EVERY_MS = 45000;
-const IDLE_BEFORE_RELOAD_MS = 1500; // margen para que termine un guardado en curso
+const IDLE_BEFORE_RELOAD_MS = 250; // margen breve tras flush para no retener bundle obsoleto
 const RELOAD_GUARD_KEY = "flux_version_reload_at";
 
 let started = false;
@@ -81,7 +81,24 @@ const applyWhenIdle = () => {
       return;
     }
     sessionStorage.setItem(RELOAD_GUARD_KEY, String(Date.now()));
-    window.location.reload();
+    // Limpiar SW/cachés de código residuales (sin tocar sesión ni flux-media-v1) y navegar con cache-buster
+    try {
+      navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
+      if (window.caches) {
+        caches.keys().then((ks) =>
+          ks.forEach((k) => {
+            if (k !== "flux-media-v1") caches.delete(k);
+          })
+        );
+      }
+    } catch { /* ignore */ }
+    try {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set("_cb", String(Date.now()));
+      window.location.replace(nextUrl.toString());
+    } catch {
+      window.location.reload();
+    }
   };
   tick();
 };
@@ -121,5 +138,5 @@ export const initVersionWatcher = () => {
   window.addEventListener("focus", checkForNewVersion);
   window.addEventListener("online", checkForNewVersion);
   setInterval(checkForNewVersion, CHECK_EVERY_MS);
-  setTimeout(checkForNewVersion, 3000);
+  setTimeout(checkForNewVersion, 1200);
 };
