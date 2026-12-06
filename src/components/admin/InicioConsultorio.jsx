@@ -28,6 +28,7 @@ import { useStepsTracker } from "../../lib/useStepsTracker";
 import { extractCycleStepGoal } from "../../lib/steps";
 import { useBackButton } from "../../lib/backButtonHandler";
 import RoleSwitcher from "../RoleSwitcher";
+import { ActionMenu } from "../ui/ActionMenu";
 import { useBrand } from "../BrandContext";
 import { formatShortName, getInitials } from "../../utils/helpers";
 
@@ -304,7 +305,7 @@ export default function InicioConsultorio({
   return (
     <div className="flex-1 flex flex-col bg-[#F7F9FC]">
       {/* ── CABECERA CONSULTORIO (Móvil con Avatar -> Ajustes + Desktop Workspace) ── */}
-      <div className="px-4 md:px-8 pt-3.5 pb-4 md:pt-7 md:pb-6 bg-white border-b border-[#E2E8F0]">
+      <div className="px-4 md:px-8 pt-3.5 pb-4 md:pt-7 md:pb-5 bg-white flux-hairline-b">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -318,7 +319,7 @@ export default function InicioConsultorio({
                 <CachedImage
                   src={avatarUrl}
                   alt={fullName}
-                  className="w-11 h-11 md:w-12 md:h-12 rounded-2xl object-cover border border-[#E2E8F0] shadow-2xs group-hover:border-[var(--brand-primary)] transition-colors"
+                  className="w-11 h-11 md:w-12 md:h-12 rounded-2xl object-cover border border-[rgba(15,23,42,0.08)] group-hover:border-[var(--brand-primary)] transition-colors"
                   fallback={
                     <div
                       className="w-11 h-11 md:w-12 md:h-12 rounded-2xl flex items-center justify-center text-white font-bold text-sm"
@@ -330,13 +331,13 @@ export default function InicioConsultorio({
                 />
               ) : (
                 <div
-                  className="w-11 h-11 md:w-12 md:h-12 rounded-2xl flex items-center justify-center text-white font-bold text-sm shadow-2xs"
+                  className="w-11 h-11 md:w-12 md:h-12 rounded-2xl flex items-center justify-center text-white font-bold text-sm"
                   style={{ background: "var(--brand-primary)" }}
                 >
                   {getInitials(fullName)}
                 </div>
               )}
-              <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border border-[#E2E8F0] shadow-xs flex items-center justify-center text-[#0B1929] group-hover:text-[var(--brand-primary)]">
+              <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border border-[rgba(15,23,42,0.1)] shadow-xs flex items-center justify-center text-[#0B1929] group-hover:text-[var(--brand-primary)]">
                 {hasMultipleRoles ? <ArrowLeftRight size={10} /> : <Settings size={10} />}
               </span>
             </button>
@@ -349,7 +350,7 @@ export default function InicioConsultorio({
                 Hola, {firstName}
               </h1>
               <p className="text-xs text-[#6B7A8D] truncate">
-                {clinicTitle} • {role === "nutriologo_estudiante" ? "Plan Estudiante" : "Consultorio"}
+                {clinicTitle} · {role === "nutriologo_estudiante" ? "Plan Estudiante" : "Consultorio"}
               </p>
             </div>
           </div>
@@ -359,7 +360,7 @@ export default function InicioConsultorio({
               <button
                 type="button"
                 onClick={() => setShowRoleModal(true)}
-                className="h-[38px] md:h-[42px] px-3 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-[38px] md:h-[42px] px-3 rounded-xl bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="Cambiar entre tus perfiles"
               >
                 <ArrowLeftRight size={14} className="text-[var(--brand-primary)]" />
@@ -370,7 +371,7 @@ export default function InicioConsultorio({
             <button
               type="button"
               onClick={() => onNewClient?.()}
-              className="h-[38px] md:h-[42px] px-3 sm:px-4 rounded-xl bg-[var(--brand-primary)] text-white text-xs sm:text-sm font-bold shadow-sm hover:opacity-90 transition-opacity flex items-center gap-1.5 cursor-pointer"
+              className="h-[38px] md:h-[42px] px-3.5 sm:px-4 rounded-xl bg-[var(--brand-primary)] text-white text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity flex items-center gap-1.5 cursor-pointer"
             >
               <Plus size={16} strokeWidth={2.5} />
               <span className="hidden sm:inline">Nuevo Paciente</span>
@@ -408,7 +409,7 @@ export default function InicioConsultorio({
               key={tile.id}
               type="button"
               onClick={tile.onClick}
-              className="bg-white border border-[#E2E8F0] hover:border-[var(--brand-primary)]/40 rounded-2xl p-3.5 md:p-4 text-left flex items-center gap-3 shadow-2xs hover:shadow-sm transition-all cursor-pointer group min-h-[64px]"
+              className="flux-card hover:border-[var(--brand-primary)]/35 rounded-2xl p-3.5 md:p-4 text-left flex items-center gap-3 transition-all cursor-pointer group min-h-[64px]"
             >
               <div className={`w-10 h-10 rounded-xl ${tile.tint} flex items-center justify-center shrink-0`}>
                 {tile.icon}
@@ -428,8 +429,8 @@ export default function InicioConsultorio({
           {/* Columna Izquierda: Citas de Hoy / Pendientes + Pacientes en Atención */}
           <div className="lg:col-span-7 space-y-4 md:space-y-6">
             {/* Bloque Agenda de Hoy y Solicitudes */}
-            <section className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
-              <div className="px-4 md:px-5 py-3.5 border-b border-[#F0F4FA] flex items-center justify-between gap-2">
+            <section className="flux-card rounded-2xl overflow-hidden">
+              <div className="px-4 md:px-5 py-3.5 flux-hairline-b flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <div className="w-8 h-8 rounded-xl bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                     <CalendarDays size={16} />
@@ -650,37 +651,41 @@ export default function InicioConsultorio({
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                          {waUrl ? (
+                          {waUrl && (
                             <a
                               href={waUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="h-[36px] px-3 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors"
+                              className="h-[36px] px-3 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white text-xs font-bold flex items-center gap-1.5 transition-colors"
                               title="Enviar mensaje por WhatsApp"
                             >
                               <MessageCircle size={13} className="fill-white shrink-0" />
                               <span className="hidden sm:inline">WhatsApp</span>
                             </a>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => onSelectClient?.(c)}
-                              className="h-[36px] px-3 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-bold text-[#0B1929] cursor-pointer"
-                            >
-                              Abrir
-                            </button>
                           )}
 
-                          {c.telefono && onOpenWaSheet && (
-                            <button
-                              type="button"
-                              onClick={() => onOpenWaSheet(c)}
-                              className="w-[36px] h-[36px] rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#6B7A8D] hover:text-[#0B1929] flex items-center justify-center text-xs font-bold cursor-pointer"
-                              title="Más plantillas WhatsApp"
-                            >
-                              ⋯
-                            </button>
-                          )}
+                          <ActionMenu
+                            title={shortName}
+                            size="md"
+                            variant="subtle"
+                            isActive={isActive}
+                            buttonLabel={`Acciones para ${shortName}`}
+                            items={[
+                              {
+                                id: "open",
+                                label: "Abrir expediente y plan",
+                                icon: <Users size={15} />,
+                                onClick: () => onSelectClient?.(c),
+                              },
+                              {
+                                id: "templates",
+                                label: "Ver plantillas WhatsApp",
+                                icon: <MessageCircle size={15} />,
+                                hidden: !c.telefono || !onOpenWaSheet,
+                                onClick: () => onOpenWaSheet?.(c),
+                              },
+                            ]}
+                          />
                         </div>
                       </div>
                     );
@@ -690,62 +695,65 @@ export default function InicioConsultorio({
             </section>
           </div>
 
-          {/* Columna Derecha: Pulso del Consultorio + Puente Mi Entreno Personal */}
+          {/* Columna Derecha: Tarjeta Focal de Cartera (Von Restorff) + Puente Mi Entreno Personal */}
           <div className="lg:col-span-5 space-y-4 md:space-y-6">
-            {/* Pulso del Consultorio */}
-            <section className="bg-white rounded-2xl border border-[#E2E8F0] p-4 md:p-5 shadow-2xs space-y-3.5">
+            {/* Tarjeta Focal Única: Pulso del Consultorio */}
+            <section className="flux-focal-card rounded-2xl p-5 space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm md:text-base font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
-                  Resumen de Cartera
-                </h2>
-                <span className="text-[11px] font-mono text-[#6B7A8D]">{clientes.length} total</span>
+                <div>
+                  <p className="text-[10px] font-mono uppercase tracking-widest text-white/55">Consultorio hoy</p>
+                  <h2 className="text-base font-bold text-white" style={{ fontFamily: "DM Sans" }}>
+                    Resumen de Cartera
+                  </h2>
+                </div>
+                <span className="text-xs flux-num text-white/70">{clientes.length} total</span>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => onNavigateTab?.("clientes", { filtro: "todos" })}
-                  className="bg-[#F8FAFC] hover:bg-[#F0F4FA] border border-[#E2E8F0] rounded-xl p-3 text-left transition-colors cursor-pointer"
+                  className="bg-white/[0.07] hover:bg-white/[0.12] rounded-xl p-3 text-left transition-colors cursor-pointer"
                 >
-                  <p className="text-[11px] font-semibold text-[#6B7A8D]">Activos</p>
-                  <p className="text-xl font-bold font-mono text-[#0B1929] mt-0.5">{metricsAndQueue.activeCount}</p>
+                  <p className="text-[11px] font-medium text-white/65">Activos</p>
+                  <p className="text-2xl font-bold flux-num text-white mt-0.5">{metricsAndQueue.activeCount}</p>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onNavigateTab?.("clientes", { filtro: "al_dia" })}
-                  className="bg-emerald-50/70 hover:bg-emerald-50 border border-emerald-200/80 rounded-xl p-3 text-left transition-colors cursor-pointer"
+                  className="bg-white/[0.07] hover:bg-white/[0.12] rounded-xl p-3 text-left transition-colors cursor-pointer"
                 >
-                  <p className="text-[11px] font-semibold text-emerald-700">Al día</p>
-                  <p className="text-xl font-bold font-mono text-emerald-800 mt-0.5">{metricsAndQueue.alDiaCount}</p>
+                  <p className="text-[11px] font-medium text-emerald-300">Al día</p>
+                  <p className="text-2xl font-bold flux-num text-emerald-300 mt-0.5">{metricsAndQueue.alDiaCount}</p>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onNavigateTab?.("clientes", { filtro: "inactivos" })}
-                  className="bg-rose-50/70 hover:bg-rose-50 border border-rose-200/80 rounded-xl p-3 text-left transition-colors cursor-pointer"
+                  className="bg-white/[0.07] hover:bg-white/[0.12] rounded-xl p-3 text-left transition-colors cursor-pointer"
                 >
-                  <p className="text-[11px] font-semibold text-rose-700 flex items-center gap-1">
+                  <p className="text-[11px] font-medium text-rose-300 flex items-center gap-1">
                     <AlertCircle size={12} /> Inactivos ≥5d
                   </p>
-                  <p className="text-xl font-bold font-mono text-rose-700 mt-0.5">{metricsAndQueue.inactivosCount}</p>
+                  <p className="text-2xl font-bold flux-num text-rose-300 mt-0.5">{metricsAndQueue.inactivosCount}</p>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onNavigateTab?.("clientes", { filtro: "venciendo" })}
-                  className="bg-amber-50/70 hover:bg-amber-50 border border-amber-200/80 rounded-xl p-3 text-left transition-colors cursor-pointer"
+                  className="bg-white/[0.07] hover:bg-white/[0.12] rounded-xl p-3 text-left transition-colors cursor-pointer"
                 >
-                  <p className="text-[11px] font-semibold text-amber-800 flex items-center gap-1">
+                  <p className="text-[11px] font-medium text-amber-300 flex items-center gap-1">
                     <Clock size={12} /> Por vencer ≤3d
                   </p>
-                  <p className="text-xl font-bold font-mono text-amber-800 mt-0.5">{metricsAndQueue.venciendoCount}</p>
+                  <p className="text-2xl font-bold flux-num text-amber-300 mt-0.5">{metricsAndQueue.venciendoCount}</p>
                 </button>
               </div>
             </section>
 
             {/* Bloque Mi Entreno Personal (Puente a autocuidado) */}
-            <section className="bg-white rounded-2xl border border-[#E2E8F0] p-4 md:p-5 shadow-2xs space-y-4">
+            <section className="flux-card rounded-2xl p-4 md:p-5 space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">

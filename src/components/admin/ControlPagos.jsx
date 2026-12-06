@@ -18,6 +18,7 @@ import {
 import { ListSkeleton } from "../ui/Skeleton";
 import { CustomSelect } from "../ui/CustomSelect";
 import { ConfirmModal } from "../ui/ConfirmModal";
+import { ActionMenu } from "../ui/ActionMenu";
 import { useBackButton } from "../../lib/backButtonHandler";
 import { isNativePlayApp } from "../../lib/playBilling";
 
@@ -798,32 +799,37 @@ export default function ControlPagos({ setMsg, onOpenSpeiSettings = null }) {
                                   </div>
                                 </td>
                                 <td className="py-3.5 px-5 text-center">
-                                  <div className="flex items-center justify-center gap-1.5">
-                                    <button
-                                      onClick={(e) => { e.stopPropagation(); setModalImg(r.comprobante_url); }}
-                                      className="p-2 text-blue-600 hover:bg-blue-50 rounded-xl transition-colors cursor-pointer"
-                                      title="Ampliar comprobante"
-                                    >
-                                      <Eye size={17} />
-                                    </button>
-                                    {r.estado === "pendiente" && (
-                                      <>
-                                        <button
-                                          onClick={(e) => { e.stopPropagation(); requestEstadoConfirm(r, "aprobado"); }}
-                                          className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors cursor-pointer"
-                                          title="Aprobar pago"
-                                        >
-                                          <CheckCircle2 size={17} />
-                                        </button>
-                                        <button
-                                          onClick={(e) => { e.stopPropagation(); requestEstadoConfirm(r, "rechazado"); }}
-                                          className="p-2 text-red-600 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
-                                          title="Rechazar pago"
-                                        >
-                                          <XCircle size={17} />
-                                        </button>
-                                      </>
-                                    )}
+                                  <div className="flex items-center justify-center">
+                                    <ActionMenu
+                                      title={nutri?.nombre || "Recibo SPEI"}
+                                      size="sm"
+                                      variant="ghost"
+                                      buttonLabel="Acciones del recibo"
+                                      items={[
+                                        {
+                                          id: "view",
+                                          label: "Ampliar comprobante",
+                                          icon: <Eye size={15} />,
+                                          hidden: !r.comprobante_url,
+                                          onClick: () => setModalImg(r.comprobante_url),
+                                        },
+                                        {
+                                          id: "approve",
+                                          label: "Aprobar pago",
+                                          icon: <CheckCircle2 size={15} />,
+                                          hidden: r.estado !== "pendiente",
+                                          onClick: () => requestEstadoConfirm(r, "aprobado"),
+                                        },
+                                        {
+                                          id: "reject",
+                                          label: "Rechazar pago",
+                                          icon: <XCircle size={15} />,
+                                          danger: true,
+                                          hidden: r.estado !== "pendiente",
+                                          onClick: () => requestEstadoConfirm(r, "rechazado"),
+                                        },
+                                      ]}
+                                    />
                                   </div>
                                 </td>
                               </tr>
@@ -878,28 +884,38 @@ export default function ControlPagos({ setMsg, onOpenSpeiSettings = null }) {
                             </div>
                           </div>
 
-                          <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100 mt-1">
-                            <button
-                              onClick={() => setModalImg(r.comprobante_url)}
-                              className="px-3 py-1.5 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
-                            >
-                              <Eye size={14} /> Ver Comprobante
-                            </button>
+                          <div className="flex items-center justify-end gap-2 pt-2 flux-hairline-t mt-1">
+                            {r.comprobante_url && (
+                              <button
+                                type="button"
+                                onClick={() => setModalImg(r.comprobante_url)}
+                                className="flex-1 h-9 px-3 text-xs font-semibold text-[#0B1929] bg-[#F3F6FA] hover:bg-[#E8EEF6] rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                              >
+                                <Eye size={14} className="text-[var(--brand-primary)]" /> Ver Comprobante
+                              </button>
+                            )}
                             {r.estado === "pendiente" && (
-                              <>
-                                <button
-                                  onClick={() => requestEstadoConfirm(r, "aprobado")}
-                                  className="px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
-                                >
-                                  <CheckCircle2 size={14} /> Aprobar
-                                </button>
-                                <button
-                                  onClick={() => requestEstadoConfirm(r, "rechazado")}
-                                  className="px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
-                                >
-                                  <XCircle size={14} /> Rechazar
-                                </button>
-                              </>
+                              <ActionMenu
+                                title={nutri?.nombre || "Recibo SPEI"}
+                                size="md"
+                                variant="subtle"
+                                buttonLabel="Validar recibo"
+                                items={[
+                                  {
+                                    id: "approve",
+                                    label: "Aprobar pago",
+                                    icon: <CheckCircle2 size={15} />,
+                                    onClick: () => requestEstadoConfirm(r, "aprobado"),
+                                  },
+                                  {
+                                    id: "reject",
+                                    label: "Rechazar pago",
+                                    icon: <XCircle size={15} />,
+                                    danger: true,
+                                    onClick: () => requestEstadoConfirm(r, "rechazado"),
+                                  },
+                                ]}
+                              />
                             )}
                           </div>
                         </div>
@@ -1100,34 +1116,37 @@ export default function ControlPagos({ setMsg, onOpenSpeiSettings = null }) {
                                   </div>
                                 </td>
                                 <td className="py-3.5 px-5 text-center">
-                                  <div className="flex items-center justify-center gap-1.5">
-                                    {r.comprobante_url && (
-                                      <button
-                                        onClick={(e) => { e.stopPropagation(); setModalImg(r.comprobante_url); }}
-                                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-xl transition-colors cursor-pointer"
-                                        title="Ampliar comprobante"
-                                      >
-                                        <Eye size={17} />
-                                      </button>
-                                    )}
-                                    {r.estado === "pendiente" && (
-                                      <>
-                                        <button
-                                          onClick={(e) => { e.stopPropagation(); requestEstadoCivilConfirm(r, "aprobado"); }}
-                                          className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors cursor-pointer"
-                                          title="Aprobar pago"
-                                        >
-                                          <CheckCircle2 size={17} />
-                                        </button>
-                                        <button
-                                          onClick={(e) => { e.stopPropagation(); requestEstadoCivilConfirm(r, "rechazado"); }}
-                                          className="p-2 text-red-600 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
-                                          title="Rechazar pago"
-                                        >
-                                          <XCircle size={17} />
-                                        </button>
-                                      </>
-                                    )}
+                                  <div className="flex items-center justify-center">
+                                    <ActionMenu
+                                      title={cli?.nombre || "Recibo Atleta"}
+                                      size="sm"
+                                      variant="ghost"
+                                      buttonLabel="Acciones del recibo"
+                                      items={[
+                                        {
+                                          id: "view",
+                                          label: "Ampliar comprobante",
+                                          icon: <Eye size={15} />,
+                                          hidden: !r.comprobante_url,
+                                          onClick: () => setModalImg(r.comprobante_url),
+                                        },
+                                        {
+                                          id: "approve",
+                                          label: "Aprobar pago",
+                                          icon: <CheckCircle2 size={15} />,
+                                          hidden: r.estado !== "pendiente",
+                                          onClick: () => requestEstadoCivilConfirm(r, "aprobado"),
+                                        },
+                                        {
+                                          id: "reject",
+                                          label: "Rechazar pago",
+                                          icon: <XCircle size={15} />,
+                                          danger: true,
+                                          hidden: r.estado !== "pendiente",
+                                          onClick: () => requestEstadoCivilConfirm(r, "rechazado"),
+                                        },
+                                      ]}
+                                    />
                                   </div>
                                 </td>
                               </tr>
@@ -1180,30 +1199,38 @@ export default function ControlPagos({ setMsg, onOpenSpeiSettings = null }) {
                             </div>
                           </div>
 
-                          <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100 mt-1">
+                          <div className="flex items-center justify-end gap-2 pt-2 flux-hairline-t mt-1">
                             {r.comprobante_url && (
                               <button
+                                type="button"
                                 onClick={() => setModalImg(r.comprobante_url)}
-                                className="px-3 py-1.5 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                                className="flex-1 h-9 px-3 text-xs font-semibold text-[#0B1929] bg-[#F3F6FA] hover:bg-[#E8EEF6] rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                               >
-                                <Eye size={14} /> Ver Comprobante
+                                <Eye size={14} className="text-[var(--brand-primary)]" /> Ver Comprobante
                               </button>
                             )}
                             {r.estado === "pendiente" && (
-                              <>
-                                <button
-                                  onClick={() => requestEstadoCivilConfirm(r, "aprobado")}
-                                  className="px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
-                                >
-                                  <CheckCircle2 size={14} /> Aprobar
-                                </button>
-                                <button
-                                  onClick={() => requestEstadoCivilConfirm(r, "rechazado")}
-                                  className="px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
-                                >
-                                  <XCircle size={14} /> Rechazar
-                                </button>
-                              </>
+                              <ActionMenu
+                                title={cli?.nombre || "Recibo Atleta"}
+                                size="md"
+                                variant="subtle"
+                                buttonLabel="Validar recibo"
+                                items={[
+                                  {
+                                    id: "approve",
+                                    label: "Aprobar pago",
+                                    icon: <CheckCircle2 size={15} />,
+                                    onClick: () => requestEstadoCivilConfirm(r, "aprobado"),
+                                  },
+                                  {
+                                    id: "reject",
+                                    label: "Rechazar pago",
+                                    icon: <XCircle size={15} />,
+                                    danger: true,
+                                    onClick: () => requestEstadoCivilConfirm(r, "rechazado"),
+                                  },
+                                ]}
+                              />
                             )}
                           </div>
                         </div>

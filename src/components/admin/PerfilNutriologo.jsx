@@ -360,8 +360,8 @@ export default function PerfilNutriologo({
 
   return (
     <div className="w-full flex-1 flex flex-col bg-[#F7F9FC]">
-      {/* Header estandarizado */}
-      <div className="px-4 md:px-8 py-3.5 md:pt-8 md:pb-6 bg-white border-b border-[#E2E8F0]">
+      {/* Header estandarizado Minimal-Editorial */}
+      <div className="px-4 md:px-8 py-3.5 md:pt-7 md:pb-5 bg-white flux-hairline-b">
         <div className="max-w-5xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-3">
           <div>
             {typeof onBack === "function" && !isLocked && (

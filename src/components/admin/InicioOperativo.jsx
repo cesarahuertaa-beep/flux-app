@@ -34,6 +34,7 @@ import { extractCycleStepGoal } from "../../lib/steps";
 import { useBackButton } from "../../lib/backButtonHandler";
 import { isNativePlayApp } from "../../lib/playBilling";
 import RoleSwitcher from "../RoleSwitcher";
+import { ActionMenu } from "../ui/ActionMenu";
 import { useBrand } from "../BrandContext";
 import { formatShortName, getInitials } from "../../utils/helpers";
 
@@ -416,7 +417,7 @@ export default function InicioOperativo({
   return (
     <div className="flex-1 flex flex-col bg-[#F7F9FC]">
       {/* ── CABECERA OPERATIVA (Avatar -> Ajustes + Switcher + CTA) ── */}
-      <div className="px-4 md:px-8 pt-3.5 pb-4 md:pt-7 md:pb-6 bg-white border-b border-[#E2E8F0]">
+      <div className="px-4 md:px-8 pt-3.5 pb-4 md:pt-7 md:pb-5 bg-white flux-hairline-b">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -430,7 +431,7 @@ export default function InicioOperativo({
                 <CachedImage
                   src={avatarUrl}
                   alt={fullName}
-                  className="w-11 h-11 md:w-12 md:h-12 rounded-2xl object-cover border border-[#E2E8F0] shadow-2xs group-hover:border-[var(--brand-primary)] transition-colors"
+                  className="w-11 h-11 md:w-12 md:h-12 rounded-2xl object-cover border border-[rgba(15,23,42,0.08)] group-hover:border-[var(--brand-primary)] transition-colors"
                   fallback={
                     <div
                       className="w-11 h-11 md:w-12 md:h-12 rounded-2xl flex items-center justify-center text-white font-bold text-sm"
@@ -442,13 +443,13 @@ export default function InicioOperativo({
                 />
               ) : (
                 <div
-                  className="w-11 h-11 md:w-12 md:h-12 rounded-2xl flex items-center justify-center text-white font-bold text-sm shadow-2xs"
+                  className="w-11 h-11 md:w-12 md:h-12 rounded-2xl flex items-center justify-center text-white font-bold text-sm"
                   style={{ background: "var(--brand-primary)" }}
                 >
                   {getInitials(fullName)}
                 </div>
               )}
-              <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border border-[#E2E8F0] shadow-xs flex items-center justify-center text-[#0B1929] group-hover:text-[var(--brand-primary)]">
+              <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border border-[rgba(15,23,42,0.1)] shadow-xs flex items-center justify-center text-[#0B1929] group-hover:text-[var(--brand-primary)]">
                 {hasMultipleRoles ? <ArrowLeftRight size={10} /> : <Settings size={10} />}
               </span>
             </button>
@@ -469,7 +470,7 @@ export default function InicioOperativo({
               <button
                 type="button"
                 onClick={() => setShowRoleModal(true)}
-                className="h-[38px] md:h-[42px] px-3 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-[38px] md:h-[42px] px-3 rounded-xl bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="Cambiar de perfil"
               >
                 <ArrowLeftRight size={14} className="text-[var(--brand-primary)]" />
@@ -481,7 +482,7 @@ export default function InicioOperativo({
               <button
                 type="button"
                 onClick={() => onNewClient?.()}
-                className="h-[38px] md:h-[42px] px-3 sm:px-4 rounded-xl bg-[var(--brand-primary)] text-white text-xs sm:text-sm font-bold shadow-sm hover:opacity-90 transition-opacity flex items-center gap-1.5 cursor-pointer"
+                className="h-[38px] md:h-[42px] px-3.5 sm:px-4 rounded-xl bg-[var(--brand-primary)] text-white text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus size={16} strokeWidth={2.5} />
                 <span className="hidden sm:inline">Nuevo Paciente</span>
@@ -501,7 +502,7 @@ export default function InicioOperativo({
               key={tile.id}
               type="button"
               onClick={tile.onClick}
-              className="bg-white border border-[#E2E8F0] hover:border-[var(--brand-primary)]/40 rounded-2xl p-3.5 md:p-4 text-left flex items-center gap-3 shadow-2xs hover:shadow-sm transition-all cursor-pointer group min-h-[64px]"
+              className="flux-card hover:border-[var(--brand-primary)]/35 rounded-2xl p-3.5 md:p-4 text-left flex items-center gap-3 transition-all cursor-pointer group min-h-[64px]"
             >
               <div className={`w-10 h-10 rounded-xl ${tile.tint} flex items-center justify-center shrink-0`}>
                 {tile.icon}
@@ -522,8 +523,8 @@ export default function InicioOperativo({
           <div className="lg:col-span-7 space-y-4 md:space-y-6">
             {/* VISTA SUPERADMIN / STAFF: Recibos SPEI y Solicitudes Profesionales */}
             {!isRecepcion && canPagos && (
-              <section className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
-                <div className="px-4 md:px-5 py-3.5 border-b border-[#F0F4FA] flex items-center justify-between gap-2">
+              <section className="flux-card rounded-2xl overflow-hidden">
+                <div className="px-4 md:px-5 py-3.5 flux-hairline-b flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
                       <Banknote size={16} />
@@ -651,8 +652,8 @@ export default function InicioOperativo({
             {/* VISTA ADMINISTRATIVO: Recepción (Citas de hoy + WhatsApp de Seguimiento) */}
             {isRecepcion && (
               <>
-                <section className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
-                  <div className="px-4 md:px-5 py-3.5 border-b border-[#F0F4FA] flex items-center justify-between gap-2">
+                <section className="flux-card rounded-2xl overflow-hidden">
+                  <div className="px-4 md:px-5 py-3.5 flux-hairline-b flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <div className="w-8 h-8 rounded-xl bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                         <CalendarDays size={16} />
@@ -728,8 +729,8 @@ export default function InicioOperativo({
                   )}
                 </section>
 
-                <section className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
-                  <div className="px-4 md:px-5 py-3.5 border-b border-[#F0F4FA] flex items-center justify-between gap-2">
+                <section className="flux-card rounded-2xl overflow-hidden">
+                  <div className="px-4 md:px-5 py-3.5 flux-hairline-b flex items-center justify-between gap-2">
                     <h2 className="text-sm md:text-base font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
                       Seguimiento de Pacientes
                     </h2>
@@ -773,20 +774,34 @@ export default function InicioOperativo({
                                   href={waUrl}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="h-[34px] px-3 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white text-xs font-bold flex items-center gap-1"
+                                  className="h-[36px] px-3 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white text-xs font-bold flex items-center gap-1"
                                 >
                                   <MessageCircle size={12} className="fill-white" />
-                                  <span>WhatsApp</span>
+                                  <span className="hidden sm:inline">WhatsApp</span>
                                 </a>
                               )}
                               {c.telefono && onOpenWaSheet && (
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenWaSheet(c)}
-                                  className="w-[34px] h-[34px] rounded-xl border border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929] flex items-center justify-center text-xs font-bold cursor-pointer"
-                                >
-                                  ⋯
-                                </button>
+                                <ActionMenu
+                                  title={shortName}
+                                  size="md"
+                                  variant="subtle"
+                                  isActive={isActive}
+                                  buttonLabel={`Opciones de WhatsApp para ${shortName}`}
+                                  items={[
+                                    {
+                                      id: "wa_templates",
+                                      label: "Ver plantillas WhatsApp",
+                                      icon: <MessageCircle size={15} />,
+                                      onClick: () => onOpenWaSheet(c),
+                                    },
+                                    {
+                                      id: "dir",
+                                      label: "Ver en Pacientes",
+                                      icon: <Users size={15} />,
+                                      onClick: () => onNavigateTab?.("clientes", { filtro: "todos" }),
+                                    },
+                                  ]}
+                                />
                               )}
                             </div>
                           </div>
@@ -820,57 +835,62 @@ export default function InicioOperativo({
             )}
           </div>
 
-          {/* Columna Derecha: Métricas, Comisiones o Mi Entreno Personal */}
+          {/* Columna Derecha: Tarjeta Focal de Plataforma (Von Restorff), Comisiones y Personal */}
           <div className="lg:col-span-5 space-y-4 md:space-y-6">
-            {/* Tarjeta Métricas Cartera */}
+            {/* Tarjeta Focal Única: Pulso de Plataforma / Pacientes */}
             {canClientes && (
-              <section className="bg-white rounded-2xl border border-[#E2E8F0] p-4 md:p-5 shadow-2xs space-y-3.5">
+              <section className="flux-focal-card rounded-2xl p-5 space-y-4">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm md:text-base font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
-                    Resumen de {isRecepcion ? "Pacientes" : "Plataforma"}
-                  </h2>
-                  <span className="text-[11px] font-mono text-[#6B7A8D]">{clientes.length} total</span>
+                  <div>
+                    <p className="text-[10px] font-mono uppercase tracking-widest text-white/55">
+                      {isRecepcion ? "Recepción hoy" : "Centro de mando"}
+                    </p>
+                    <h2 className="text-base font-bold text-white" style={{ fontFamily: "DM Sans" }}>
+                      Resumen de {isRecepcion ? "Pacientes" : "Plataforma"}
+                    </h2>
+                  </div>
+                  <span className="text-xs flux-num text-white/70">{clientes.length} total</span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => onNavigateTab?.("clientes", { filtro: "todos" })}
-                    className="bg-[#F8FAFC] hover:bg-[#F0F4FA] border border-[#E2E8F0] rounded-xl p-3 text-left transition-colors cursor-pointer"
+                    className="bg-white/[0.07] hover:bg-white/[0.12] rounded-xl p-3 text-left transition-colors cursor-pointer"
                   >
-                    <p className="text-[11px] font-semibold text-[#6B7A8D]">Activos</p>
-                    <p className="text-xl font-bold font-mono text-[#0B1929] mt-0.5">{retentionSummary.activeCount}</p>
+                    <p className="text-[11px] font-medium text-white/65">Activos</p>
+                    <p className="text-2xl font-bold flux-num text-white mt-0.5">{retentionSummary.activeCount}</p>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => onNavigateTab?.("clientes", { filtro: "al_dia" })}
-                    className="bg-emerald-50/70 hover:bg-emerald-50 border border-emerald-200/80 rounded-xl p-3 text-left transition-colors cursor-pointer"
+                    className="bg-white/[0.07] hover:bg-white/[0.12] rounded-xl p-3 text-left transition-colors cursor-pointer"
                   >
-                    <p className="text-[11px] font-semibold text-emerald-700">Al día</p>
-                    <p className="text-xl font-bold font-mono text-emerald-800 mt-0.5">{retentionSummary.alDiaCount}</p>
+                    <p className="text-[11px] font-medium text-emerald-300">Al día</p>
+                    <p className="text-2xl font-bold flux-num text-emerald-300 mt-0.5">{retentionSummary.alDiaCount}</p>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => onNavigateTab?.("clientes", { filtro: "inactivos" })}
-                    className="bg-rose-50/70 hover:bg-rose-50 border border-rose-200/80 rounded-xl p-3 text-left transition-colors cursor-pointer"
+                    className="bg-white/[0.07] hover:bg-white/[0.12] rounded-xl p-3 text-left transition-colors cursor-pointer"
                   >
-                    <p className="text-[11px] font-semibold text-rose-700 flex items-center gap-1">
+                    <p className="text-[11px] font-medium text-rose-300 flex items-center gap-1">
                       <AlertCircle size={12} /> Inactivos ≥5d
                     </p>
-                    <p className="text-xl font-bold font-mono text-rose-700 mt-0.5">{retentionSummary.inactivosCount}</p>
+                    <p className="text-2xl font-bold flux-num text-rose-300 mt-0.5">{retentionSummary.inactivosCount}</p>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => onNavigateTab?.("clientes", { filtro: "venciendo" })}
-                    className="bg-amber-50/70 hover:bg-amber-50 border border-amber-200/80 rounded-xl p-3 text-left transition-colors cursor-pointer"
+                    className="bg-white/[0.07] hover:bg-white/[0.12] rounded-xl p-3 text-left transition-colors cursor-pointer"
                   >
-                    <p className="text-[11px] font-semibold text-amber-800 flex items-center gap-1">
+                    <p className="text-[11px] font-medium text-amber-300 flex items-center gap-1">
                       <Clock size={12} /> Por vencer ≤3d
                     </p>
-                    <p className="text-xl font-bold font-mono text-amber-800 mt-0.5">{retentionSummary.venciendoCount}</p>
+                    <p className="text-2xl font-bold flux-num text-amber-300 mt-0.5">{retentionSummary.venciendoCount}</p>
                   </button>
                 </div>
 
@@ -878,10 +898,10 @@ export default function InicioOperativo({
                   <button
                     type="button"
                     onClick={() => onOpenAjustes?.("cuenta")}
-                    className="w-full h-[38px] px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-white text-xs font-bold text-[#0B1929] flex items-center justify-between transition-colors cursor-pointer"
+                    className="w-full h-[40px] px-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white flex items-center justify-between transition-colors cursor-pointer"
                   >
                     <span>Configuración SPEI y Datos de Plataforma</span>
-                    <ChevronRight size={14} className="text-[#6B7A8D]" />
+                    <ChevronRight size={14} className="text-white/70" />
                   </button>
                 )}
               </section>
@@ -891,7 +911,7 @@ export default function InicioOperativo({
             {(isAdminStaff || isRecepcion) && (
               <section
                 onClick={() => onOpenAjustes?.("comisiones")}
-                className="bg-white hover:border-[var(--brand-primary)]/40 rounded-2xl border border-[#E2E8F0] p-4 md:p-5 shadow-2xs cursor-pointer transition-all flex items-center justify-between gap-3"
+                className="flux-card hover:border-[var(--brand-primary)]/35 rounded-2xl p-4 md:p-5 cursor-pointer transition-all flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
@@ -910,7 +930,7 @@ export default function InicioOperativo({
 
             {/* Bloque Personal (Superadmin & Staff autorizado) */}
             {!isRecepcion && (canMiPlan || canNutriPersonal || canEntrenoPersonal || canProgresoPersonal) && (
-              <section className="bg-white rounded-2xl border border-[#E2E8F0] p-4 md:p-5 shadow-2xs space-y-3.5">
+              <section className="flux-card rounded-2xl p-4 md:p-5 space-y-3.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">

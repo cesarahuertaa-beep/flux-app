@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { CheckCircle2, XCircle, FileText, Trash2, RotateCcw, Search, X, MapPin, Clock, MessageCircle } from "lucide-react";
 import { dbPeek, dbGet, dbGetFresh, dbPatch, dbDel, authInvite, authResetPassword, invalidateCache } from "../../lib/supabase";
 import { ConfirmModal } from "../ui/ConfirmModal";
+import { ActionMenu } from "../ui/ActionMenu";
 import { ListSkeleton } from "../ui/Skeleton";
 import { checkAndCleanOrphanedEmail } from "../../lib/authRoles";
 import { getInitials } from "../../utils/helpers";
@@ -315,10 +316,10 @@ export default function Aprobaciones({ setMsg, approverName = "" }) {
                       isSelected ? "md:border-[var(--brand-primary)] md:ring-2 md:ring-[var(--brand-primary)]/15" : "md:border-[#E2E8F0]"
                     }`}
                   >
-                    {/* Encabezado de la solicitud con avatar de iniciales y badges homologados */}
+                    {/* Encabezado de la solicitud con avatar de iniciales y metadatos limpios */}
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3 min-w-0 flex-1">
-                        <div className="w-11 h-11 rounded-xl bg-[#F0F4FA] border border-[#E2E8F0] flex items-center justify-center font-bold text-sm text-[var(--brand-primary)] shrink-0">
+                        <div className="w-11 h-11 rounded-xl bg-[#F3F6FA] flex items-center justify-center font-bold text-sm text-[var(--brand-primary)] shrink-0">
                           {getInitials(s.nombre || "S")}
                         </div>
                         <div className="min-w-0 flex-1">
@@ -326,38 +327,24 @@ export default function Aprobaciones({ setMsg, approverName = "" }) {
                             {s.nombre || "Sin nombre"}
                           </h3>
                           <p className="text-xs md:text-sm text-[#6B7A8D] truncate mt-0.5">{s.email}</p>
-                          <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
-                            <span
-                              className={`text-[10px] font-bold tracking-wide px-2 py-0.5 rounded uppercase border ${
-                                isTitular
-                                  ? "bg-blue-50 text-blue-700 border-blue-200"
-                                  : "bg-purple-50 text-purple-700 border-purple-200"
-                              }`}
-                            >
+                          <div className="flex items-center gap-2 flex-wrap mt-1 text-[11px] text-[#6B7A8D]">
+                            <span className={`font-bold ${isTitular ? "text-blue-700" : "text-purple-700"}`}>
                               {isTitular ? "Titular" : "Estudiante"}
                             </span>
                             {s.estado === "rechazada" && (
-                              <span className="text-[10px] font-bold tracking-wide px-2 py-0.5 rounded bg-red-50 text-red-600 border border-red-200 uppercase">
-                                Rechazada
-                              </span>
+                              <>
+                                <span className="text-[#CBD5E1]">·</span>
+                                <span className="font-bold text-red-600">Rechazada</span>
+                              </>
                             )}
                             {fechaStr && (
-                              <span className="inline-flex items-center gap-1 text-[11px] text-[#6B7A8D] font-medium">
-                                <Clock size={11} className="text-[#94A3B8]" />
-                                {fechaStr}
-                              </span>
-                            )}
-                            {waPhone && (
-                              <a
-                                href={`https://wa.me/${waPhone}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={(e) => e.stopPropagation()}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F0FDF4] text-[#15803D] border border-[#DCFCE7] text-[11px] font-semibold no-underline hover:bg-[#DCFCE7] transition-colors"
-                              >
-                                <MessageCircle size={11} />
-                                WhatsApp
-                              </a>
+                              <>
+                                <span className="text-[#CBD5E1]">·</span>
+                                <span className="inline-flex items-center gap-1 flux-num">
+                                  <Clock size={11} className="text-[#94A3B8]" />
+                                  {fechaStr}
+                                </span>
+                              </>
                             )}
                           </div>
                         </div>
@@ -365,50 +352,24 @@ export default function Aprobaciones({ setMsg, approverName = "" }) {
                     </div>
 
                     {/* Detalles de verificación */}
-                    <div className="bg-[#F8FAFC] border border-[#E2E8F0]/80 p-3 rounded-xl flex flex-col gap-1.5 text-xs md:text-sm">
+                    <div className="bg-[#F7F9FC] p-3 rounded-xl flex flex-col gap-1 text-xs md:text-sm">
                       <div className="text-[#0B1929]">
                         <span className="font-semibold text-[#6B7A8D]">Cédula:</span>{" "}
                         {s.tipo === "nutriologo_estudiante" ? (
                           <span className="text-[#6B7A8D] italic">N/A (Estudiante)</span>
                         ) : (
-                          <span className="font-medium">{s.cedula || "No especificada"}</span>
+                          <span className="font-medium flux-num">{s.cedula || "No especificada"}</span>
                         )}
                       </div>
                       <div className="text-[#0B1929]">
                         <span className="font-semibold text-[#6B7A8D]">Marca / Consultorio:</span>{" "}
                         <span className="font-medium">{s.nombre_marca || "No especificada"}</span>
                       </div>
-                      {(s.mapa_url || s.documentacion_url) && (
-                        <div className="flex items-center gap-3 flex-wrap pt-1 lg:hidden">
-                          {s.mapa_url && (
-                            <a
-                              href={s.mapa_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 text-xs md:text-sm text-[var(--brand-primary)] font-semibold hover:underline"
-                            >
-                              <MapPin size={14} className="shrink-0" />
-                              Ver ubicación
-                            </a>
-                          )}
-                          {s.documentacion_url && (
-                            <a
-                              href={s.documentacion_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 text-xs md:text-sm text-[var(--brand-primary)] font-semibold hover:underline"
-                            >
-                              <FileText size={14} className="shrink-0" />
-                              Ver documento
-                            </a>
-                          )}
-                        </div>
-                      )}
                     </div>
 
-                    {/* Botones de acción (visibles directamente en móvil y tarjeta) */}
-                    {s.estado === "rechazada" ? (
-                      <div className="flex items-center gap-2 mt-auto">
+                    {/* Presupuesto de Acciones 1 + ⋮ (Ley de Hick + Posición Serial) */}
+                    <div className="flex items-center gap-2 mt-auto">
+                      {s.estado === "rechazada" ? (
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); handleReactivate(s); }}
@@ -416,17 +377,7 @@ export default function Aprobaciones({ setMsg, approverName = "" }) {
                         >
                           <RotateCcw size={15} /> Reactivar a Pendiente
                         </button>
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); handleDelete(s.id); }}
-                          className="w-10 h-10 bg-white border border-[#E2E8F0] hover:bg-red-50 hover:border-red-200 text-[#6B7A8D] hover:text-red-500 rounded-xl flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                          title="Eliminar permanentemente"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2 mt-auto">
+                      ) : (
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); handleApprove(s); }}
@@ -434,23 +385,53 @@ export default function Aprobaciones({ setMsg, approverName = "" }) {
                         >
                           <CheckCircle2 size={15} /> Aprobar
                         </button>
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); handleReject(s); }}
-                          className="flex-1 h-10 bg-white border border-[#E2E8F0] hover:bg-gray-50 text-[#6B7A8D] rounded-xl text-xs md:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          <XCircle size={15} /> Rechazar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); handleDelete(s.id); }}
-                          className="w-10 h-10 bg-white border border-[#E2E8F0] hover:bg-red-50 hover:border-red-200 text-[#6B7A8D] hover:text-red-500 rounded-xl flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                          title="Eliminar solicitud"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    )}
+                      )}
+
+                      <ActionMenu
+                        title={s.nombre || "Solicitud"}
+                        size="lg"
+                        variant="subtle"
+                        buttonLabel={`Más acciones para ${s.nombre || "solicitud"}`}
+                        items={[
+                          {
+                            id: "wa",
+                            label: "Contactar por WhatsApp",
+                            icon: <MessageCircle size={15} />,
+                            href: waPhone ? `https://wa.me/${waPhone}` : undefined,
+                            hidden: !waPhone,
+                          },
+                          {
+                            id: "doc",
+                            label: "Ver documento adjunto",
+                            icon: <FileText size={15} />,
+                            href: s.documentacion_url || undefined,
+                            hidden: !s.documentacion_url,
+                          },
+                          {
+                            id: "map",
+                            label: "Ver ubicación en mapa",
+                            icon: <MapPin size={15} />,
+                            href: s.mapa_url || undefined,
+                            hidden: !s.mapa_url,
+                          },
+                          {
+                            id: "reject",
+                            label: "Rechazar solicitud",
+                            icon: <XCircle size={15} />,
+                            danger: true,
+                            hidden: s.estado === "rechazada",
+                            onClick: () => handleReject(s),
+                          },
+                          {
+                            id: "delete",
+                            label: s.estado === "rechazada" ? "Eliminar permanentemente" : "Eliminar solicitud",
+                            icon: <Trash2 size={15} />,
+                            danger: true,
+                            onClick: () => handleDelete(s.id),
+                          },
+                        ]}
+                      />
+                    </div>
                   </div>
                 );
               })}
@@ -465,7 +446,7 @@ export default function Aprobaciones({ setMsg, approverName = "" }) {
               const isImgDoc = inspected.documentacion_url && !isPdfDoc;
 
               return (
-                <div className="hidden lg:flex lg:col-span-5 lg:sticky lg:top-6 flex-col bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+                <div className="hidden lg:flex lg:col-span-5 lg:sticky lg:top-6 flex-col flux-card rounded-2xl overflow-hidden">
                   <div className="px-5 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-[10px] font-mono uppercase tracking-widest text-[#6B7A8D]">Inspector de Verificación</p>

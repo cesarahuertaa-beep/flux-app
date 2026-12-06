@@ -8,6 +8,7 @@ import {
   Mail, Phone, Target, ClipboardList, Footprints, Bookmark
 } from "lucide-react";
 import { AppLayout } from "../components/ui/AppLayout";
+import { ActionMenu } from "../components/ui/ActionMenu";
 import BloqueadoNutriologo from "../components/BloqueadoNutriologo";
 import { authInvite, authResetPassword, dbPeek, dbGet, dbGetFresh, dbPost, dbPatch, dbDel, getProfileId, storageListFolder, storageRemoveMany, updateQueryCache, invalidateCache, syncPersonalData } from "../lib/supabase";
 import { useBrand } from "../components/BrandContext";
@@ -1867,71 +1868,15 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                       ? "Cuestionario pendiente"
                       : cleanCycleName || c.objetivo || "Activo y al día";
 
-                    const retentionBadges = (
-                      <>
-                        {c.activo && ret.isVenciendo && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
-                            <Clock size={10} />
-                            {ret.isVencido ? `Vencido (${Math.abs(ret.daysToExpire)}d)` : (ret.daysToExpire === 0 ? "Vence hoy" : `Vence en ${ret.daysToExpire}d`)}
-                          </span>
-                        )}
-                        {c.activo && ret.isInactivo && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 whitespace-nowrap">
-                            <AlertCircle size={10} />
-                            {ret.daysInactive ? `Inactivo (${ret.daysInactive}d)` : "Inactivo"}
-                          </span>
-                        )}
-                        {c.activo && ret.isAlDia && !ret.isVenciendo && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                            <CheckCircle2 size={10} />
-                            Al día
-                          </span>
-                        )}
-                        {isIntakePending && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
-                            <Clock size={10} />
-                            Expediente solicitado
-                          </span>
-                        )}
-                      </>
-                    );
-
-                    const whatsappControl = c.telefono ? (
-                      <div className="inline-flex items-stretch h-6 md:h-7 rounded-lg overflow-hidden shadow-2xs border border-emerald-500/20 shrink-0 ml-auto" onClick={e => e.stopPropagation()}>
-                        <a
-                          href={getWhatsAppUrl(
-                            c.telefono,
-                            buildWhatsAppMessage(
-                              c,
-                              isIntakePending ? "cuestionario" : (ret.isVenciendo ? "renovacion" : (ret.isInactivo ? "inactividad" : (ret.isNuevo ? "bienvenida" : "seguimiento")))
-                            )
-                          )}
-                          target="_blank"
-                          rel="noreferrer"
-                          className={`inline-flex items-center gap-1 text-[11px] font-bold text-white px-2 transition-colors ${
-                            isIntakePending ? 'bg-blue-600 hover:bg-blue-700' : ret.isVenciendo ? 'bg-amber-600 hover:bg-amber-700' : ret.isInactivo ? 'bg-rose-600 hover:bg-rose-700' : 'bg-[#25D366] hover:bg-[#20bd5a]'
-                          }`}
-                          title="Enviar mensaje por WhatsApp a 1 clic"
-                        >
-                          <MessageCircle size={11} className="fill-white shrink-0" />
-                          <span>{isIntakePending ? "Quest" : ret.isVenciendo ? "Renovar" : ret.isInactivo ? "Check-in" : "WhatsApp"}</span>
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedWaClient(c)}
-                          className={`w-5 flex items-center justify-center border-l border-white/20 transition-colors text-white shrink-0 cursor-pointer ${
-                            ret.isVenciendo ? 'bg-amber-700 hover:bg-amber-800' : ret.isInactivo ? 'bg-rose-700 hover:bg-rose-800' : 'bg-[#20bd5a] hover:bg-[#1caa50]'
-                          }`}
-                          title="Ver todas las plantillas de mensaje"
-                        >
-                          <ChevronDown size={11} />
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="text-[11px] text-[#9BA5B0] italic flex items-center gap-1 shrink-0 ml-auto">
-                        <Phone size={11} className="text-slate-300" /> Sin tel
-                      </span>
-                    );
+                    const waQuickUrl = c.telefono
+                      ? getWhatsAppUrl(
+                          c.telefono,
+                          buildWhatsAppMessage(
+                            c,
+                            isIntakePending ? "cuestionario" : (ret.isVenciendo ? "renovacion" : (ret.isInactivo ? "inactividad" : (ret.isNuevo ? "bienvenida" : "seguimiento")))
+                          )
+                        )
+                      : "";
 
                     const openClientDetail = () => {
                       setSelected(c);
@@ -1940,57 +1885,104 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                       }
                     };
 
+                    const patientRowMenuItems = [
+                      {
+                        id: "open",
+                        label: "Abrir expediente y plan",
+                        icon: <ClipboardList size={15} />,
+                        onClick: openClientDetail,
+                      },
+                      {
+                        id: "wa_templates",
+                        label: "Plantillas de WhatsApp",
+                        icon: <MessageCircle size={15} />,
+                        hidden: !c.telefono,
+                        onClick: () => setSelectedWaClient(c),
+                      },
+                      {
+                        id: "edit",
+                        label: "Editar datos del paciente",
+                        icon: <Edit2 size={15} />,
+                        onClick: () => setEditClient(c),
+                      },
+                      {
+                        id: "toggle_active",
+                        label: c.activo ? "Suspender acceso" : "Reactivar paciente",
+                        icon: <AlertCircle size={15} />,
+                        danger: Boolean(c.activo),
+                        onClick: () => toggleActivo(c),
+                      },
+                    ];
+
                     return (
                       <div
                         key={c.id}
                         onClick={openClientDetail}
                         className={`cursor-pointer group transition-all overflow-hidden ${
                           isCurrentMaster
-                            ? "lg:bg-[var(--brand-primary)]/10 lg:border-l-4 lg:border-l-[var(--brand-primary)] bg-white rounded-none md:rounded-2xl lg:rounded-none md:border lg:border-0 border-[#E2E8F0]"
-                            : "lg:hover:bg-[#F8FAFC] lg:border-l-4 lg:border-l-transparent bg-white rounded-none md:rounded-2xl lg:rounded-none border-0 md:border lg:border-0 border-[#E2E8F0] md:shadow-xs lg:shadow-none"
+                            ? "lg:bg-[var(--brand-primary)]/[0.08] lg:border-l-4 lg:border-l-[var(--brand-primary)] bg-white rounded-none md:rounded-2xl lg:rounded-none"
+                            : "lg:hover:bg-[#F7F9FC] lg:border-l-4 lg:border-l-transparent bg-white rounded-none md:rounded-2xl lg:rounded-none"
                         }`}
                       >
-                        {/* Vista Móvil y Tablet (< lg) */}
-                        <div className="px-4 py-2.5 md:p-4 lg:hidden flex items-center gap-3">
+                        {/* Vista Móvil y Tablet (< lg): Limpia estilo WhatsApp + Regla 1 + ⋮ */}
+                        <div className="px-4 py-3 md:p-4 lg:hidden flex items-center gap-3">
                           <div className="relative shrink-0">
                             {c.avatar_url || c.foto_url ? (
                               <CachedImage
                                 src={c.avatar_url || c.foto_url}
                                 alt={c.nombre}
-                                className="w-12 h-12 rounded-2xl object-cover border border-slate-200/80 shadow-2xs bg-[#F7F9FC]"
+                                className="w-11 h-11 rounded-2xl object-cover border border-[rgba(15,23,42,0.08)] bg-[#F7F9FC]"
                                 fallback={
-                                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] font-black text-sm tracking-wide shadow-2xs">
+                                  <div className="w-11 h-11 rounded-2xl bg-[#F3F6FA] flex items-center justify-center text-[var(--brand-primary)] font-bold text-sm">
                                     {getInitials(c.nombre)}
                                   </div>
                                 }
                               />
                             ) : (
-                              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] font-black text-sm tracking-wide shadow-2xs">
+                              <div className="w-11 h-11 rounded-2xl bg-[#F3F6FA] flex items-center justify-center text-[var(--brand-primary)] font-bold text-sm">
                                 {getInitials(c.nombre)}
                               </div>
                             )}
                             <span className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${dotCls}`} />
                           </div>
 
-                          <div className="flex-1 min-w-0 flex flex-col gap-1">
-                            <div className="flex items-center justify-between gap-2 min-w-0">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-1.5 min-w-0">
                               <h3 className="font-semibold text-[#0B1929] text-[15px] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors" title={c.nombre}>
                                 {formatShortName(c.nombre, c.apellidos)}
                               </h3>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                {c.activo && ret.isNuevo && (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
-                                    <Sparkles size={10} /> Nuevo
-                                  </span>
-                                )}
-                                {whatsappControl}
-                              </div>
+                              {c.activo && ret.isNuevo && (
+                                <span className="text-[10px] font-bold text-[var(--brand-primary)] shrink-0">· Nuevo</span>
+                              )}
                             </div>
-                            {(c.activo && (ret.isVenciendo || ret.isInactivo || ret.isAlDia) || isIntakePending) && (
-                              <div className="flex flex-wrap items-center gap-1 min-w-0">
-                                {retentionBadges}
-                              </div>
+                            <p className={`text-xs truncate mt-0.5 ${
+                              !c.activo ? "text-[#6B7A8D]" : ret.isInactivo ? "text-rose-600 font-medium" : ret.isVenciendo ? "text-amber-700 font-medium" : "text-[#6B7A8D]"
+                            }`}>
+                              {masterStatusText}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                            {waQuickUrl && (
+                              <a
+                                href={waQuickUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-[#25D366] text-[#16A34A] hover:text-white flex items-center justify-center transition-colors shrink-0"
+                                title="Enviar WhatsApp rápido"
+                                aria-label="Enviar WhatsApp rápido"
+                              >
+                                <MessageCircle size={16} />
+                              </a>
                             )}
+                            <ActionMenu
+                              title={formatShortName(c.nombre, c.apellidos)}
+                              size="md"
+                              variant="subtle"
+                              isActive={tab === "clientes"}
+                              buttonLabel={`Acciones para ${c.nombre}`}
+                              items={patientRowMenuItems}
+                            />
                           </div>
                         </div>
 
@@ -2001,15 +1993,15 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                               <CachedImage
                                 src={c.avatar_url || c.foto_url}
                                 alt={c.nombre}
-                                className="w-10 h-10 rounded-xl object-cover border border-slate-200/80 bg-[#F7F9FC]"
+                                className="w-10 h-10 rounded-xl object-cover border border-[rgba(15,23,42,0.08)] bg-[#F7F9FC]"
                                 fallback={
-                                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] font-black text-xs">
+                                  <div className="w-10 h-10 rounded-xl bg-[#F3F6FA] flex items-center justify-center text-[var(--brand-primary)] font-bold text-xs">
                                     {getInitials(c.nombre)}
                                   </div>
                                 }
                               />
                             ) : (
-                              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] font-black text-xs">
+                              <div className="w-10 h-10 rounded-xl bg-[#F3F6FA] flex items-center justify-center text-[var(--brand-primary)] font-bold text-xs">
                                 {getInitials(c.nombre)}
                               </div>
                             )}
@@ -2018,35 +2010,32 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between gap-1.5">
-                              <h3 className={`text-sm font-bold truncate transition-colors ${isCurrentMaster ? "text-[var(--brand-primary)]" : "text-[#0B1929] group-hover:text-[var(--brand-primary)]"}`} title={c.nombre}>
+                              <h3 className={`text-sm font-semibold truncate transition-colors ${isCurrentMaster ? "text-[var(--brand-primary)]" : "text-[#0B1929] group-hover:text-[var(--brand-primary)]"}`} title={c.nombre}>
                                 {formatShortName(c.nombre, c.apellidos)}
                               </h3>
                               {c.activo && ret.isNuevo && (
-                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                                <span className="text-[10px] font-bold text-[var(--brand-primary)] shrink-0">
                                   Nuevo
                                 </span>
                               )}
                             </div>
                             <p className={`text-[11px] truncate mt-0.5 ${
-                              ret.isInactivo ? "text-rose-600 font-semibold" : ret.isVenciendo ? "text-amber-700 font-semibold" : "text-[#6B7A8D]"
+                              ret.isInactivo ? "text-rose-600 font-medium" : ret.isVenciendo ? "text-amber-700 font-medium" : "text-[#6B7A8D]"
                             }`}>
                               {masterStatusText}
                             </p>
                           </div>
 
-                          {c.telefono && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedWaClient(c);
-                              }}
-                              className="w-7 h-7 rounded-lg text-[#6B7A8D] hover:text-[#25D366] hover:bg-emerald-50 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-                              title="Plantillas WhatsApp"
-                            >
-                              <MessageCircle size={14} />
-                            </button>
-                          )}
+                          <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                            <ActionMenu
+                              title={formatShortName(c.nombre, c.apellidos)}
+                              size="sm"
+                              variant="ghost"
+                              isActive={tab === "clientes" || tab === "programar"}
+                              buttonLabel={`Acciones para ${c.nombre}`}
+                              items={patientRowMenuItems}
+                            />
+                          </div>
                         </div>
                       </div>
                     );

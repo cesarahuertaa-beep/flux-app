@@ -267,7 +267,7 @@ export default function UserProfile({
 
   return (
     <div className="w-full flex-1 flex flex-col bg-[#F7F9FC]">
-      <div className="px-4 md:px-8 py-3.5 md:pt-8 md:pb-6 bg-white border-b border-[#E2E8F0]">
+      <div className="px-4 md:px-8 py-3.5 md:pt-7 md:pb-5 bg-white flux-hairline-b">
         <div className="max-w-5xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-3">
           <div>
             {typeof onBack === "function" && (
@@ -347,7 +347,7 @@ export default function UserProfile({
             />
 
             {isCliente && (
-              <div className="bg-white px-4 py-4 md:p-6 rounded-none md:rounded-2xl shadow-none md:shadow-sm border-t md:border border-[#E2E8F0]">
+              <div className="bg-white px-4 py-4 md:p-6 rounded-none md:rounded-2xl flux-hairline-t md:border md:border-[rgba(15,23,42,0.08)] md:shadow-[var(--shadow-card)]">
                 <label className="block text-sm font-medium text-[#0B1929] mb-1.5">
                   Objetivo Principal
                 </label>
@@ -365,7 +365,7 @@ export default function UserProfile({
 
           <div className={`order-3 lg:col-span-5 lg:col-start-8 ${hasMultipleRoles ? "lg:row-start-2" : "lg:row-start-1"} flex flex-col lg:gap-6`}>
             {isCliente && miNutriologo && (
-              <div className="bg-white px-4 py-4 md:p-6 rounded-none md:rounded-2xl shadow-none md:shadow-sm border-t md:border border-[#E2E8F0]">
+              <div className="bg-white px-4 py-4 md:p-6 rounded-none md:rounded-2xl flux-hairline-t md:border md:border-[rgba(15,23,42,0.08)] md:shadow-[var(--shadow-card)]">
                 <h2 className="text-lg font-bold text-[#0B1929] flex items-center gap-2 mb-3">
                   <User size={18} className="text-[var(--brand-primary)]" />
                   Mi Especialista
