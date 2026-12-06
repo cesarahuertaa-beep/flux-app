@@ -2512,6 +2512,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
               activeSection={ajustesSection}
               onSectionChange={setAjustesSection}
               setMsg={setMsg}
+              onBack={() => handleSetTab(prevTabRef.current || "inicio")}
             />
           </Suspense>
         </div>
@@ -2530,6 +2531,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                 isEmbedded={true}
                 isCivilHost={isCivil}
                 multiRoles={multiRoles}
+                onChangeRole={onChangeRole}
                 embeddedTab={
                   tab === "inicio"
                     ? "inicio"

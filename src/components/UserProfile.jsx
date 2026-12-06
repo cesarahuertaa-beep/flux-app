@@ -1,7 +1,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import { dbPatch, dbGet, dbGetFresh, dbPost, dbDel, storageListFolder, storageRemoveMany } from "../lib/supabase";
-import { LogOut, ShoppingBag, RefreshCw, CheckCircle2, MapPin, User, Mail, Phone, Trash2, AlertTriangle, X, CreditCard } from "lucide-react";
+import { LogOut, ShoppingBag, RefreshCw, CheckCircle2, MapPin, User, Mail, Phone, Trash2, AlertTriangle, X, CreditCard, ArrowLeft } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import DatosPersonalesCard from "./admin/DatosPersonalesCard";
 import { syncPersonalData } from "../lib/supabase";
@@ -25,6 +25,7 @@ export default function UserProfile({
   activeSection,
   onSectionChange,
   setMsg,
+  onBack = null,
 }) {
   const navigate = useNavigate();
   const user = session?.data || session; // Cliente o Admin
@@ -269,6 +270,16 @@ export default function UserProfile({
       <div className="px-4 md:px-8 py-3.5 md:pt-8 md:pb-6 bg-white border-b border-[#E2E8F0]">
         <div className="max-w-5xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-3">
           <div>
+            {typeof onBack === "function" && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="md:hidden inline-flex items-center gap-1 text-xs font-bold text-[var(--brand-primary)] mb-1 -ml-1 px-1.5 py-1 rounded-lg hover:bg-[#F0F4FA] cursor-pointer"
+              >
+                <ArrowLeft size={15} />
+                <span>Inicio</span>
+              </button>
+            )}
             <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
               Mi Cuenta
             </p>
@@ -313,7 +324,7 @@ export default function UserProfile({
         </div>
       </div>
 
-      <div className="max-w-5xl mx-auto w-full pb-28 md:pb-10 px-0 md:px-8 pt-0 md:pt-6 overflow-x-hidden">
+      <div className={`max-w-5xl mx-auto w-full ${onBack ? "pb-10" : "pb-28"} md:pb-10 px-0 md:px-8 pt-0 md:pt-6 overflow-x-hidden`}>
         {isCivilAccount && currentSection === "membresia" ? (
           <Suspense fallback={<div className="p-6 md:p-8"><ListSkeleton rows={4} /></div>}>
             <MiMembresiaCivil clienteData={user} setMsg={setMsg} />

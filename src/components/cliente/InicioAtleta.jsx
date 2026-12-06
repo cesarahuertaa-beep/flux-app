@@ -17,6 +17,7 @@ import {
   Settings,
   ClipboardList,
   Smartphone,
+  X,
 } from "lucide-react";
 import { dbPeek, dbGet } from "../../lib/supabase";
 import { CachedImage } from "../../lib/mediaCache";
@@ -24,6 +25,8 @@ import { parseDiaMetadata, resolveNutritionDayWaterGoalMl } from "../../lib/meal
 import { evaluateRoutineWeekStatus } from "../../utils/routineHelpers";
 import { enrichMetrica } from "../../lib/bodyComposition";
 import { useStepsTracker } from "../../lib/useStepsTracker";
+import { useBackButton } from "../../lib/backButtonHandler";
+import RoleSwitcher from "../RoleSwitcher";
 
 const DAY_SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const DAY_FULL = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
@@ -113,11 +116,15 @@ export default function InicioAtleta({
   isActuallyCivil = false,
   isCivil = false,
   hasMultipleRoles = false,
+  multiRoles = [],
+  onChangeRole = null,
   isFinished = false,
   isActive = true,
   onNavigateTab,
   onOpenAjustes,
 }) {
+  const [showRoleModal, setShowRoleModal] = useState(false);
+  useBackButton(isActive && showRoleModal, () => setShowRoleModal(false), 50);
   const clienteId = cliente?.id;
   const firstName = String(cliente?.nombre || session?.data?.nombre || "Atleta")
     .trim()
@@ -399,7 +406,7 @@ export default function InicioAtleta({
                 </div>
               )}
               <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-white border border-[#E2E8F0] shadow-xs flex items-center justify-center text-[#0B1929]">
-                {hasMultipleRoles ? <ArrowLeftRight size={10} /> : <Settings size={10} />}
+                <Settings size={10} />
               </span>
             </button>
 
@@ -417,7 +424,7 @@ export default function InicioAtleta({
                 <span>{todayFormatted}</span>
                 <span>·</span>
                 <span className="font-semibold text-[var(--brand-primary)]">
-                  {hasMultipleRoles ? "Ajustes y perfiles" : "Ajustes"}
+                  Ajustes
                 </span>
               </button>
             </div>
@@ -431,11 +438,22 @@ export default function InicioAtleta({
                 <span className="text-[#6B7A8D] font-mono">S{semanaActualCiclo}</span>
               </span>
             )}
+            {hasMultipleRoles && typeof onChangeRole === "function" && (
+              <button
+                type="button"
+                onClick={() => setShowRoleModal(true)}
+                className="h-[36px] md:h-[40px] px-3 rounded-xl text-xs font-bold border border-[#E2E8F0] bg-[#F7F9FC] hover:bg-[#F0F4FA] text-[#0B1929] inline-flex items-center gap-1.5 cursor-pointer"
+                title="Cambiar de perfil o clínica"
+              >
+                <ArrowLeftRight size={13} className="text-[var(--brand-primary)]" />
+                <span>Perfil</span>
+              </button>
+            )}
             {isCivil && (
               <button
                 type="button"
                 onClick={() => onNavigateTab?.("mi_plan")}
-                className="h-[38px] md:h-[42px] px-3.5 rounded-xl text-xs font-bold bg-[var(--brand-primary-light)] text-[var(--brand-primary)] hover:opacity-90 border border-[var(--brand-primary)]/20 inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-[36px] md:h-[40px] px-3.5 rounded-xl text-xs font-bold bg-[var(--brand-primary-light)] text-[var(--brand-primary)] hover:opacity-90 border border-[var(--brand-primary)]/20 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Activity size={14} />
                 <span>Mi Plan</span>
@@ -947,6 +965,52 @@ export default function InicioAtleta({
           </div>
         </div>
       </div>
+
+      {showRoleModal && (
+        <div
+          className="fixed inset-0 z-[120] bg-[#0B1929]/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setShowRoleModal(false)}
+        >
+          <div
+            className="w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-xl border border-[#E2E8F0] overflow-hidden max-h-[85vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between modal-safe-header">
+              <span className="text-sm font-bold text-[#0B1929]">Seleccionar perfil</span>
+              <button
+                type="button"
+                onClick={() => setShowRoleModal(false)}
+                className="p-1.5 rounded-lg text-[#6B7A8D] hover:text-[#0B1929] hover:bg-[#F0F4FA] cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="overflow-y-auto flex-1 min-h-0">
+              <RoleSwitcher
+                currentRole={isCivil ? "civil" : session?.role}
+                currentData={cliente}
+                multiRoles={multiRoles}
+                onChangeRole={(r, all) => {
+                  setShowRoleModal(false);
+                  onChangeRole?.(r, all);
+                }}
+              />
+            </div>
+            <div className="px-4 py-3 border-t border-[#E2E8F0] bg-[#F7F9FC] modal-safe-footer flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowRoleModal(false);
+                  onOpenAjustes?.();
+                }}
+                className="text-xs font-bold text-[var(--brand-primary)] hover:underline cursor-pointer"
+              >
+                Ir a Ajustes completos →
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

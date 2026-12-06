@@ -820,6 +820,8 @@ export default function ClienteView({
                 isActuallyCivil={isActuallyCivil}
                 isCivil={isCivilHost}
                 hasMultipleRoles={hasMultipleRolesCliente}
+                multiRoles={multiRoles}
+                onChangeRole={onChangeRole}
                 isFinished={isFinished}
                 isActive={(!isEmbedded || isEmbeddedVisible) && tab === "inicio"}
                 onNavigateTab={(target) => {
@@ -885,7 +887,7 @@ export default function ClienteView({
               {isAtletaMode ? (
                 <PerfilNutriologo profileId={session.profileId} onLogout={onLogout} role={session.adminRole} onChangeRole={onChangeRole} onRolesUpdated={onRolesUpdated} multiRoles={multiRoles} hideExtraSections={true} />
               ) : (
-                <UserProfile session={session} onLogout={onLogout} onChangeRole={onChangeRole} onRolesUpdated={onRolesUpdated} multiRoles={multiRoles} />
+                <UserProfile session={session} onLogout={onLogout} onChangeRole={onChangeRole} onRolesUpdated={onRolesUpdated} multiRoles={multiRoles} onBack={() => setTab(prevTabRef.current || "inicio")} />
               )}
             </div>
           )}

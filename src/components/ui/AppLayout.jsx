@@ -238,6 +238,8 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
           Fija en la parte inferior de la pantalla.
       ══════════════════════════════════════════════ */}
       {(() => {
+        const hideBottomNavInAjustes = active === "perfil" && !showMobileAjustesTab;
+        if (hideBottomNavInAjustes) return null;
         const mobileItemCount = nav.length + (showMobileAjustesTab ? 1 : 0);
         const isFixedMobileBar = mobileItemCount > 0 && mobileItemCount <= 5;
         return (
