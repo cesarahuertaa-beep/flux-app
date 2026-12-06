@@ -735,6 +735,7 @@ export default function GestorTienda({ setMsg }) {
       {/* ═══════════════════════════════════════════════════════════ */}
       {activeTab === "ajustes" && (
         <div className="flex-1 space-y-5 md:space-y-6 px-4 md:px-8 pb-28 md:pb-8 pt-3 md:pt-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 md:gap-6 items-start">
           {/* Tarjeta 1: Canal de Ventas WhatsApp (Múltiples Números y Rotación) */}
           <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#F0F4FA]">
@@ -1244,13 +1245,18 @@ export default function GestorTienda({ setMsg }) {
               </div>
             )}
           </div>
+          </div>
 
-          {/* Botón flotante para Guardar Ajustes */}
-          <div className="sticky bottom-20 md:bottom-4 z-20 flex justify-end">
+          {/* Barra final limpia para Guardar Ajustes (sin solapamiento móvil) */}
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+            <p className="text-xs text-[#6B7A8D]">
+              Publica tus ajustes de WhatsApp, Google Play, redes sociales y showcase del Landing.
+            </p>
             <button
+              type="button"
               onClick={handleSaveConfig}
               disabled={savingConfig}
-              className="flex items-center gap-2 bg-[#0B1929] hover:bg-[#1E2D3D] text-white px-6 py-3 rounded-2xl text-sm font-bold shadow-lg transition-all cursor-pointer disabled:opacity-50"
+              className="flex items-center justify-center gap-2 bg-[#0B1929] hover:bg-[#1E2D3D] text-white px-6 py-3 rounded-2xl text-sm font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50 shrink-0"
             >
               <Save size={16} />
               <span>{savingConfig ? "Guardando en la nube..." : "Guardar y Publicar Ajustes"}</span>

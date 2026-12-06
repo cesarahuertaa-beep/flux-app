@@ -5,7 +5,7 @@ import {
   Loader2, Circle, CircleDashed, Trash2, Crown, ChevronRight, ArrowLeft, 
   Check, Shield, Plus, Briefcase, Lock, UserCheck, Sliders, Edit2,
   CalendarDays, ShoppingBag, Banknote, Activity, UtensilsCrossed, Dumbbell, Camera, UsersRound,
-  Copy, DollarSign, Wallet, CreditCard, ChevronDown, Calendar, Send, Clock, Search, X, Bookmark
+  Copy, DollarSign, Wallet, CreditCard, ChevronDown, Calendar, Send, Clock, Search, X, Bookmark, Footprints
 } from "lucide-react";
 import { 
   authInvite, authResetPassword, dbPeek, dbGet, dbGetFresh, dbPost, 
@@ -32,6 +32,7 @@ export const SUPERADMIN_TABS = [
   { id: "mi_entrenamiento", nombre: "Mi Plan",             desc: "Plan personal de salud y bienestar", icon: "Activity" },
   { id: "nutricion",        nombre: "Nutrición",           desc: "Prescripción y comidas", icon: "UtensilsCrossed" },
   { id: "entrenamiento",    nombre: "Entrenamiento",       desc: "Rutinas y series de ejercicios", icon: "Dumbbell" },
+  { id: "pasos",            nombre: "Pasos (NEAT)",        desc: "Conteo diario y meta de pasos", icon: "Footprints" },
   { id: "progreso_atleta",  nombre: "Progreso",            desc: "Fotografías corporales y evolución", icon: "Camera" },
 ];
 
@@ -158,6 +159,7 @@ function TabIcon({ id, size = 15, className = "" }) {
     case "mi_entrenamiento": return <Activity size={size} className={className} />;
     case "nutricion": return <UtensilsCrossed size={size} className={className} />;
     case "entrenamiento": return <Dumbbell size={size} className={className} />;
+    case "pasos": return <Footprints size={size} className={className} />;
     case "progreso_atleta": return <Camera size={size} className={className} />;
     default: return <Circle size={size} className={className} />;
   }

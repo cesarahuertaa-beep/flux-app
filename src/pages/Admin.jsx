@@ -28,6 +28,7 @@ const MisPlantillas = lazyRetry(() => import("../components/admin/MisPlantillas"
 const GestionEquipo = lazyRetry(() => import("../components/admin/GestionEquipo").then((m) => ({ default: m.GestionEquipo })));
 const AgendaAdmin = lazyRetry(() => import("../components/admin/AgendaAdmin").then((m) => ({ default: m.AgendaAdmin })));
 const InicioConsultorio = lazyRetry(() => import("../components/admin/InicioConsultorio"));
+const InicioOperativo = lazyRetry(() => import("../components/admin/InicioOperativo"));
 const ClienteView = lazyRetry(() => import("./Cliente"));
 const UserProfile = lazyRetry(() => import("../components/UserProfile"));
 const PerfilNutriologo = lazyRetry(() => import("../components/admin/PerfilNutriologo"));
@@ -58,7 +59,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
   const brand = useBrand();
   const { setBrandColor } = brand;
   
-  const defaultPrimaryTab = (isCivil || isNutriRole) ? "inicio" : "clientes";
+  const defaultPrimaryTab = "inicio";
 
   const [tab, setTab] = useState(() => {
     if (typeof window !== "undefined" && window.location.hash === "#membresia") {
@@ -67,14 +68,13 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
     const saved = sessionStorage.getItem("flux_admin_tab");
     if (saved === "membresia") return isSuperadmin ? "pagos" : "perfil";
     if (saved === "comisiones") return (role === "staff" || role === "administrativo") ? "perfil" : defaultPrimaryTab;
-    if (saved === "pasos" && (isCivil || isNutriRole)) return "progreso_atleta";
-    if (saved === "inicio" && !isCivil && !isNutriRole) return defaultPrimaryTab;
+    if (saved === "pasos" && role !== "administrativo") return "progreso_atleta";
     return saved || defaultPrimaryTab;
   });
 
   const [progresoSectionReq, setProgresoSectionReq] = useState(() => {
     const saved = sessionStorage.getItem("flux_admin_tab");
-    return (isCivil || isNutriRole) && saved === "pasos" ? { view: "actividad", nonce: 1 } : { view: "metricas", nonce: 0 };
+    return role !== "administrativo" && saved === "pasos" ? { view: "actividad", nonce: 1 } : { view: "metricas", nonce: 0 };
   });
 
   const [ajustesSection, setAjustesSection] = useState(() => {
@@ -126,24 +126,24 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       return;
     }
 
-    if ((isCivil || isNutriRole) && (resolved === "pasos" || resolved === "actividad")) {
+    if (role !== "administrativo" && (resolved === "pasos" || resolved === "actividad")) {
       setProgresoSectionReq((p) => ({ view: "actividad", nonce: (p?.nonce || 0) + 1 }));
       setTab("progreso_atleta");
       return;
     }
 
-    if ((isCivil || isNutriRole) && resolved === "progreso") {
+    if (role !== "administrativo" && resolved === "progreso") {
       setTab("progreso_atleta");
       return;
     }
 
-    if (isNutriRole && resolved === "mi_plan") {
+    if (!isCivil && role !== "administrativo" && resolved === "mi_plan") {
       setTab("mi_entrenamiento");
       return;
     }
 
     setTab(resolved);
-  }, [isSuperadmin, isCivil, isNutriRole, role, defaultPrimaryTab]);
+  }, [isSuperadmin, isCivil, role, defaultPrimaryTab]);
 
   const handleSetTabRef = useRef(handleSetTab);
 
@@ -892,7 +892,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
   useBackButton(tab === "perfil" && !bloqueado, () => {
     handleSetTabRef.current(prevTabRef.current || defaultPrimaryTab);
   }, 5);
-  useBackButton(isNutriRole && tab === "equipo", () => {
+  useBackButton(!isCivil && role !== "administrativo" && tab === "equipo", () => {
     handleSetTabRef.current("inicio");
   }, 5);
 
@@ -1395,21 +1395,51 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
     }
   }, [personalAthleteId, role, staffHasPasos]);
 
+  const staffHasPersonalProgreso = role !== "staff" || staffHasPasos || staffModules.includes("progreso_atleta");
+
   const STAFF_ALL_CATALOG_ITEMS = [
-    { id:"clientes",         label:"Directorio",          icon: <Users size={18} strokeWidth={1.5} /> },
-    { id:"agenda",           label:"Agenda",              icon: <CalendarDays size={18} strokeWidth={1.5} /> },
-    { id:"plantillas",       label:"Mis Plantillas",      icon: <Bookmark size={18} strokeWidth={1.5} /> },
-    { id:"equipo",           label:"Mi Equipo",           icon: <UsersRound size={18} strokeWidth={1.5} /> },
-    { id:"aprobaciones",     label:"Aprobaciones",        icon: <UserCheck size={18} strokeWidth={1.5} /> },
-    { id:"biblioteca",       label:"Biblioteca",          icon: <Folder size={18} strokeWidth={1.5} /> },
-    { id:"tienda",           label:"Tienda",              icon: <ShoppingBag size={18} strokeWidth={1.5} /> },
-    { id:"pagos",            label:"Control de Ingresos", icon: <Banknote size={18} strokeWidth={1.5} /> },
-    { id:"mi_entrenamiento", label:"Mi Plan",             icon: <Activity size={18} strokeWidth={1.5} /> },
-    { id:"nutricion",        label:"Nutrición",           icon: <UtensilsCrossed size={18} strokeWidth={1.5} /> },
-    { id:"entrenamiento",    label:"Entrenamiento",       icon: <Dumbbell size={18} strokeWidth={1.5} /> },
-    { id:"pasos",            label:"Pasos",               icon: <Footprints size={18} strokeWidth={1.5} /> },
-    { id:"progreso_atleta",  label:"Progreso",            icon: <Camera size={18} strokeWidth={1.5} /> },
+    { id:"clientes",         label:"Directorio",          mobileLabel:"Directorio", group:"Operación", icon: <Users size={18} strokeWidth={1.5} />, activeAliases: ["programar"] },
+    { id:"aprobaciones",     label:"Aprobaciones",        mobileLabel:"Altas",      group:"Operación", icon: <UserCheck size={18} strokeWidth={1.5} /> },
+    { id:"pagos",            label:"Control de Ingresos", mobileLabel:"Ingresos",   group:"Operación", icon: <Banknote size={18} strokeWidth={1.5} /> },
+    { id:"agenda",           label:"Agenda",              mobileLabel:"Agenda",     group:"Operación", icon: <CalendarDays size={18} strokeWidth={1.5} /> },
+    { id:"tienda",           label:"Tienda",              mobileLabel:"Tienda",     group:"Operación", icon: <ShoppingBag size={18} strokeWidth={1.5} /> },
+    { id:"equipo",           label:"Mi Equipo",           mobileLabel:"Equipo",     group:"Operación", icon: <UsersRound size={18} strokeWidth={1.5} /> },
+    { id:"biblioteca",       label:"Biblioteca",          mobileLabel:"Biblioteca", group:"Operación", icon: <Folder size={18} strokeWidth={1.5} /> },
+    { id:"plantillas",       label:"Mis Plantillas",      mobileLabel:"Plantillas", group:"Operación", icon: <Bookmark size={18} strokeWidth={1.5} /> },
+    {
+      id:"mi_entrenamiento",
+      label:"Mi Plan",
+      mobileLabel:"Mi Espacio",
+      group:"Mi Entreno",
+      activeAliases: ["mi_entrenamiento", "nutricion", "entrenamiento", "pasos", "progreso_atleta"],
+      icon: <Activity size={18} strokeWidth={1.5} />,
+    },
+    { id:"nutricion",        label:"Nutrición",           group:"Mi Entreno", hideOnMobile: true, icon: <UtensilsCrossed size={18} strokeWidth={1.5} /> },
+    { id:"entrenamiento",    label:"Entrenamiento",       group:"Mi Entreno", hideOnMobile: true, icon: <Dumbbell size={18} strokeWidth={1.5} /> },
+    { id:"progreso_atleta",  label:"Progreso",            group:"Mi Entreno", hideOnMobile: true, icon: <Camera size={18} strokeWidth={1.5} /> },
   ];
+
+  const staffAllowedCatalog = role === "staff"
+    ? STAFF_ALL_CATALOG_ITEMS.filter((item) => {
+        if (item.id === "plantillas") return staffModules.includes("plantillas") || staffModules.includes("clientes");
+        if (item.id === "progreso_atleta") return staffModules.includes("progreso_atleta") || staffHasPasos;
+        if (!staffModules.includes(item.id)) return false;
+        if (item.id === "nutricion") return personalServices.nutricion;
+        if (item.id === "entrenamiento") return personalServices.entrenamiento;
+        return true;
+      })
+    : [];
+
+  const staffOpsForMobile = staffAllowedCatalog.filter((i) => i.group === "Operación");
+  const staffHasPersonalSpace = staffAllowedCatalog.some((i) => i.id === "mi_entrenamiento");
+  const staffMobilePrimaryIds = new Set(["inicio"]);
+  const maxStaffOpsMobile = staffHasPersonalSpace ? 3 : 4;
+  staffOpsForMobile.slice(0, maxStaffOpsMobile).forEach((i) => staffMobilePrimaryIds.add(i.id));
+  if (staffHasPersonalSpace) {
+    staffMobilePrimaryIds.add("mi_entrenamiento");
+  } else if (staffAllowedCatalog.some((i) => i.id === "progreso_atleta")) {
+    staffMobilePrimaryIds.add("progreso_atleta");
+  }
 
   const SIDEBAR_ITEMS = isCivil ? [
     { id:"inicio",          label:"Inicio",        icon: <Home size={18} strokeWidth={1.5} /> },
@@ -1418,22 +1448,18 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
     { id:"progreso_atleta", label:"Progreso",      icon: <Camera size={18} strokeWidth={1.5} /> },
     { id:"mi_plan",         label:"Mi Plan",       icon: <Activity size={18} strokeWidth={1.5} /> },
   ]
-  : role ==="staff"
+  : role === "staff"
     ? [
-        ...STAFF_ALL_CATALOG_ITEMS.filter(item => {
-          if (item.id === "plantillas") {
-            return staffModules.includes("plantillas") || staffModules.includes("clientes");
-          }
-          if (!staffModules.includes(item.id)) return false;
-          if (item.id === "nutricion") return personalServices.nutricion;
-          if (item.id === "entrenamiento") return personalServices.entrenamiento;
-          return true;
-        }),
+        { id:"inicio", label:"Inicio", mobileLabel:"Inicio", group:"Operación", icon: <Home size={18} strokeWidth={1.5} /> },
+        ...staffAllowedCatalog.map((item) =>
+          staffMobilePrimaryIds.has(item.id) ? item : { ...item, hideOnMobile: true }
+        ),
       ]
-    : role ==="administrativo"
+    : role === "administrativo"
       ? [
-          { id:"clientes",   label:"Clientes", icon: <Users size={18} strokeWidth={1.5} /> },
-          { id:"agenda",     label:"Agenda",   icon: <CalendarDays size={18} strokeWidth={1.5} /> },
+          { id:"inicio",   label:"Inicio",    mobileLabel:"Inicio",    group:"Recepción", icon: <Home size={18} strokeWidth={1.5} /> },
+          { id:"clientes", label:"Clientes",  mobileLabel:"Pacientes", group:"Recepción", activeAliases: ["programar"], icon: <Users size={18} strokeWidth={1.5} /> },
+          { id:"agenda",   label:"Agenda",    mobileLabel:"Agenda",    group:"Recepción", icon: <CalendarDays size={18} strokeWidth={1.5} /> },
         ]
       : isNutriRole
         ? [
@@ -1455,25 +1481,32 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
             { id:"equipo",           label:"Mi Equipo",      group:"Clínica",    hideOnMobile: true, icon: <UsersRound size={18} strokeWidth={1.5} /> },
           ]
       : [
-          { id:"clientes",   label: isSuperadmin ?"Directorio" :"Clientes",   icon: <Users size={18} strokeWidth={1.5} /> },
-          { id:"agenda",     label:"Agenda",     icon: <CalendarDays size={18} strokeWidth={1.5} /> },
-          { id:"plantillas", label:"Mis Plantillas", icon: <Bookmark size={18} strokeWidth={1.5} /> },
-          { id:"equipo",     label:"Mi Equipo",  icon: <UsersRound size={18} strokeWidth={1.5} /> },
+          { id:"inicio",           label:"Inicio",              mobileLabel:"Inicio",     group:"Plataforma",  icon: <Home size={18} strokeWidth={1.5} /> },
+          { id:"clientes",         label: isSuperadmin ? "Directorio" : "Clientes", mobileLabel: isSuperadmin ? "Directorio" : "Pacientes", group:"Plataforma", activeAliases: ["programar"], icon: <Users size={18} strokeWidth={1.5} /> },
           ...(isSuperadmin ? [
-            { id:"aprobaciones", label:"Aprobaciones", icon: <UserCheck size={18} strokeWidth={1.5} /> },
-            { id:"biblioteca", label:"Biblioteca", icon: <Folder size={18} strokeWidth={1.5} /> },
-            { id:"tienda", label:"Tienda", icon: <ShoppingBag size={18} strokeWidth={1.5} /> },
-            { id:"pagos", label:"Control de Ingresos", icon: <Banknote size={18} strokeWidth={1.5} /> }
+            { id:"aprobaciones",   label:"Aprobaciones",        mobileLabel:"Altas",      group:"Plataforma",  icon: <UserCheck size={18} strokeWidth={1.5} /> },
+            { id:"pagos",          label:"Control de Ingresos", mobileLabel:"Ingresos",   group:"Plataforma",  icon: <Banknote size={18} strokeWidth={1.5} /> },
+            { id:"tienda",         label:"Tienda",              group:"Plataforma",  hideOnMobile: true, icon: <ShoppingBag size={18} strokeWidth={1.5} /> },
+            { id:"biblioteca",     label:"Biblioteca",          group:"Plataforma",  hideOnMobile: true, icon: <Folder size={18} strokeWidth={1.5} /> },
           ] : []),
-          { id:"mi_entrenamiento", label:"Mi Plan", icon: <Activity size={18} strokeWidth={1.5} /> },
-          ...(personalServices.nutricion ? [{ id:"nutricion",       label:"Nutrición",     icon: <UtensilsCrossed size={18} strokeWidth={1.5} /> }] : []),
-          ...(personalServices.entrenamiento ? [{ id:"entrenamiento",   label:"Entrenamiento", icon: <Dumbbell size={18} strokeWidth={1.5} /> }] : []),
-          { id:"pasos",           label:"Pasos",         icon: <Footprints size={18} strokeWidth={1.5} /> },
-          { id:"progreso_atleta", label:"Progreso",      icon: <Camera size={18} strokeWidth={1.5} /> }
+          { id:"equipo",           label:"Mi Equipo",           group:"Plataforma",  hideOnMobile: true, icon: <UsersRound size={18} strokeWidth={1.5} /> },
+          { id:"agenda",           label:"Agenda",              group:"Consultorio", hideOnMobile: true, icon: <CalendarDays size={18} strokeWidth={1.5} /> },
+          { id:"plantillas",       label:"Mis Plantillas",      group:"Consultorio", hideOnMobile: true, icon: <Bookmark size={18} strokeWidth={1.5} /> },
+          {
+            id:"mi_entrenamiento",
+            label:"Mi Plan",
+            mobileLabel:"Mi Espacio",
+            group:"Mi Entreno",
+            activeAliases: ["mi_entrenamiento", "nutricion", "entrenamiento", "pasos", "progreso_atleta"],
+            icon: <Activity size={18} strokeWidth={1.5} />,
+          },
+          ...(personalServices.nutricion ? [{ id:"nutricion",     label:"Nutrición",     group:"Mi Entreno", hideOnMobile: true, icon: <UtensilsCrossed size={18} strokeWidth={1.5} /> }] : []),
+          ...(personalServices.entrenamiento ? [{ id:"entrenamiento", label:"Entrenamiento", group:"Mi Entreno", hideOnMobile: true, icon: <Dumbbell size={18} strokeWidth={1.5} /> }] : []),
+          { id:"progreso_atleta",  label:"Progreso",            group:"Mi Entreno", hideOnMobile: true, icon: <Camera size={18} strokeWidth={1.5} /> },
         ];
 
-  const firstStaffTab = role === "staff" ? (SIDEBAR_ITEMS[0]?.id || "perfil") : null;
-  const isStaffTabAllowed = role !== "staff" || tab === "perfil" || tab === "programar" || SIDEBAR_ITEMS.some((item) => item.id === tab);
+  const firstStaffTab = role === "staff" ? (SIDEBAR_ITEMS[0]?.id || "inicio") : null;
+  const isStaffTabAllowed = role !== "staff" || tab === "perfil" || tab === "programar" || SIDEBAR_ITEMS.some((item) => item.id === tab) || (tab === "pasos" && staffHasPasos);
 
   useEffect(() => {
     if (role === "staff" && !isStaffTabAllowed && firstStaffTab) {
@@ -1487,28 +1520,24 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
   useEffect(() => {
     if (role === "administrativo") {
-      if (["inicio", "mi_entrenamiento", "nutricion", "entrenamiento", "pasos", "progreso_atleta"].includes(tab)) {
-        setTab("clientes");
+      if (["mi_entrenamiento", "nutricion", "entrenamiento", "pasos", "progreso_atleta"].includes(tab)) {
+        setTab("inicio");
       }
       return;
     }
-    if (!isCivil && !isNutriRole && tab === "inicio") {
-      setTab("clientes");
-      return;
-    }
-    if ((isCivil || isNutriRole) && tab === "pasos") {
+    if (role !== "administrativo" && tab === "pasos") {
       setProgresoSectionReq((p) => ({ view: "actividad", nonce: (p?.nonce || 0) + 1 }));
       setTab("progreso_atleta");
       return;
     }
     if (!personalCycleLoaded) return;
-    const fallbackTab = isCivil ? "inicio" : (staffHasMiPlan ? "mi_entrenamiento" : "progreso_atleta");
+    const fallbackTab = isCivil ? "inicio" : (staffHasMiPlan ? "mi_entrenamiento" : (staffHasPersonalProgreso ? "progreso_atleta" : "inicio"));
     if (tab === "nutricion" && !canShowPersonalNutri) {
       setTab(canShowPersonalEntreno ? "entrenamiento" : fallbackTab);
     } else if (tab === "entrenamiento" && !canShowPersonalEntreno) {
       setTab(canShowPersonalNutri ? "nutricion" : fallbackTab);
     }
-  }, [tab, personalCycleLoaded, canShowPersonalNutri, canShowPersonalEntreno, staffHasMiPlan, isCivil, isNutriRole, role]);
+  }, [tab, personalCycleLoaded, canShowPersonalNutri, canShowPersonalEntreno, staffHasMiPlan, staffHasPersonalProgreso, isCivil, role]);
 
   const handlePaymentUploaded = async () => {
     try {
@@ -1538,7 +1567,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       brand={brand}
       onLogout={onLogout}
       session={session}
-      showMobileAjustesTab={!isCivil && !isNutriRole}
+      showMobileAjustesTab={false}
       hideMobileBottomBar={tab === "programar"}
       userAvatar={myProfile?.avatar_url || session?.data?.avatar_url || session?.avatar_url}
     >
@@ -1552,14 +1581,14 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
           <span>Tu suscripción vence pronto. Sube tu comprobante en Ajustes → Mi Membresía antes de 48 horas para evitar la suspensión.</span>
         </button>
       )}
-      {/* Barra contextual móvil para navegar dentro de Mi Espacio del nutriólogo sin saturar la barra inferior */}
-      {isNutriRole && ["mi_entrenamiento", "nutricion", "entrenamiento", "progreso_atleta"].includes(tab) && (
+      {/* Barra contextual móvil para navegar dentro de Mi Espacio sin saturar la barra inferior */}
+      {!isCivil && role !== "administrativo" && ["mi_entrenamiento", "nutricion", "entrenamiento", "progreso_atleta"].includes(tab) && (
         <div className="md:hidden shrink-0 bg-white border-b border-[#E2E8F0] px-3 py-2 flex items-center gap-1.5 overflow-x-auto scroll-hide">
           {[
-            { id: "mi_entrenamiento", label: "Mi Plan", show: true },
+            { id: "mi_entrenamiento", label: "Mi Plan", show: staffHasMiPlan },
             { id: "nutricion", label: "Nutrición", show: canShowPersonalNutri },
             { id: "entrenamiento", label: "Entreno", show: canShowPersonalEntreno },
-            { id: "progreso_atleta", label: "Progreso y Pasos", show: true },
+            { id: "progreso_atleta", label: staffHasPasos ? "Progreso y Pasos" : "Progreso", show: staffHasPersonalProgreso },
           ]
             .filter((item) => item.show)
             .map((item) => {
@@ -1622,6 +1651,48 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
           </Suspense>
         </div>
       )}
+      {!isCivil && !isNutriRole && (isSuperadmin || role === "staff" || role === "administrativo") && (tab === "inicio" || visitedTabs.has("inicio")) && (
+        <div className={tab === "inicio" ? "flex-1 flex flex-col bg-[#F7F9FC]" : "hidden"}>
+          <Suspense fallback={<div className="p-6 md:p-8 max-w-6xl w-full mx-auto"><ListSkeleton rows={4} /></div>}>
+            <InicioOperativo
+              profileId={myId}
+              clinicOwnerId={clinicOwnerId}
+              myProfile={myProfile}
+              session={session}
+              role={role}
+              isSuperadmin={isSuperadmin}
+              staffModules={staffModules}
+              staffHasPasos={staffHasPasos}
+              clientes={clientes}
+              getPatientRetention={getPatientRetention}
+              buildWhatsAppMessage={buildWhatsAppMessage}
+              getWhatsAppUrl={getWhatsAppUrl}
+              onOpenWaSheet={(c) => setSelectedWaClient(c)}
+              onNewClient={() => setShowNewClient(true)}
+              onNavigateTab={(nextTab, opts) => {
+                if (opts?.filtro) setFiltroRetencion(opts.filtro);
+                handleSetTab(nextTab);
+              }}
+              onOpenAjustes={(section = "cuenta") => {
+                if (section === "comisiones") {
+                  handleSetTab("comisiones");
+                  return;
+                }
+                setAjustesSection(section);
+                handleSetTab("perfil");
+              }}
+              hasMultipleRoles={Array.isArray(multiRoles) && multiRoles.length > 1}
+              multiRoles={multiRoles}
+              onChangeRole={onChangeRole}
+              personalActiveCycle={personalActiveCycle}
+              personalServices={personalServices}
+              myShadowClient={myShadowClient}
+              setMsg={setMsg}
+              isActive={tab === "inicio"}
+            />
+          </Suspense>
+        </div>
+      )}
       {/* Toast Notification (visible en móvil y escritorio, respeta áreas seguras) */}
       {msg && (
         <div className="fixed top-[max(0.75rem,env(safe-area-inset-top))] md:top-5 left-1/2 -translate-x-1/2 z-[120] w-[calc(100vw-1.5rem)] md:w-max max-w-md md:max-w-lg animate-in slide-in-from-top-4 duration-200 pointer-events-auto">
@@ -1651,6 +1722,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
             setTab={setTab}
             setEditClient={setEditClient}
             toggleActivo={toggleActivo}
+            isSuperadmin={isSuperadmin}
           />
         </Suspense>
       ) : !isCivil && isNutriRole && (tab === "clientes" || tab === "programar" || visitedTabs.has("clientes") || visitedTabs.has("programar")) ? (
@@ -2497,7 +2569,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
               profileId={myId}
               isSuperadmin={isSuperadmin}
               role={role}
-              onBack={isNutriRole ? () => handleSetTab("inicio") : undefined}
+              onBack={(isNutriRole || isSuperadmin || role === "staff") ? () => handleSetTab("inicio") : undefined}
             />
           </Suspense>
         </div>
@@ -2514,7 +2586,10 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       {(isSuperadmin || role === "staff") && (tab === "aprobaciones" || visitedTabs.has("aprobaciones")) && (
         <div className={tab === "aprobaciones" ? "flex-1 min-h-full flex flex-col w-full min-w-0 max-w-full bg-white md:bg-[#F7F9FC]" : "hidden"}>
           <Suspense fallback={<div className="p-6 md:p-8 w-full"><ListSkeleton rows={4} /></div>}>
-            <Aprobaciones setMsg={setMsg} />
+            <Aprobaciones
+              setMsg={setMsg}
+              approverName={role === "staff" ? (myProfile?.nombre || session?.data?.nombre || "") : ""}
+            />
           </Suspense>
         </div>
       )}
@@ -2522,7 +2597,13 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       {(isSuperadmin || (role === "staff" && staffModules.includes("pagos"))) && (tab === "pagos" || visitedTabs.has("pagos")) && (
         <div className={tab === "pagos" ? "flex-1 flex flex-col bg-white md:bg-[#F7F9FC]" : "hidden"}>
           <Suspense fallback={<div className="p-6 md:p-8 max-w-5xl w-full mx-auto"><ListSkeleton rows={4} /></div>}>
-            <ControlPagos setMsg={setMsg} />
+            <ControlPagos
+              setMsg={setMsg}
+              onOpenSpeiSettings={isSuperadmin ? () => {
+                setAjustesSection("cuenta");
+                handleSetTab("perfil");
+              } : null}
+            />
           </Suspense>
         </div>
       )}

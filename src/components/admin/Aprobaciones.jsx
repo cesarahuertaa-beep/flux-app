@@ -17,9 +17,10 @@ const formatSolicitudFecha = (iso) => {
   }
 };
 
-export default function Aprobaciones({ setMsg }) {
+export default function Aprobaciones({ setMsg, approverName = "" }) {
   const [filtroEstado, setFiltroEstado] = useState("pendiente"); // "todos" | "pendiente" | "rechazada"
   const [search, setSearch] = useState("");
+  const [selectedSolId, setSelectedSolId] = useState(null);
   const _peekSols = dbPeek("solicitudes_profesionales?order=created_at.desc");
   const [solicitudes, setSolicitudes] = useState(() => Array.isArray(_peekSols) ? _peekSols : []);
   const [loading, setLoading] = useState(() => _peekSols === null);
@@ -77,7 +78,8 @@ export default function Aprobaciones({ setMsg }) {
               cedula: targetCedula,
               nombre_marca: sol.nombre_marca || sol.nombre,
               mapa_url: sol.mapa_url || "",
-              activo: true
+              activo: true,
+              ...(approverName ? { creado_por_nombre: approverName } : {})
             });
             try { await authResetPassword(cleanEmail); } catch (e) {}
           } else {
@@ -87,7 +89,8 @@ export default function Aprobaciones({ setMsg }) {
                 nombre: sol.nombre,
                 nombre_marca: sol.nombre_marca || sol.nombre,
                 cedula: targetCedula,
-                mapa_url: sol.mapa_url || ""
+                mapa_url: sol.mapa_url || "",
+                ...(approverName ? { creado_por_nombre: approverName } : {})
               });
               if (authUser?.id) {
                 await dbPatch(`profiles?id=eq.${authUser.id}`, {
@@ -96,7 +99,8 @@ export default function Aprobaciones({ setMsg }) {
                   cedula: targetCedula,
                   nombre_marca: sol.nombre_marca || sol.nombre,
                   mapa_url: sol.mapa_url || "",
-                  activo: true
+                  activo: true,
+                  ...(approverName ? { creado_por_nombre: approverName } : {})
                 });
               }
             } catch (inviteErr) {
@@ -109,7 +113,8 @@ export default function Aprobaciones({ setMsg }) {
                     cedula: targetCedula,
                     nombre_marca: sol.nombre_marca || sol.nombre,
                     mapa_url: sol.mapa_url || "",
-                    activo: true
+                    activo: true,
+                    ...(approverName ? { creado_por_nombre: approverName } : {})
                   });
                 }
                 try { await authResetPassword(cleanEmail); } catch (e) {}
@@ -292,156 +297,283 @@ export default function Aprobaciones({ setMsg }) {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-0 md:gap-4">
-            {filteredSolicitudes.map(s => {
-              const fechaStr = formatSolicitudFecha(s.created_at);
-              const isTitular = s.tipo === "nutriologo";
-              const cleanPhone = s.telefono ? String(s.telefono).replace(/\D/g, "") : "";
-              const waPhone = cleanPhone.length === 10 ? `52${cleanPhone}` : cleanPhone;
+          <div className="lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+            <div className="lg:col-span-7 grid grid-cols-1 gap-0 md:gap-4">
+              {filteredSolicitudes.map(s => {
+                const fechaStr = formatSolicitudFecha(s.created_at);
+                const isTitular = s.tipo === "nutriologo";
+                const cleanPhone = s.telefono ? String(s.telefono).replace(/\D/g, "") : "";
+                const waPhone = cleanPhone.length === 10 ? `52${cleanPhone}` : cleanPhone;
+                const activeSolId = selectedSolId && filteredSolicitudes.some(x => x.id === selectedSolId) ? selectedSolId : filteredSolicitudes[0]?.id;
+                const isSelected = activeSolId === s.id;
 
-              return (
-                <div
-                  key={s.id}
-                  className="bg-white rounded-none md:rounded-2xl px-4 py-3.5 md:p-5 shadow-none md:shadow-xs border-b border-[#F1F5F9] last:border-b-0 md:border md:border-[#E2E8F0] flex flex-col gap-3 md:gap-4"
-                >
-                  {/* Encabezado de la solicitud con avatar de iniciales y badges homologados */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3 min-w-0 flex-1">
-                      <div className="w-11 h-11 rounded-xl bg-[#F0F4FA] border border-[#E2E8F0] flex items-center justify-center font-bold text-sm text-[var(--brand-primary)] shrink-0">
-                        {getInitials(s.nombre || "S")}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h3 className="font-bold text-[15px] md:text-base text-[#0B1929] leading-tight truncate">
-                          {s.nombre || "Sin nombre"}
-                        </h3>
-                        <p className="text-xs md:text-sm text-[#6B7A8D] truncate mt-0.5">{s.email}</p>
-                        <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
-                          <span
-                            className={`text-[10px] font-bold tracking-wide px-2 py-0.5 rounded uppercase border ${
-                              isTitular
-                                ? "bg-blue-50 text-blue-700 border-blue-200"
-                                : "bg-purple-50 text-purple-700 border-purple-200"
-                            }`}
-                          >
-                            {isTitular ? "Titular" : "Estudiante"}
-                          </span>
-                          {s.estado === "rechazada" && (
-                            <span className="text-[10px] font-bold tracking-wide px-2 py-0.5 rounded bg-red-50 text-red-600 border border-red-200 uppercase">
-                              Rechazada
-                            </span>
-                          )}
-                          {fechaStr && (
-                            <span className="inline-flex items-center gap-1 text-[11px] text-[#6B7A8D] font-medium">
-                              <Clock size={11} className="text-[#94A3B8]" />
-                              {fechaStr}
-                            </span>
-                          )}
-                          {waPhone && (
-                            <a
-                              href={`https://wa.me/${waPhone}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F0FDF4] text-[#15803D] border border-[#DCFCE7] text-[11px] font-semibold no-underline hover:bg-[#DCFCE7] transition-colors"
+                return (
+                  <div
+                    key={s.id}
+                    onClick={() => setSelectedSolId(s.id)}
+                    className={`bg-white rounded-none md:rounded-2xl px-4 py-3.5 md:p-5 shadow-none md:shadow-xs border-b border-[#F1F5F9] last:border-b-0 md:border flex flex-col gap-3 md:gap-4 lg:cursor-pointer transition-all ${
+                      isSelected ? "md:border-[var(--brand-primary)] md:ring-2 md:ring-[var(--brand-primary)]/15" : "md:border-[#E2E8F0]"
+                    }`}
+                  >
+                    {/* Encabezado de la solicitud con avatar de iniciales y badges homologados */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
+                        <div className="w-11 h-11 rounded-xl bg-[#F0F4FA] border border-[#E2E8F0] flex items-center justify-center font-bold text-sm text-[var(--brand-primary)] shrink-0">
+                          {getInitials(s.nombre || "S")}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-bold text-[15px] md:text-base text-[#0B1929] leading-tight truncate">
+                            {s.nombre || "Sin nombre"}
+                          </h3>
+                          <p className="text-xs md:text-sm text-[#6B7A8D] truncate mt-0.5">{s.email}</p>
+                          <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                            <span
+                              className={`text-[10px] font-bold tracking-wide px-2 py-0.5 rounded uppercase border ${
+                                isTitular
+                                  ? "bg-blue-50 text-blue-700 border-blue-200"
+                                  : "bg-purple-50 text-purple-700 border-purple-200"
+                              }`}
                             >
-                              <MessageCircle size={11} />
-                              WhatsApp
-                            </a>
-                          )}
+                              {isTitular ? "Titular" : "Estudiante"}
+                            </span>
+                            {s.estado === "rechazada" && (
+                              <span className="text-[10px] font-bold tracking-wide px-2 py-0.5 rounded bg-red-50 text-red-600 border border-red-200 uppercase">
+                                Rechazada
+                              </span>
+                            )}
+                            {fechaStr && (
+                              <span className="inline-flex items-center gap-1 text-[11px] text-[#6B7A8D] font-medium">
+                                <Clock size={11} className="text-[#94A3B8]" />
+                                {fechaStr}
+                              </span>
+                            )}
+                            {waPhone && (
+                              <a
+                                href={`https://wa.me/${waPhone}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#F0FDF4] text-[#15803D] border border-[#DCFCE7] text-[11px] font-semibold no-underline hover:bg-[#DCFCE7] transition-colors"
+                              >
+                                <MessageCircle size={11} />
+                                WhatsApp
+                              </a>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Detalles de verificación */}
-                  <div className="bg-[#F8FAFC] border border-[#E2E8F0]/80 p-3 rounded-xl flex flex-col gap-1.5 text-xs md:text-sm">
-                    <div className="text-[#0B1929]">
-                      <span className="font-semibold text-[#6B7A8D]">Cédula:</span>{" "}
-                      {s.tipo === "nutriologo_estudiante" ? (
-                        <span className="text-[#6B7A8D] italic">N/A (Estudiante)</span>
-                      ) : (
-                        <span className="font-medium">{s.cedula || "No especificada"}</span>
+                    {/* Detalles de verificación */}
+                    <div className="bg-[#F8FAFC] border border-[#E2E8F0]/80 p-3 rounded-xl flex flex-col gap-1.5 text-xs md:text-sm">
+                      <div className="text-[#0B1929]">
+                        <span className="font-semibold text-[#6B7A8D]">Cédula:</span>{" "}
+                        {s.tipo === "nutriologo_estudiante" ? (
+                          <span className="text-[#6B7A8D] italic">N/A (Estudiante)</span>
+                        ) : (
+                          <span className="font-medium">{s.cedula || "No especificada"}</span>
+                        )}
+                      </div>
+                      <div className="text-[#0B1929]">
+                        <span className="font-semibold text-[#6B7A8D]">Marca / Consultorio:</span>{" "}
+                        <span className="font-medium">{s.nombre_marca || "No especificada"}</span>
+                      </div>
+                      {(s.mapa_url || s.documentacion_url) && (
+                        <div className="flex items-center gap-3 flex-wrap pt-1 lg:hidden">
+                          {s.mapa_url && (
+                            <a
+                              href={s.mapa_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 text-xs md:text-sm text-[var(--brand-primary)] font-semibold hover:underline"
+                            >
+                              <MapPin size={14} className="shrink-0" />
+                              Ver ubicación
+                            </a>
+                          )}
+                          {s.documentacion_url && (
+                            <a
+                              href={s.documentacion_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 text-xs md:text-sm text-[var(--brand-primary)] font-semibold hover:underline"
+                            >
+                              <FileText size={14} className="shrink-0" />
+                              Ver documento
+                            </a>
+                          )}
+                        </div>
                       )}
                     </div>
-                    <div className="text-[#0B1929]">
-                      <span className="font-semibold text-[#6B7A8D]">Marca / Consultorio:</span>{" "}
-                      <span className="font-medium">{s.nombre_marca || "No especificada"}</span>
-                    </div>
-                    {(s.mapa_url || s.documentacion_url) && (
-                      <div className="flex items-center gap-3 flex-wrap pt-1">
-                        {s.mapa_url && (
-                          <a
-                            href={s.mapa_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-xs md:text-sm text-[var(--brand-primary)] font-semibold hover:underline"
-                          >
-                            <MapPin size={14} className="shrink-0" />
-                            Ver ubicación
-                          </a>
-                        )}
-                        {s.documentacion_url && (
-                          <a
-                            href={s.documentacion_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-xs md:text-sm text-[var(--brand-primary)] font-semibold hover:underline"
-                          >
-                            <FileText size={14} className="shrink-0" />
-                            Ver documento
-                          </a>
-                        )}
+
+                    {/* Botones de acción (visibles directamente en móvil y tarjeta) */}
+                    {s.estado === "rechazada" ? (
+                      <div className="flex items-center gap-2 mt-auto">
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); handleReactivate(s); }}
+                          className="flex-1 h-10 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs md:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <RotateCcw size={15} /> Reactivar a Pendiente
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); handleDelete(s.id); }}
+                          className="w-10 h-10 bg-white border border-[#E2E8F0] hover:bg-red-50 hover:border-red-200 text-[#6B7A8D] hover:text-red-500 rounded-xl flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                          title="Eliminar permanentemente"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 mt-auto">
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); handleApprove(s); }}
+                          className="flex-1 h-10 bg-[#10B981] hover:bg-[#059669] text-white rounded-xl text-xs md:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <CheckCircle2 size={15} /> Aprobar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); handleReject(s); }}
+                          className="flex-1 h-10 bg-white border border-[#E2E8F0] hover:bg-gray-50 text-[#6B7A8D] rounded-xl text-xs md:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <XCircle size={15} /> Rechazar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); handleDelete(s.id); }}
+                          className="w-10 h-10 bg-white border border-[#E2E8F0] hover:bg-red-50 hover:border-red-200 text-[#6B7A8D] hover:text-red-500 rounded-xl flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                          title="Eliminar solicitud"
+                        >
+                          <Trash2 size={16} />
+                        </button>
                       </div>
                     )}
                   </div>
+                );
+              })}
+            </div>
 
-                  {/* Botones de acción */}
-                  {s.estado === "rechazada" ? (
-                    <div className="flex items-center gap-2 mt-auto">
-                      <button
-                        type="button"
-                        onClick={() => handleReactivate(s)}
-                        className="flex-1 h-10 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs md:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <RotateCcw size={15} /> Reactivar a Pendiente
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(s.id)}
-                        className="w-10 h-10 bg-white border border-[#E2E8F0] hover:bg-red-50 hover:border-red-200 text-[#6B7A8D] hover:text-red-500 rounded-xl flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                        title="Eliminar permanentemente"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+            {/* Inspector lateral Desktop */}
+            {(() => {
+              const inspected = (selectedSolId && filteredSolicitudes.find(x => x.id === selectedSolId)) || filteredSolicitudes[0];
+              if (!inspected) return null;
+              const isTitular = inspected.tipo === "nutriologo";
+              const isPdfDoc = inspected.documentacion_url && /\.pdf($|\?)/i.test(inspected.documentacion_url);
+              const isImgDoc = inspected.documentacion_url && !isPdfDoc;
+
+              return (
+                <div className="hidden lg:flex lg:col-span-5 lg:sticky lg:top-6 flex-col bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+                  <div className="px-5 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-mono uppercase tracking-widest text-[#6B7A8D]">Inspector de Verificación</p>
+                      <h3 className="text-base font-bold text-[#0B1929] truncate">{inspected.nombre || "Sin nombre"}</h3>
                     </div>
-                  ) : (
-                    <div className="flex items-center gap-2 mt-auto">
-                      <button
-                        type="button"
-                        onClick={() => handleApprove(s)}
-                        className="flex-1 h-10 bg-[#10B981] hover:bg-[#059669] text-white rounded-xl text-xs md:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <CheckCircle2 size={15} /> Aprobar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleReject(s)}
-                        className="flex-1 h-10 bg-white border border-[#E2E8F0] hover:bg-gray-50 text-[#6B7A8D] rounded-xl text-xs md:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <XCircle size={15} /> Rechazar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(s.id)}
-                        className="w-10 h-10 bg-white border border-[#E2E8F0] hover:bg-red-50 hover:border-red-200 text-[#6B7A8D] hover:text-red-500 rounded-xl flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                        title="Eliminar solicitud"
-                      >
-                        <Trash2 size={16} />
-                      </button>
+                    <span className={`text-[10px] font-bold tracking-wide px-2.5 py-1 rounded-lg uppercase border shrink-0 ${
+                      isTitular ? "bg-blue-50 text-blue-700 border-blue-200" : "bg-purple-50 text-purple-700 border-purple-200"
+                    }`}>
+                      {isTitular ? "Titular" : "Estudiante"}
+                    </span>
+                  </div>
+
+                  <div className="p-5 space-y-4">
+                    <div className="grid grid-cols-2 gap-3 text-xs">
+                      <div className="bg-[#F8FAFC] p-3 rounded-xl border border-[#E2E8F0]">
+                        <p className="text-[#6B7A8D] font-semibold">Marca / Consultorio</p>
+                        <p className="text-[#0B1929] font-bold mt-0.5 truncate">{inspected.nombre_marca || "No especificada"}</p>
+                      </div>
+                      <div className="bg-[#F8FAFC] p-3 rounded-xl border border-[#E2E8F0]">
+                        <p className="text-[#6B7A8D] font-semibold">Cédula</p>
+                        <p className="text-[#0B1929] font-bold mt-0.5 truncate">
+                          {isTitular ? (inspected.cedula || "No especificada") : "N/A (Estudiante)"}
+                        </p>
+                      </div>
                     </div>
-                  )}
+
+                    {inspected.documentacion_url ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-[#0B1929]">Documento / Comprobante</span>
+                          <a
+                            href={inspected.documentacion_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+                          >
+                            Abrir en pestaña →
+                          </a>
+                        </div>
+                        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] overflow-hidden">
+                          {isPdfDoc ? (
+                            <iframe
+                              src={inspected.documentacion_url}
+                              title="Vista previa documento"
+                              className="w-full h-[300px] bg-white"
+                            />
+                          ) : isImgDoc ? (
+                            <img
+                              src={inspected.documentacion_url}
+                              alt="Documento profesional"
+                              className="w-full max-h-[300px] object-contain mx-auto bg-white"
+                            />
+                          ) : null}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-6 text-center text-xs text-[#6B7A8D]">
+                        Sin documento adjunto en esta solicitud.
+                      </div>
+                    )}
+
+                    {inspected.mapa_url && (
+                      <a
+                        href={inspected.mapa_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between p-3 rounded-xl border border-[#E2E8F0] hover:border-[var(--brand-primary)] text-xs font-semibold text-[var(--brand-primary)] transition-colors"
+                      >
+                        <span className="flex items-center gap-2">
+                          <MapPin size={15} />
+                          Ver ubicación del consultorio
+                        </span>
+                        <span>Abrir mapa →</span>
+                      </a>
+                    )}
+
+                    {inspected.estado === "rechazada" ? (
+                      <div className="flex items-center gap-2 pt-2 border-t border-[#F0F4FA]">
+                        <button
+                          type="button"
+                          onClick={() => handleReactivate(inspected)}
+                          className="flex-1 h-10 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <RotateCcw size={15} /> Reactivar a Pendiente
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 pt-2 border-t border-[#F0F4FA]">
+                        <button
+                          type="button"
+                          onClick={() => handleApprove(inspected)}
+                          className="flex-1 h-10 bg-[#10B981] hover:bg-[#059669] text-white rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <CheckCircle2 size={15} /> Aprobar Solicitud
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleReject(inspected)}
+                          className="h-10 px-4 bg-white border border-[#E2E8F0] hover:bg-gray-50 text-[#6B7A8D] rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <XCircle size={15} /> Rechazar
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               );
-            })}
+            })()}
           </div>
         )}
       </div>

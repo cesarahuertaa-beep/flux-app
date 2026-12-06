@@ -19,6 +19,7 @@ import { ListSkeleton } from "../ui/Skeleton";
 import { CustomSelect } from "../ui/CustomSelect";
 import { ConfirmModal } from "../ui/ConfirmModal";
 import { useBackButton } from "../../lib/backButtonHandler";
+import { isNativePlayApp } from "../../lib/playBilling";
 
 // ── Shared StatusBadge ──────────────────────────────────────────────────────
 const StatusBadge = ({ s }) => {
@@ -46,9 +47,11 @@ const StatusBadge = ({ s }) => {
   return null;
 };
 
-export default function ControlPagos({ setMsg }) {
+export default function ControlPagos({ setMsg, onOpenSpeiSettings = null }) {
+  const isPlayApp = isNativePlayApp();
   // ── Switch principal: 'nutriologos' | 'atletas' | 'tarifas' ────────────────
   const [activeTab, setActiveTab] = useState("nutriologos");
+  const [selectedReceiptKey, setSelectedReceiptKey] = useState(null);
 
   const _peekRecibos = dbPeek("recibos_pago?order=created_at.desc");
   const _peekCfg = dbPeek("configuracion_plataforma?id=eq.1");
@@ -515,16 +518,28 @@ export default function ControlPagos({ setMsg }) {
     <div ref={topRef} className="w-full max-w-full min-w-0 flex-1 min-h-full flex flex-col overflow-x-hidden bg-white md:bg-[#F7F9FC]">
       {/* ── Cabecera Blanca Unificada (estándar 42px) ── */}
       <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4 shrink-0">
-        <div className="min-w-0">
-          <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
-            Panel de Administración
-          </p>
-          <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
-            Control de Ingresos
-          </h1>
-          <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
-            Auditoría financiera y conciliación de suscripciones de nutriólogos y atletas independientes
-          </p>
+        <div className="min-w-0 flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
+          <div className="min-w-0">
+            <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
+              Panel de Administración
+            </p>
+            <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
+              Control de Ingresos
+            </h1>
+            <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
+              Auditoría financiera y conciliación de suscripciones de nutriólogos y atletas independientes
+            </p>
+          </div>
+          {!isPlayApp && typeof onOpenSpeiSettings === "function" && (
+            <button
+              type="button"
+              onClick={onOpenSpeiSettings}
+              className="self-start sm:self-auto inline-flex items-center gap-1.5 h-[36px] md:h-[38px] px-3.5 rounded-xl bg-[#F8FAFC] hover:bg-[#F0F4FA] border border-[#E2E8F0] text-xs font-bold text-[#0B1929] transition-colors shrink-0 cursor-pointer"
+            >
+              <CreditCard size={14} className="text-[var(--brand-primary)]" />
+              <span>Configuración SPEI</span>
+            </button>
+          )}
         </div>
 
         {/* Fila 1: Buscador (42px) + Selector de Mes (42px) para Nutriólogos y Atletas */}
@@ -706,108 +721,119 @@ export default function ControlPagos({ setMsg }) {
               </div>
             </div>
 
-            {/* Tabla Desktop y Tarjetas Móviles */}
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
-              {loading ? (
-                <div className="p-6"><ListSkeleton rows={4} /></div>
-              ) : (
-                <>
-                  {/* Vista Desktop (Tabla) */}
-                  <div className="overflow-x-auto hidden md:block">
-                    <table className="w-full text-left border-collapse min-w-[700px]">
-                      <thead>
-                        <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
-                          <th className="py-3 px-6 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">Fecha / Hora</th>
-                          <th className="py-3 px-6 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">Especialista</th>
-                          <th className="py-3 px-6 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider text-center">Vigencia Hasta</th>
-                          <th className="py-3 px-6 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider text-right">Monto</th>
-                          <th className="py-3 px-6 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider text-center">Estado</th>
-                          <th className="py-3 px-6 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider text-center">Acciones</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {filtradosNutri.length === 0 ? (
-                          <tr>
-                            <td colSpan="6" className="py-12 text-center text-[#6B7A8D] text-sm">
-                              No se encontraron recibos de nutriólogos en esta vista.
-                            </td>
+            {/* Tabla Desktop + Inspector SPEI Lateral / Tarjetas Móviles */}
+            <div className="lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+              <div className="lg:col-span-8 min-w-0 bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
+                {loading ? (
+                  <div className="p-6"><ListSkeleton rows={4} /></div>
+                ) : (
+                  <>
+                    {/* Vista Desktop (Tabla) */}
+                    <div className="overflow-x-auto hidden md:block">
+                      <table className="w-full text-left border-collapse min-w-[660px]">
+                        <thead>
+                          <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                            <th className="py-3 px-5 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">Fecha / Hora</th>
+                            <th className="py-3 px-5 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">Especialista</th>
+                            <th className="py-3 px-5 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider text-center">Vigencia Hasta</th>
+                            <th className="py-3 px-5 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider text-right">Monto</th>
+                            <th className="py-3 px-5 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider text-center">Estado</th>
+                            <th className="py-3 px-5 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider text-center">Acciones</th>
                           </tr>
-                        ) : paginatedNutri.map((r) => {
-                          const nutri = nutriologos[r.nutriologo_id];
-                          return (
-                            <tr key={r.id} className="hover:bg-[#F8FAFC]/70 transition-colors">
-                              <td className="py-3.5 px-6 text-sm text-[#0B1929]">
-                                <span className="font-semibold block">{new Date(r.created_at).toLocaleDateString('es-MX')}</span>
-                                <span className="text-xs text-[#6B7A8D]">{new Date(r.created_at).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</span>
-                              </td>
-                              <td className="py-3.5 px-6">
-                                <div className="font-bold text-[#0B1929]">{nutri?.nombre || "Nutriólogo"}</div>
-                                <div className="text-xs text-[#6B7A8D] flex items-center gap-1.5">
-                                  {nutri?.email && <span>{nutri.email}</span>}
-                                  {nutri?.creado_por && (
-                                    <span className="text-[11px] text-indigo-600 bg-indigo-50 px-1.5 py-0.2 rounded font-medium">
-                                      Por: {nutri.creado_por}
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="py-3.5 px-6 text-sm text-center font-medium text-[#475569]">
-                                <div>
-                                  {r.fecha_corte_mes ? new Date(r.fecha_corte_mes.includes("T") ? r.fecha_corte_mes : `${r.fecha_corte_mes}T12:00:00`).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}
-                                </div>
-                                <span className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                                  inferReceiptPeriod(r) === "anual"
-                                    ? "bg-indigo-50 text-indigo-700 border border-indigo-200/80"
-                                    : "bg-slate-100 text-slate-600"
-                                }`}>
-                                  {inferReceiptPeriod(r) === "anual" ? "Anual" : "Mensual"}
-                                </span>
-                              </td>
-                              <td className="py-3.5 px-6 font-black text-emerald-600 text-right text-base">
-                                ${Number(r.monto ?? r.monto_pagado ?? 0).toFixed(2)}
-                              </td>
-                              <td className="py-3.5 px-6 text-center">
-                                <div className="flex justify-center">
-                                  <StatusBadge s={r.estado} />
-                                </div>
-                              </td>
-                              <td className="py-3.5 px-6 text-center">
-                                <div className="flex items-center justify-center gap-1.5">
-                                  <button
-                                    onClick={() => setModalImg(r.comprobante_url)}
-                                    className="p-2 text-blue-600 hover:bg-blue-50 rounded-xl transition-colors cursor-pointer"
-                                    title="Ver comprobante"
-                                  >
-                                    <Eye size={17} />
-                                  </button>
-                                  {r.estado === "pendiente" && (
-                                    <>
-                                      <button
-                                        onClick={() => requestEstadoConfirm(r, "aprobado")}
-                                        className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors cursor-pointer"
-                                        title="Aprobar pago"
-                                      >
-                                        <CheckCircle2 size={17} />
-                                      </button>
-                                      <button
-                                        onClick={() => requestEstadoConfirm(r, "rechazado")}
-                                        className="p-2 text-red-600 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
-                                        title="Rechazar pago"
-                                      >
-                                        <XCircle size={17} />
-                                      </button>
-                                    </>
-                                  )}
-                                </div>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {filtradosNutri.length === 0 ? (
+                            <tr>
+                              <td colSpan="6" className="py-12 text-center text-[#6B7A8D] text-sm">
+                                No se encontraron recibos de nutriólogos en esta vista.
                               </td>
                             </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                          ) : paginatedNutri.map((r) => {
+                            const nutri = nutriologos[r.nutriologo_id];
+                            const inspectedNutri = (selectedReceiptKey?.startsWith("nutri:")
+                              ? paginatedNutri.find(x => `nutri:${x.id}` === selectedReceiptKey)
+                              : null) || paginatedNutri[0];
+                            const isInspected = inspectedNutri?.id === r.id;
+                            return (
+                              <tr
+                                key={r.id}
+                                onClick={() => setSelectedReceiptKey(`nutri:${r.id}`)}
+                                className={`transition-colors lg:cursor-pointer ${
+                                  isInspected ? "bg-[var(--brand-primary)]/5" : "hover:bg-[#F8FAFC]/70"
+                                }`}
+                              >
+                                <td className="py-3.5 px-5 text-sm text-[#0B1929]">
+                                  <span className="font-semibold block">{new Date(r.created_at).toLocaleDateString('es-MX')}</span>
+                                  <span className="text-xs text-[#6B7A8D]">{new Date(r.created_at).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</span>
+                                </td>
+                                <td className="py-3.5 px-5">
+                                  <div className="font-bold text-[#0B1929]">{nutri?.nombre || "Nutriólogo"}</div>
+                                  <div className="text-xs text-[#6B7A8D] flex items-center gap-1.5 flex-wrap">
+                                    {nutri?.email && <span>{nutri.email}</span>}
+                                    {nutri?.creado_por && (
+                                      <span className="text-[11px] text-indigo-600 bg-indigo-50 px-1.5 py-0.2 rounded font-medium">
+                                        Por: {nutri.creado_por}
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="py-3.5 px-5 text-sm text-center font-medium text-[#475569]">
+                                  <div>
+                                    {r.fecha_corte_mes ? new Date(r.fecha_corte_mes.includes("T") ? r.fecha_corte_mes : `${r.fecha_corte_mes}T12:00:00`).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}
+                                  </div>
+                                  <span className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                    inferReceiptPeriod(r) === "anual"
+                                      ? "bg-indigo-50 text-indigo-700 border border-indigo-200/80"
+                                      : "bg-slate-100 text-slate-600"
+                                  }`}>
+                                    {inferReceiptPeriod(r) === "anual" ? "Anual" : "Mensual"}
+                                  </span>
+                                </td>
+                                <td className="py-3.5 px-5 font-black text-emerald-600 text-right text-base">
+                                  ${Number(r.monto ?? r.monto_pagado ?? 0).toFixed(2)}
+                                </td>
+                                <td className="py-3.5 px-5 text-center">
+                                  <div className="flex justify-center">
+                                    <StatusBadge s={r.estado} />
+                                  </div>
+                                </td>
+                                <td className="py-3.5 px-5 text-center">
+                                  <div className="flex items-center justify-center gap-1.5">
+                                    <button
+                                      onClick={(e) => { e.stopPropagation(); setModalImg(r.comprobante_url); }}
+                                      className="p-2 text-blue-600 hover:bg-blue-50 rounded-xl transition-colors cursor-pointer"
+                                      title="Ampliar comprobante"
+                                    >
+                                      <Eye size={17} />
+                                    </button>
+                                    {r.estado === "pendiente" && (
+                                      <>
+                                        <button
+                                          onClick={(e) => { e.stopPropagation(); requestEstadoConfirm(r, "aprobado"); }}
+                                          className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors cursor-pointer"
+                                          title="Aprobar pago"
+                                        >
+                                          <CheckCircle2 size={17} />
+                                        </button>
+                                        <button
+                                          onClick={(e) => { e.stopPropagation(); requestEstadoConfirm(r, "rechazado"); }}
+                                          className="p-2 text-red-600 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
+                                          title="Rechazar pago"
+                                        >
+                                          <XCircle size={17} />
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
 
-                  {/* Vista Móvil (Tarjetas Homologadas) */}
+                    {/* Vista Móvil (Tarjetas Homologadas) */}
                   <div className="md:hidden flex flex-col divide-y divide-gray-100">
                     {filtradosNutri.length === 0 ? (
                       <div className="py-10 text-center text-[#6B7A8D] text-sm">
@@ -882,6 +908,98 @@ export default function ControlPagos({ setMsg }) {
                   </div>
                 </>
               )}
+              </div>
+
+              {/* Inspector SPEI Desktop (Nutriólogos) */}
+              {(() => {
+                const inspected = (selectedReceiptKey?.startsWith("nutri:")
+                  ? paginatedNutri.find(x => `nutri:${x.id}` === selectedReceiptKey)
+                  : null) || paginatedNutri[0];
+                if (!inspected) {
+                  return (
+                    <div className="hidden lg:flex lg:col-span-4 bg-white rounded-2xl border border-dashed border-[#CBD5E1] p-6 flex-col items-center justify-center text-center text-xs text-[#6B7A8D] min-h-[260px]">
+                      Selecciona o filtra un recibo para inspeccionar su comprobante SPEI.
+                    </div>
+                  );
+                }
+                const nutri = nutriologos[inspected.nutriologo_id];
+                const isPdf = inspected.comprobante_url && /\.pdf($|\?)/i.test(inspected.comprobante_url);
+                return (
+                  <div className="hidden lg:flex lg:col-span-4 lg:sticky lg:top-6 flex-col bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+                    <div className="px-4 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-mono uppercase tracking-widest text-[#6B7A8D]">Inspector SPEI</p>
+                        <h3 className="text-sm font-bold text-[#0B1929] truncate">{nutri?.nombre || "Nutriólogo"}</h3>
+                      </div>
+                      <StatusBadge s={inspected.estado} />
+                    </div>
+                    <div className="p-4 space-y-3">
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-2xl font-black text-emerald-600">
+                          ${Number(inspected.monto ?? inspected.monto_pagado ?? 0).toFixed(2)}
+                        </span>
+                        <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                          {inferReceiptPeriod(inspected) === "anual" ? "Plan Anual" : "Plan Mensual"}
+                        </span>
+                      </div>
+                      {nutri?.creado_por && (
+                        <div className="text-xs text-indigo-700 bg-indigo-50 border border-indigo-200/70 px-3 py-1.5 rounded-xl font-semibold">
+                          Invitado por: {nutri.creado_por}
+                        </div>
+                      )}
+                      {inspected.comprobante_url ? (
+                        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] overflow-hidden">
+                          {isPdf ? (
+                            <iframe
+                              src={inspected.comprobante_url}
+                              title="Comprobante SPEI PDF"
+                              className="w-full h-[260px] bg-white"
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setModalImg(inspected.comprobante_url)}
+                              className="w-full block cursor-zoom-in group relative bg-white"
+                              title="Clic para ampliar"
+                            >
+                              <img
+                                src={inspected.comprobante_url}
+                                alt="Comprobante SPEI"
+                                className="w-full max-h-[260px] object-contain mx-auto"
+                              />
+                              <span className="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-[#0B1929]/75 text-white text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity">
+                                Ampliar
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-6 text-center text-xs text-[#6B7A8D]">
+                          Sin archivo de comprobante adjunto.
+                        </div>
+                      )}
+                      {inspected.estado === "pendiente" && (
+                        <div className="flex items-center gap-2 pt-2 border-t border-[#F0F4FA]">
+                          <button
+                            type="button"
+                            onClick={() => requestEstadoConfirm(inspected, "aprobado")}
+                            className="flex-1 h-10 bg-[#10B981] hover:bg-[#059669] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <CheckCircle2 size={15} /> Aprobar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => requestEstadoConfirm(inspected, "rechazado")}
+                            className="h-10 px-4 bg-white border border-[#E2E8F0] hover:bg-red-50 hover:text-red-600 text-[#6B7A8D] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <XCircle size={15} /> Rechazar
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -912,103 +1030,114 @@ export default function ControlPagos({ setMsg }) {
               </div>
             </div>
 
-            {/* Tabla Desktop y Tarjetas Móviles */}
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
-              {loadingCivil ? (
-                <div className="p-6"><ListSkeleton rows={4} /></div>
-              ) : (
-                <>
-                  {/* Vista Desktop (Tabla) */}
-                  <div className="overflow-x-auto hidden md:block">
-                    <table className="w-full text-left border-collapse min-w-[700px]">
-                      <thead>
-                        <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
-                          <th className="py-3 px-6 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">Fecha / Hora</th>
-                          <th className="py-3 px-6 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">Atleta</th>
-                          <th className="py-3 px-6 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider text-center">Vigencia Hasta</th>
-                          <th className="py-3 px-6 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider text-right">Monto</th>
-                          <th className="py-3 px-6 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider text-center">Estado</th>
-                          <th className="py-3 px-6 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider text-center">Acciones</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {filtradosCivil.length === 0 ? (
-                          <tr>
-                            <td colSpan="6" className="py-12 text-center text-[#6B7A8D] text-sm">
-                              {recibosCivil.length === 0 ? "Aún no hay comprobantes de atletas independientes." : "No hay recibos en esta categoría."}
-                            </td>
+            {/* Tabla Desktop + Inspector Lateral / Tarjetas Móviles */}
+            <div className="lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+              <div className="lg:col-span-8 min-w-0 bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
+                {loadingCivil ? (
+                  <div className="p-6"><ListSkeleton rows={4} /></div>
+                ) : (
+                  <>
+                    {/* Vista Desktop (Tabla) */}
+                    <div className="overflow-x-auto hidden md:block">
+                      <table className="w-full text-left border-collapse min-w-[660px]">
+                        <thead>
+                          <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                            <th className="py-3 px-5 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">Fecha / Hora</th>
+                            <th className="py-3 px-5 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">Atleta</th>
+                            <th className="py-3 px-5 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider text-center">Vigencia Hasta</th>
+                            <th className="py-3 px-5 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider text-right">Monto</th>
+                            <th className="py-3 px-5 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider text-center">Estado</th>
+                            <th className="py-3 px-5 text-xs font-bold text-[#6B7A8D] uppercase tracking-wider text-center">Acciones</th>
                           </tr>
-                        ) : paginatedCivil.map((r) => {
-                          const cli = clientesCivil[r.cliente_id];
-                          return (
-                            <tr key={r.id} className="hover:bg-[#F8FAFC]/70 transition-colors">
-                              <td className="py-3.5 px-6 text-sm text-[#0B1929]">
-                                <span className="font-semibold block">{new Date(r.created_at).toLocaleDateString('es-MX')}</span>
-                                <span className="text-xs text-[#6B7A8D]">{new Date(r.created_at).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</span>
-                              </td>
-                              <td className="py-3.5 px-6">
-                                <div className="font-bold text-[#0B1929]">{cli?.nombre || "Atleta Independiente"}</div>
-                                <div className="text-xs text-[#6B7A8D]">{cli?.email || "Sin email"}</div>
-                              </td>
-                              <td className="py-3.5 px-6 text-sm text-center font-medium text-[#475569]">
-                                <div>
-                                  {r.fecha_corte_mes ? new Date(r.fecha_corte_mes.includes("T") ? r.fecha_corte_mes : `${r.fecha_corte_mes}T12:00:00`).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}
-                                </div>
-                                <span className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                                  inferReceiptPeriod(r) === "anual"
-                                    ? "bg-indigo-50 text-indigo-700 border border-indigo-200/80"
-                                    : "bg-slate-100 text-slate-600"
-                                }`}>
-                                  {inferReceiptPeriod(r) === "anual" ? "Anual" : "Mensual"}
-                                </span>
-                              </td>
-                              <td className="py-3.5 px-6 font-black text-emerald-600 text-right text-base">
-                                ${Number(r.monto ?? r.monto_pagado ?? 0).toFixed(2)}
-                              </td>
-                              <td className="py-3.5 px-6 text-center">
-                                <div className="flex justify-center">
-                                  <StatusBadge s={r.estado} />
-                                </div>
-                              </td>
-                              <td className="py-3.5 px-6 text-center">
-                                <div className="flex items-center justify-center gap-1.5">
-                                  {r.comprobante_url && (
-                                    <button
-                                      onClick={() => setModalImg(r.comprobante_url)}
-                                      className="p-2 text-blue-600 hover:bg-blue-50 rounded-xl transition-colors cursor-pointer"
-                                      title="Ver comprobante"
-                                    >
-                                      <Eye size={17} />
-                                    </button>
-                                  )}
-                                  {r.estado === "pendiente" && (
-                                    <>
-                                      <button
-                                        onClick={() => requestEstadoCivilConfirm(r, "aprobado")}
-                                        className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors cursor-pointer"
-                                        title="Aprobar pago"
-                                      >
-                                        <CheckCircle2 size={17} />
-                                      </button>
-                                      <button
-                                        onClick={() => requestEstadoCivilConfirm(r, "rechazado")}
-                                        className="p-2 text-red-600 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
-                                        title="Rechazar pago"
-                                      >
-                                        <XCircle size={17} />
-                                      </button>
-                                    </>
-                                  )}
-                                </div>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {filtradosCivil.length === 0 ? (
+                            <tr>
+                              <td colSpan="6" className="py-12 text-center text-[#6B7A8D] text-sm">
+                                {recibosCivil.length === 0 ? "Aún no hay comprobantes de atletas independientes." : "No hay recibos en esta categoría."}
                               </td>
                             </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                          ) : paginatedCivil.map((r) => {
+                            const cli = clientesCivil[r.cliente_id];
+                            const inspectedCivil = (selectedReceiptKey?.startsWith("civil:")
+                              ? paginatedCivil.find(x => `civil:${x.id}` === selectedReceiptKey)
+                              : null) || paginatedCivil[0];
+                            const isInspected = inspectedCivil?.id === r.id;
+                            return (
+                              <tr
+                                key={r.id}
+                                onClick={() => setSelectedReceiptKey(`civil:${r.id}`)}
+                                className={`transition-colors lg:cursor-pointer ${
+                                  isInspected ? "bg-[var(--brand-primary)]/5" : "hover:bg-[#F8FAFC]/70"
+                                }`}
+                              >
+                                <td className="py-3.5 px-5 text-sm text-[#0B1929]">
+                                  <span className="font-semibold block">{new Date(r.created_at).toLocaleDateString('es-MX')}</span>
+                                  <span className="text-xs text-[#6B7A8D]">{new Date(r.created_at).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}</span>
+                                </td>
+                                <td className="py-3.5 px-5">
+                                  <div className="font-bold text-[#0B1929]">{cli?.nombre || "Atleta Independiente"}</div>
+                                  <div className="text-xs text-[#6B7A8D]">{cli?.email || "Sin email"}</div>
+                                </td>
+                                <td className="py-3.5 px-5 text-sm text-center font-medium text-[#475569]">
+                                  <div>
+                                    {r.fecha_corte_mes ? new Date(r.fecha_corte_mes.includes("T") ? r.fecha_corte_mes : `${r.fecha_corte_mes}T12:00:00`).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}
+                                  </div>
+                                  <span className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                    inferReceiptPeriod(r) === "anual"
+                                      ? "bg-indigo-50 text-indigo-700 border border-indigo-200/80"
+                                      : "bg-slate-100 text-slate-600"
+                                  }`}>
+                                    {inferReceiptPeriod(r) === "anual" ? "Anual" : "Mensual"}
+                                  </span>
+                                </td>
+                                <td className="py-3.5 px-5 font-black text-emerald-600 text-right text-base">
+                                  ${Number(r.monto ?? r.monto_pagado ?? 0).toFixed(2)}
+                                </td>
+                                <td className="py-3.5 px-5 text-center">
+                                  <div className="flex justify-center">
+                                    <StatusBadge s={r.estado} />
+                                  </div>
+                                </td>
+                                <td className="py-3.5 px-5 text-center">
+                                  <div className="flex items-center justify-center gap-1.5">
+                                    {r.comprobante_url && (
+                                      <button
+                                        onClick={(e) => { e.stopPropagation(); setModalImg(r.comprobante_url); }}
+                                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-xl transition-colors cursor-pointer"
+                                        title="Ampliar comprobante"
+                                      >
+                                        <Eye size={17} />
+                                      </button>
+                                    )}
+                                    {r.estado === "pendiente" && (
+                                      <>
+                                        <button
+                                          onClick={(e) => { e.stopPropagation(); requestEstadoCivilConfirm(r, "aprobado"); }}
+                                          className="p-2 text-emerald-600 hover:bg-emerald-50 rounded-xl transition-colors cursor-pointer"
+                                          title="Aprobar pago"
+                                        >
+                                          <CheckCircle2 size={17} />
+                                        </button>
+                                        <button
+                                          onClick={(e) => { e.stopPropagation(); requestEstadoCivilConfirm(r, "rechazado"); }}
+                                          className="p-2 text-red-600 hover:bg-red-50 rounded-xl transition-colors cursor-pointer"
+                                          title="Rechazar pago"
+                                        >
+                                          <XCircle size={17} />
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
 
-                  {/* Vista Móvil (Tarjetas Homologadas) */}
+                    {/* Vista Móvil (Tarjetas Homologadas) */}
                   <div className="md:hidden flex flex-col divide-y divide-gray-100">
                     {filtradosCivil.length === 0 ? (
                       <div className="py-10 text-center text-[#6B7A8D] text-sm">
@@ -1083,6 +1212,93 @@ export default function ControlPagos({ setMsg }) {
                   </div>
                 </>
               )}
+              </div>
+
+              {/* Inspector SPEI Desktop (Atletas Independientes) */}
+              {(() => {
+                const inspected = (selectedReceiptKey?.startsWith("civil:")
+                  ? paginatedCivil.find(x => `civil:${x.id}` === selectedReceiptKey)
+                  : null) || paginatedCivil[0];
+                if (!inspected) {
+                  return (
+                    <div className="hidden lg:flex lg:col-span-4 bg-white rounded-2xl border border-dashed border-[#CBD5E1] p-6 flex-col items-center justify-center text-center text-xs text-[#6B7A8D] min-h-[260px]">
+                      Selecciona un recibo para inspeccionar su comprobante.
+                    </div>
+                  );
+                }
+                const cli = clientesCivil[inspected.cliente_id];
+                const isPdf = inspected.comprobante_url && /\.pdf($|\?)/i.test(inspected.comprobante_url);
+                return (
+                  <div className="hidden lg:flex lg:col-span-4 lg:sticky lg:top-6 flex-col bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+                    <div className="px-4 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-mono uppercase tracking-widest text-[#6B7A8D]">Inspector Atleta</p>
+                        <h3 className="text-sm font-bold text-[#0B1929] truncate">{cli?.nombre || "Atleta Independiente"}</h3>
+                      </div>
+                      <StatusBadge s={inspected.estado} />
+                    </div>
+                    <div className="p-4 space-y-3">
+                      <div className="flex items-baseline justify-between">
+                        <span className="text-2xl font-black text-emerald-600">
+                          ${Number(inspected.monto ?? inspected.monto_pagado ?? 0).toFixed(2)}
+                        </span>
+                        <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                          {inferReceiptPeriod(inspected) === "anual" ? "Plan Anual" : "Plan Mensual"}
+                        </span>
+                      </div>
+                      {inspected.comprobante_url ? (
+                        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] overflow-hidden">
+                          {isPdf ? (
+                            <iframe
+                              src={inspected.comprobante_url}
+                              title="Comprobante PDF"
+                              className="w-full h-[260px] bg-white"
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setModalImg(inspected.comprobante_url)}
+                              className="w-full block cursor-zoom-in group relative bg-white"
+                              title="Clic para ampliar"
+                            >
+                              <img
+                                src={inspected.comprobante_url}
+                                alt="Comprobante"
+                                className="w-full max-h-[260px] object-contain mx-auto"
+                              />
+                              <span className="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-[#0B1929]/75 text-white text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity">
+                                Ampliar
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-6 text-center text-xs text-[#6B7A8D]">
+                          Pago registrado sin comprobante adjunto.
+                        </div>
+                      )}
+                      {inspected.estado === "pendiente" && (
+                        <div className="flex items-center gap-2 pt-2 border-t border-[#F0F4FA]">
+                          <button
+                            type="button"
+                            onClick={() => requestEstadoCivilConfirm(inspected, "aprobado")}
+                            className="flex-1 h-10 bg-[#10B981] hover:bg-[#059669] text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <CheckCircle2 size={15} /> Aprobar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => requestEstadoCivilConfirm(inspected, "rechazado")}
+                            className="h-10 px-4 bg-white border border-[#E2E8F0] hover:bg-red-50 hover:text-red-600 text-[#6B7A8D] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <XCircle size={15} /> Rechazar
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         )}

@@ -120,7 +120,7 @@ const LogoPicker = ({ value, onChange, onRemove, uploading }) => (
   </div>
 );
 
-export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, setSelected, setTab, setEditClient, toggleActivo }) {
+export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, setSelected, setTab, setEditClient, toggleActivo, isSuperadmin: propIsSuperadmin = null }) {
   const _peekNutris = dbPeek("profiles?role=in.(nutriologo,nutriologo_estudiante)&order=created_at.desc");
   const _peekMe = myId ? dbPeek(`profiles?id=eq.${myId}`) : null;
   const [nutriologos, setNutriologos] = useState(() => {
@@ -181,6 +181,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
   const [resolvedOwnerId, setResolvedOwnerId] = useState(myId);
   const [myName, setMyName] = useState("");
   const [myRole, setMyRole] = useState("superadmin");
+  const isOwnerSuperadmin = propIsSuperadmin ?? (myRole === "superadmin");
   const [fluxStaffList, setFluxStaffList] = useState([]);
   const [recibosNutriList, setRecibosNutriList] = useState(() => {
     const peeked = dbPeek("recibos_pago?order=created_at.desc");
@@ -2008,7 +2009,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
           })()}
 
           <div className="pt-4 border-t border-slate-100 mt-4">
-            {showConfirmDeleteNutri && !showEditNutri.isSuperadmin ? (
+            {showConfirmDeleteNutri && isOwnerSuperadmin && !showEditNutri.isSuperadmin ? (
               <div className="bg-red-50 border border-red-100 p-3 rounded-xl">
                 <p className="text-red-700 text-xs font-bold mb-2">
                   Esta acción es irreversible. Se eliminará al nutriólogo y todos los expedientes clínicos de sus pacientes (si algún paciente tiene cuenta independiente, su cuenta independiente se conservará).
@@ -2029,7 +2030,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
               </div>
             ) : (
               <div className="flex items-center justify-between">
-                {!showEditNutri.isSuperadmin ? (
+                {isOwnerSuperadmin && !showEditNutri.isSuperadmin ? (
                   <button onClick={() => setShowConfirmDeleteNutri(true)} className="text-xs font-bold text-red-500 hover:text-red-700 transition-colors flex items-center gap-1">
                     <Trash2 size={14} /> Borrar Nutriólogo
                   </button>

@@ -1,16 +1,17 @@
-import React, { useRef, useState } from "react";
+import { useState } from "react";
 import { Building2 } from "lucide-react";
 import { storageUpload, storageDelete } from "../../lib/supabase";
-import { cacheMediaUrl } from "../../lib/mediaCache";
+import { cacheMediaUrl, CachedImage } from "../../lib/mediaCache";
 import { showFluxAlert } from "../ui/ConfirmModal";
 import BrandColorPicker from "../ui/BrandColorPicker";
 import PhotoUploadBox from "../ui/PhotoUploadBox";
 
-export default function IdentidadEmpresarialCard({ form, setForm, loading, onSave, isSaving, children, isSuperadmin, isEstudiante = false }) {
+export default function IdentidadEmpresarialCard({ form, setForm, loading, onSave, isSaving, children, isEstudiante = false, readOnly = false }) {
   const [uploading, setUploading] = useState(false);
   const [tempLogoFile, setTempLogoFile] = useState(null);
 
   const handleFileChange = async (e) => {
+    if (readOnly) return;
     const file = e.target.files?.[0];
     if (!file) return;
     setTempLogoFile(file);
@@ -37,6 +38,7 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
   };
 
   const handleRemoveLogo = async () => {
+    if (readOnly) return;
     setTempLogoFile(null);
     if (form.logo_url && form.logo_url.includes("storage/v1/object/public/logos/")) {
       const oldPath = form.logo_url.split("/public/logos/")[1];
@@ -49,6 +51,7 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
   };
 
   const handleColorChange = (newColor) => {
+    if (readOnly) return;
     setForm((prev) => ({ ...prev, color_primario: newColor }));
     onSave({ ...form, color_primario: newColor });
   };
@@ -63,23 +66,46 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
     <div className="bg-white px-4 pt-4 pb-4 md:p-6 rounded-none md:rounded-2xl shadow-none md:shadow-sm border-t md:border border-[#E2E8F0] mb-0">
       {/* Logo de la marca arriba centrado */}
       <div className="flex flex-col items-center gap-1.5 mb-4">
-        <PhotoUploadBox
-          value={currentLogo}
-          onChange={handleFileChange}
-          onRemove={currentLogo ? handleRemoveLogo : null}
-          uploading={uploading}
-          label="Subir logo"
-          size="md"
-          shape="square"
-        />
+        {readOnly ? (
+          currentLogo ? (
+            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border border-[#CBD5E1] bg-[#F8FAFC] shadow-2xs shrink-0">
+              {typeof currentLogo === "string" && currentLogo.startsWith("http") ? (
+                <CachedImage src={currentLogo} alt="Logo de la marca" className="w-full h-full object-cover" />
+              ) : (
+                <img src={currentLogo} alt="Logo de la marca" className="w-full h-full object-cover" />
+              )}
+            </div>
+          ) : (
+            <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] flex items-center justify-center text-[#94A3B8] shrink-0">
+              <Building2 size={28} />
+            </div>
+          )
+        ) : (
+          <PhotoUploadBox
+            value={currentLogo}
+            onChange={handleFileChange}
+            onRemove={currentLogo ? handleRemoveLogo : null}
+            uploading={uploading}
+            label="Subir logo"
+            size="md"
+            shape="square"
+          />
+        )}
         <p className="text-xs text-[#6B7A8D]">Logo de la marca / consultorio</p>
       </div>
 
       {/* Título Identidad de Marca abajo del logo */}
-      <h2 className="text-lg md:text-xl font-bold text-[#0B1929] flex items-center gap-2 mb-3">
-        <Building2 size={18} className="text-[var(--brand-primary)]" />
-        Identidad de Marca
-      </h2>
+      <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
+        <h2 className="text-lg md:text-xl font-bold text-[#0B1929] flex items-center gap-2">
+          <Building2 size={18} className="text-[var(--brand-primary)]" />
+          Identidad de Marca
+        </h2>
+        {readOnly && (
+          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-lg bg-[#F0F4FA] text-[#6B7A8D] border border-[#E2E8F0]">
+            Configuración del titular
+          </span>
+        )}
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-w-0">
         <div>
@@ -87,9 +113,11 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
           <input 
             type="text" 
             value={form.nombre_marca} 
-            onChange={e => { const v = e.target.value; setForm((prev) => ({ ...prev, nombre_marca: v })); }}
-            onBlur={() => onSave(form)}
-            className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all"
+            readOnly={readOnly}
+            disabled={readOnly}
+            onChange={e => { if (readOnly) return; const v = e.target.value; setForm((prev) => ({ ...prev, nombre_marca: v })); }}
+            onBlur={() => { if (!readOnly) onSave(form); }}
+            className={`w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] transition-all ${readOnly ? "opacity-75 cursor-not-allowed" : "focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white"}`}
             placeholder="Ej: NutriFit, FLUX Sport"
           />
         </div>
@@ -99,6 +127,7 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
             value={form.color_primario || "#1A6FD4"}
             onChange={handleColorChange}
             logoSource={currentLogo}
+            disabled={readOnly}
             fullWidth
           />
         </div>
@@ -107,9 +136,11 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
           <input 
             type="text" 
             value={form.especialidad} 
-            onChange={e => { const v = e.target.value; setForm((prev) => ({ ...prev, especialidad: v })); }}
-            onBlur={() => onSave(form)}
-            className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all"
+            readOnly={readOnly}
+            disabled={readOnly}
+            onChange={e => { if (readOnly) return; const v = e.target.value; setForm((prev) => ({ ...prev, especialidad: v })); }}
+            onBlur={() => { if (!readOnly) onSave(form); }}
+            className={`w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] transition-all ${readOnly ? "opacity-75 cursor-not-allowed" : "focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white"}`}
             placeholder="Ej: Nutrición Deportiva"
           />
         </div>
@@ -119,9 +150,11 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
             <input 
               type="text" 
               value={form.cedula} 
-              onChange={e => { const v = e.target.value; setForm((prev) => ({ ...prev, cedula: v })); }}
-              onBlur={() => onSave(form)}
-              className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all"
+              readOnly={readOnly}
+              disabled={readOnly}
+              onChange={e => { if (readOnly) return; const v = e.target.value; setForm((prev) => ({ ...prev, cedula: v })); }}
+              onBlur={() => { if (!readOnly) onSave(form); }}
+              className={`w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] transition-all ${readOnly ? "opacity-75 cursor-not-allowed" : "focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white"}`}
               placeholder="Opcional"
             />
           </div>
@@ -131,9 +164,11 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
           <input 
             type="text" 
             value={form.ubicacion_texto} 
-            onChange={e => { const v = e.target.value; setForm((prev) => ({ ...prev, ubicacion_texto: v })); }}
-            onBlur={() => onSave(form)}
-            className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all"
+            readOnly={readOnly}
+            disabled={readOnly}
+            onChange={e => { if (readOnly) return; const v = e.target.value; setForm((prev) => ({ ...prev, ubicacion_texto: v })); }}
+            onBlur={() => { if (!readOnly) onSave(form); }}
+            className={`w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] transition-all ${readOnly ? "opacity-75 cursor-not-allowed" : "focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white"}`}
             placeholder="Ej: CDMX, Polanco"
           />
         </div>
@@ -142,9 +177,11 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
           <input 
             type="url" 
             value={form.mapa_url} 
-            onChange={e => { const v = e.target.value; setForm((prev) => ({ ...prev, mapa_url: v })); }}
-            onBlur={() => onSave(form)}
-            className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all"
+            readOnly={readOnly}
+            disabled={readOnly}
+            onChange={e => { if (readOnly) return; const v = e.target.value; setForm((prev) => ({ ...prev, mapa_url: v })); }}
+            onBlur={() => { if (!readOnly) onSave(form); }}
+            className={`w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] transition-all ${readOnly ? "opacity-75 cursor-not-allowed" : "focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white"}`}
             placeholder="https://maps.app.goo.gl/..."
           />
         </div>

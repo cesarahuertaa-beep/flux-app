@@ -531,6 +531,7 @@ export default function PerfilNutriologo({
               isSaving={savingBusiness}
               isSuperadmin={isSuperadmin}
               isEstudiante={isEstudiante}
+              readOnly={isTeam}
             >
               {/* Datos de Cobro (SPEI): Exclusivo para Superadmin/Team en PWA/Web (Oculto en Play Store por políticas de tienda) */}
               {!isPlayApp && (isSuperadmin || isTeam) && (
