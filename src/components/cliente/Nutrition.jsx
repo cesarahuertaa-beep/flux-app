@@ -5,6 +5,7 @@ import { useBrand } from "../BrandContext";
 import { generateNutriPDF } from "../../utils/pdf";
 import { CachedImage } from "../../lib/mediaCache";
 import { parseMealOptions, parseDiaMetadata } from "../../lib/mealOptions";
+import { ActionMenu } from "../ui/ActionMenu";
 
 const GroceryListModal = lazy(() => import("../ui/GroceryListModal"));
 
@@ -324,18 +325,18 @@ export default function Nutrition({
         </div>
 
         {(meal.proteina > 0 || meal.carbohidratos > 0 || meal.grasas > 0) && (
-          <div className="flex items-center gap-2 mt-3.5 flex-wrap">
-            <div className="flex items-center gap-1 bg-blue-50 border border-blue-100 px-2.5 py-1.5 rounded-lg">
-              <span className="text-xs font-mono font-bold text-blue-700">{meal.proteina || 0}g</span>
-              <span className="text-[10px] text-blue-600">Prot</span>
+          <div className="grid grid-cols-3 divide-x divide-[rgba(15,23,42,0.08)] bg-[#F7F9FC] rounded-xl py-2.5 mt-4 text-center max-w-sm">
+            <div className="px-2">
+              <span className="block text-[10px] uppercase tracking-wider text-[#6B7A8D] font-semibold">Prot</span>
+              <span className="text-sm flux-num font-bold text-[#0B1929]">{meal.proteina || 0}g</span>
             </div>
-            <div className="flex items-center gap-1 bg-purple-50 border border-purple-100 px-2.5 py-1.5 rounded-lg">
-              <span className="text-xs font-mono font-bold text-purple-700">{meal.carbohidratos || 0}g</span>
-              <span className="text-[10px] text-purple-600">Carbs</span>
+            <div className="px-2">
+              <span className="block text-[10px] uppercase tracking-wider text-[#6B7A8D] font-semibold">Carbs</span>
+              <span className="text-sm flux-num font-bold text-[#0B1929]">{meal.carbohidratos || 0}g</span>
             </div>
-            <div className="flex items-center gap-1 bg-amber-50 border border-amber-100 px-2.5 py-1.5 rounded-lg">
-              <span className="text-xs font-mono font-bold text-amber-700">{meal.grasas || 0}g</span>
-              <span className="text-[10px] text-amber-600">Grasa</span>
+            <div className="px-2">
+              <span className="block text-[10px] uppercase tracking-wider text-[#6B7A8D] font-semibold">Grasa</span>
+              <span className="text-sm flux-num font-bold text-[#0B1929]">{meal.grasas || 0}g</span>
             </div>
           </div>
         )}
@@ -363,32 +364,33 @@ export default function Nutrition({
       </div>
 
       <div className="flex items-center gap-2 mt-0.5">
+        {aguaActual > 0 && (
+          <button
+            type="button"
+            onClick={() => addAgua(-250)}
+            className="h-[40px] w-[40px] flex items-center justify-center rounded-xl bg-[#F3F6FA] text-[#6B7A8D] hover:bg-[#E8EEF6] hover:text-[#0B1929] text-xs transition-colors cursor-pointer shrink-0"
+            title="Restar 250 ml"
+            aria-label="Restar 250 ml"
+          >
+            <Minus size={14} />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => addAgua(250)}
-          className="flex-1 sm:flex-initial h-[38px] md:h-[40px] flex items-center justify-center gap-1 px-3 rounded-xl bg-cyan-50 text-cyan-700 hover:bg-cyan-100 font-semibold text-xs border border-cyan-200 transition-colors cursor-pointer whitespace-nowrap"
+          className="flex-1 sm:flex-initial h-[40px] flex items-center justify-center gap-1 px-3.5 rounded-xl bg-[#F3F6FA] text-[#0B1929] hover:bg-[#E8EEF6] font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
         >
-          <Plus size={13} className="shrink-0" />
+          <Plus size={13} className="shrink-0 text-[var(--brand-primary)]" />
           <span>+250 ml</span>
         </button>
         <button
           type="button"
           onClick={() => addAgua(500)}
-          className="flex-1 sm:flex-initial h-[38px] md:h-[40px] flex items-center justify-center gap-1 px-3 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold text-xs border border-blue-200 transition-colors cursor-pointer whitespace-nowrap"
+          className="flex-1 sm:flex-initial h-[40px] flex items-center justify-center gap-1 px-3.5 rounded-xl bg-[var(--brand-primary)] text-white hover:opacity-90 font-semibold text-xs transition-opacity cursor-pointer whitespace-nowrap"
         >
           <Plus size={13} className="shrink-0" />
           <span>+500 ml</span>
         </button>
-        {aguaActual > 0 && (
-          <button
-            type="button"
-            onClick={() => addAgua(-250)}
-            className="h-[38px] md:h-[40px] w-[38px] md:w-[40px] flex items-center justify-center rounded-xl bg-gray-100 text-[#6B7A8D] hover:bg-gray-200 text-xs transition-colors cursor-pointer shrink-0"
-            title="Restar 250 ml"
-          >
-            <Minus size={14} />
-          </button>
-        )}
       </div>
     </div>
   );
@@ -422,94 +424,98 @@ export default function Nutrition({
 
   return (
     <div className="flex-1 flex flex-col bg-[#F7F9FC]">
-      {/* ── Header unificado con macros totales visibles ── */}
-      <div className="px-4 sm:px-6 md:px-8 py-3 md:pt-7 md:pb-5 bg-white border-b border-[#E2E8F0] shrink-0">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4">
-          <div className="flex items-center justify-between gap-3 min-w-0">
-            <div className="min-w-0">
-              <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1 whitespace-nowrap">
-                Plan de Alimentación
+      {/* ── Header unificado Minimal-Editorial (Regla 1 + ⋮ + macros tabulares) ── */}
+      <div className="px-4 sm:px-6 md:px-8 py-3.5 md:pt-7 md:pb-5 bg-white flux-hairline-b shrink-0">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-3 md:gap-4">
+          <div className="min-w-0 flex-1">
+            <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1 whitespace-nowrap">
+              Plan de Alimentación
+            </p>
+            <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
+              Nutrición Semanal
+            </h1>
+            <p className="md:hidden text-[11px] flux-num text-[#6B7A8D] mt-0.5 truncate">
+              <span className="font-bold text-[var(--brand-primary)]">{totalKcal} kcal</span>
+              {hasMacrosSummary && ` · P ${Math.round(totalProt)}g · C ${Math.round(totalCarbs)}g · G ${Math.round(totalGrasas)}g`}
+            </p>
+            {isSelfManaged ? (
+              <p className="hidden md:block text-sm text-[#6B7A8D] mt-0.5">
+                Tu plan de alimentación activo — Semana {semanaActualCiclo}
               </p>
-              <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
-                Nutrición Semanal
-              </h1>
-              {isSelfManaged ? (
-                <p className="hidden md:block text-sm text-[#6B7A8D] mt-0.5">
-                  Tu plan de alimentación activo — Semana {semanaActualCiclo}
-                </p>
-              ) : clienteNombre ? (
-                <p className="hidden md:block text-sm text-[#6B7A8D] mt-0.5">
-                  Paciente: <span className="text-[var(--brand-primary)] font-medium">{clienteNombre}</span>
-                </p>
-              ) : null}
-            </div>
-
-            {/* Total Día móvil compacto con Kcal + Macros */}
-            <div className="md:hidden bg-[#F0F7FF] rounded-xl px-3 py-1.5 flex flex-col items-end shrink-0 border border-[#D0E2F7]">
-              <p className="flex items-center gap-1 text-sm font-bold text-[var(--brand-primary)] font-mono leading-none whitespace-nowrap">
-                <Flame size={14} className="text-[var(--brand-primary)]" />
-                {totalKcal} <span className="text-[10px] font-sans font-semibold">kcal</span>
+            ) : clienteNombre ? (
+              <p className="hidden md:block text-sm text-[#6B7A8D] mt-0.5">
+                Paciente: <span className="text-[var(--brand-primary)] font-medium">{clienteNombre}</span>
               </p>
-              {hasMacrosSummary && (
-                <p className="text-[10px] font-mono font-semibold text-[#475569] leading-none mt-1 whitespace-nowrap">
-                  P {Math.round(totalProt)}g · C {Math.round(totalCarbs)}g · G {Math.round(totalGrasas)}g
-                </p>
-              )}
-            </div>
+            ) : null}
           </div>
 
-          {/* Botones (40–42px) + Total Día Desktop con Kcal + Prot / Carbs / Grasa */}
-          <div className="flex items-center gap-2 sm:gap-3 w-full md:w-auto">
-            <button
-              type="button"
-              onClick={() => setShowGrocery(true)}
-              className="flex-1 md:flex-none h-[40px] md:h-[42px] flex items-center justify-center gap-1.5 bg-white border border-[#E2E8F0] text-[#0B1929] px-3.5 rounded-xl text-xs sm:text-sm font-semibold shadow-xs hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <ShoppingBag size={15} className="text-[var(--brand-primary)] shrink-0" />
-              <span>Lista del Súper</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadPDF}
-              className="flex-1 md:flex-none h-[40px] md:h-[42px] flex items-center justify-center gap-1.5 bg-white border border-[#E2E8F0] text-[#0B1929] px-3.5 rounded-xl text-xs sm:text-sm font-semibold shadow-xs hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <FileText size={15} className="shrink-0" />
-              <span>PDF</span>
-              <span className="hidden sm:inline -ml-0.5">Completo</span>
-            </button>
-
-            <div className="hidden md:flex bg-[#F0F7FF] rounded-xl px-4 py-2 flex-shrink-0 items-center gap-4 border border-[#D0E2F7]">
+          {/* Total Día Desktop + Presupuesto 1 + ⋮ (Lista del Súper + ⋮ PDF) */}
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <div className="hidden md:flex bg-[#F7F9FC] rounded-xl px-4 py-2 flex-shrink-0 items-center gap-4 border border-[rgba(15,23,42,0.06)]">
               <div className="text-left">
-                <p className="text-[10px] text-[#6B7A8D] font-mono font-semibold uppercase tracking-wider">Total Día</p>
-                <p className="flex items-center gap-1 text-xl font-bold text-[var(--brand-primary)] font-mono leading-none mt-0.5">
-                  <Flame size={18} className="text-[var(--brand-primary)]" />
-                  {totalKcal} <span className="text-xs font-sans">kcal</span>
+                <p className="text-[10px] text-[#6B7A8D] font-mono uppercase tracking-wider">Total Día</p>
+                <p className="flex items-center gap-1 text-lg font-bold text-[var(--brand-primary)] flux-num leading-none mt-0.5">
+                  <Flame size={16} className="text-[var(--brand-primary)]" />
+                  {totalKcal} <span className="text-[11px] font-sans font-semibold text-[#6B7A8D]">kcal</span>
                 </p>
               </div>
               {hasMacrosSummary && (
-                <div className="flex items-center gap-2.5 pl-3 border-l border-[#D0E2F7] text-xs font-mono">
+                <div className="flex items-center gap-3 pl-3 border-l border-[rgba(15,23,42,0.08)] text-xs flux-num">
                   <div className="text-center">
                     <span className="block text-[9px] text-[#6B7A8D] uppercase">Prot</span>
-                    <span className="font-bold text-blue-700">{Math.round(totalProt)}g</span>
+                    <span className="font-bold text-[#0B1929]">{Math.round(totalProt)}g</span>
                   </div>
                   <div className="text-center">
                     <span className="block text-[9px] text-[#6B7A8D] uppercase">Carbs</span>
-                    <span className="font-bold text-purple-700">{Math.round(totalCarbs)}g</span>
+                    <span className="font-bold text-[#0B1929]">{Math.round(totalCarbs)}g</span>
                   </div>
                   <div className="text-center">
                     <span className="block text-[9px] text-[#6B7A8D] uppercase">Grasa</span>
-                    <span className="font-bold text-amber-700">{Math.round(totalGrasas)}g</span>
+                    <span className="font-bold text-[#0B1929]">{Math.round(totalGrasas)}g</span>
                   </div>
                 </div>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setShowGrocery(true)}
+              className="h-[40px] md:h-[42px] flex items-center justify-center gap-1.5 bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] px-3.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <ShoppingBag size={15} className="text-[var(--brand-primary)] shrink-0" />
+              <span className="hidden sm:inline">Lista del Súper</span>
+              <span className="sm:hidden">Súper</span>
+            </button>
+
+            <ActionMenu
+              title="Opciones del plan"
+              size="lg"
+              variant="subtle"
+              buttonLabel="Más opciones del plan alimenticio"
+              items={[
+                {
+                  id: "pdf",
+                  label: "Descargar PDF completo",
+                  subtitle: "Plan semanal e indicaciones",
+                  icon: <FileText size={16} />,
+                  onClick: handleDownloadPDF,
+                },
+                {
+                  id: "grocery",
+                  label: "Abrir Lista del Súper",
+                  subtitle: "Ingredientes agrupados de la semana",
+                  icon: <ShoppingBag size={16} />,
+                  onClick: () => setShowGrocery(true),
+                },
+              ]}
+            />
           </div>
         </div>
       </div>
 
       {/* ── Day tabs ── */}
-      <div className="sticky top-0 z-30 bg-[#F7F9FC]/95 backdrop-blur-sm px-4 sm:px-6 md:px-8 py-2.5 border-b border-[#E2E8F0]/70 shrink-0">
-        <div className="max-w-6xl mx-auto flex gap-2 overflow-x-auto scroll-hide">
+      <div className="sticky top-0 z-30 bg-[#F7F9FC]/95 backdrop-blur-md px-4 sm:px-6 md:px-8 py-2.5 flux-hairline-b shrink-0">
+        <div className="max-w-6xl mx-auto flex gap-1.5 overflow-x-auto scroll-hide">
           {dias.map((d, i) => {
             const nombreDia = d.dia || d.nombre;
             return (
@@ -522,8 +528,8 @@ export default function Nutrition({
                 }}
                 className={`flex-1 min-w-[54px] h-[38px] px-3 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
                   safeActiveDay === i
-                    ? "bg-[var(--brand-primary)] text-white shadow-sm"
-                    : "bg-white text-[#6B7A8D] hover:bg-[#E8F1FB] border border-[#E2E8F0]"
+                    ? "bg-[var(--brand-primary)] text-white shadow-xs"
+                    : "bg-white text-[#6B7A8D] hover:text-[#0B1929] hover:bg-white/80"
                 }`}
               >
                 {getDayShort(nombreDia, i)}
@@ -653,15 +659,15 @@ export default function Nutrition({
         <div className="grid grid-cols-12 gap-6 items-start">
           {/* Panel Izquierdo (5 cols): Hábitos, Suplementación y Selector de Comidas */}
           <div className="col-span-5 space-y-4">
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm space-y-4">
+            <div className="flux-card rounded-2xl p-5 space-y-4">
               {renderHydrationBlock(true)}
-              <div className="border-t border-[#F0F4FA] pt-4">
+              <div className="flux-hairline-t pt-4">
                 {renderAdherenceBlock(true)}
               </div>
             </div>
 
             {metaDiaActual.suplementos && (
-              <div className="px-4 py-3 bg-purple-50/75 border border-purple-200/70 rounded-2xl flex items-center gap-3 text-xs text-purple-950">
+              <div className="px-4 py-3 bg-purple-50/75 border border-purple-200/50 rounded-2xl flex items-center gap-3 text-xs text-purple-950">
                 <div className="w-8 h-8 rounded-xl bg-purple-100 flex items-center justify-center shrink-0">
                   <Pill className="w-4 h-4 text-purple-600" />
                 </div>
@@ -674,12 +680,12 @@ export default function Nutrition({
               </div>
             )}
 
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm overflow-hidden">
-              <div className="px-4 py-3 border-b border-[#F0F4FA] bg-[#F8FAFC] flex items-center justify-between">
+            <div className="flux-card rounded-2xl overflow-hidden">
+              <div className="px-4 py-3 flux-hairline-b bg-[#FAFBFC] flex items-center justify-between">
                 <p className="text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase font-semibold">
                   {getDayFull(diaActual?.dia || diaActual?.nombre, safeActiveDay)}
                 </p>
-                <span className="text-[11px] font-mono text-[#6B7A8D]">{comidas.length} tiempos</span>
+                <span className="text-[11px] flux-num text-[#6B7A8D]">{comidas.length} tiempos</span>
               </div>
 
               {comidas.length === 0 ? (
@@ -749,7 +755,7 @@ export default function Nutrition({
           {/* Panel Derecho (7 cols): Detalle completo, Opciones A/B/C y Receta */}
           <div className="col-span-7 sticky top-20">
             {desktopSelectedMeal ? (
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-6 space-y-5">
+              <div className="flux-card rounded-2xl p-6 space-y-5">
                 {(() => {
                   const idx = desktopMealIdx;
                   const meal = desktopSelectedMeal;

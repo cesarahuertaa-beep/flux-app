@@ -16,6 +16,7 @@ import { MetricsSkeleton } from "../ui/Skeleton";
 import { useBackButton } from "../../lib/backButtonHandler";
 import { CachedImage, precacheMediaList } from "../../lib/mediaCache";
 import { ConfirmModal, showFluxAlert } from "../ui/ConfirmModal";
+import { ActionMenu } from "../ui/ActionMenu";
 import UpgradeModal from "../ui/UpgradeModal";
 import {
   enrichMetrica,
@@ -834,118 +835,135 @@ export default function Progreso({
 
   return (
     <div className="flex-1 flex flex-col bg-[#F7F9FC] min-h-full">
-      {/* HEADER BLANCO UNIFICADO (ESTÁNDAR FLUX 42px) */}
-      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0]">
-        {/* Fila 1: Título + Descargar PDF */}
-        <div className="flex items-center sm:items-end justify-between gap-3">
-          <div className="min-w-0">
-            <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
-              Mi Seguimiento
-            </p>
-            <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
-              Mis Resultados
-            </h1>
-            <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
-              {current.fecha ? `Última evaluación: ${fmtDate(current.fecha)}` : "Aún no hay evaluaciones registradas"}
-            </p>
-          </div>
+      {/* HEADER BLANCO UNIFICADO MINIMAL-EDITORIAL (Regla 1 + ⋮) */}
+      <div className="px-4 md:px-8 pt-3.5 pb-3 md:pt-7 md:pb-5 bg-white flux-hairline-b">
+        <div className="max-w-5xl mx-auto">
+          {/* Fila 1: Título + 1 CTA Principal + Menú ⋮ contextual */}
+          <div className="flex items-center sm:items-end justify-between gap-3">
+            <div className="min-w-0">
+              <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
+                Mi Seguimiento
+              </p>
+              <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
+                Mis Resultados
+              </h1>
+              <p className="hidden md:block text-sm text-[#6B7A8D] mt-0.5">
+                {current.fecha ? `Última evaluación: ${fmtDate(current.fecha)}` : "Aún no hay evaluaciones registradas"}
+              </p>
+            </div>
 
-          {metricas.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                if (isEstandar) {
-                  openPaywall("metricas");
-                  return;
-                }
-                generateProgresoPDF(cliente, metricas, brand);
-              }}
-              className="h-[38px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold border border-[#E2E8F0] bg-white hover:bg-gray-50 text-[#0B1929] transition-all shadow-2xs cursor-pointer flex items-center gap-1.5 shrink-0"
-              title="Descargar reporte PDF completo de evaluaciones"
-            >
-              <FileText className="w-4 h-4 text-[var(--brand-primary)]" />
-              <span className="hidden sm:inline">Descargar PDF</span>
-              <span className="sm:hidden">PDF</span>
-              {isEstandar && (
-                <span className="text-[9px] bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded-full font-bold ml-0.5">
-                  PRO
-                </span>
-              )}
-            </button>
-          )}
-        </div>
-
-        {/* Fila 2: Switch 4 pestañas + Controles contextuales */}
-        <div className="mt-3 md:mt-5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 md:gap-3">
-          <div className="grid grid-cols-4 sm:inline-flex bg-[#F0F4FA] p-1 rounded-xl h-[42px] w-full sm:w-max">
-            <button
-              type="button"
-              onClick={() => setView('metricas')}
-              className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center truncate ${
-                view === 'metricas' ? 'bg-white text-[var(--brand-primary)] shadow-sm' : 'text-[#6B7A8D] hover:text-[#0B1929]'
-              }`}
-            >
-              Métricas
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('actividad')}
-              className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center truncate ${
-                view === 'actividad' ? 'bg-white text-[var(--brand-primary)] shadow-sm' : 'text-[#6B7A8D] hover:text-[#0B1929]'
-              }`}
-            >
-              Actividad
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('muscular')}
-              className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1 truncate ${
-                view === 'muscular' ? 'bg-white text-[var(--brand-primary)] shadow-sm' : 'text-[#6B7A8D] hover:text-[#0B1929]'
-              }`}
-            >
-              <span className="truncate">Muscular</span>
-              {isEstandar && <Lock className="w-3 h-3 text-amber-500 shrink-0" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('galeria')}
-              className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center truncate ${
-                view === 'galeria' ? 'bg-white text-[var(--brand-primary)] shadow-sm' : 'text-[#6B7A8D] hover:text-[#0B1929]'
-              }`}
-            >
-              Galería
-            </button>
-          </div>
-
-          {/* Controles primarios de Galería en escritorio dentro del header */}
-          {view === 'galeria' && (
-            <div className="hidden lg:flex items-center gap-2 shrink-0">
-              {unifiedPhotos.length >= 2 && (
+            <div className="flex items-center gap-2 shrink-0">
+              {view === "galeria" ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingPersonal}
+                    className="h-[40px] md:h-[42px] flex items-center justify-center gap-1.5 px-3.5 md:px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#0B1929] text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
+                  >
+                    <Camera size={15} />
+                    <span>{uploadingPersonal ? "Subiendo..." : "Subir Foto"}</span>
+                  </button>
+                  <ActionMenu
+                    title="Opciones de Resultados"
+                    size="lg"
+                    variant="subtle"
+                    isActive={isActive}
+                    buttonLabel="Más opciones de galería y reportes"
+                    items={[
+                      {
+                        id: "compare",
+                        label: "Comparar Fotos (Antes / Después)",
+                        subtitle: "Selector lado a lado o deslizador",
+                        icon: <Sparkles size={16} />,
+                        hidden: unifiedPhotos.length < 2,
+                        onClick: () => setShowComparator(true),
+                      },
+                      {
+                        id: "pdf",
+                        label: isEstandar ? "Descargar PDF (PRO)" : "Descargar reporte PDF",
+                        subtitle: "Historial completo de evaluaciones",
+                        icon: <FileText size={16} />,
+                        hidden: metricas.length === 0,
+                        onClick: () => {
+                          if (isEstandar) {
+                            openPaywall("metricas");
+                            return;
+                          }
+                          generateProgresoPDF(cliente, metricas, brand);
+                        },
+                      },
+                    ]}
+                  />
+                </>
+              ) : metricas.length > 0 ? (
                 <button
                   type="button"
-                  onClick={() => setShowComparator(true)}
-                  className={`h-[42px] flex items-center justify-center gap-1.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    showComparator
-                      ? 'bg-[var(--brand-primary)] text-white shadow-sm'
-                      : 'bg-white border border-[#E2E8F0] text-[#0B1929] hover:bg-gray-50'
-                  }`}
+                  onClick={() => {
+                    if (isEstandar) {
+                      openPaywall("metricas");
+                      return;
+                    }
+                    generateProgresoPDF(cliente, metricas, brand);
+                  }}
+                  className="h-[40px] md:h-[42px] px-3.5 md:px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
+                  title="Descargar reporte PDF completo de evaluaciones"
                 >
-                  <Sparkles size={14} className={showComparator ? 'text-white' : 'text-[var(--brand-primary)]'} />
-                  <span>Comparar Fotos</span>
+                  <FileText className="w-4 h-4 text-[var(--brand-primary)]" />
+                  <span className="hidden sm:inline">Descargar PDF</span>
+                  <span className="sm:hidden">PDF</span>
+                  {isEstandar && (
+                    <span className="text-[9px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded font-bold ml-0.5">
+                      PRO
+                    </span>
+                  )}
                 </button>
-              )}
+              ) : null}
+            </div>
+          </div>
 
+          {/* Fila 2: Switch 4 pestañas */}
+          <div className="mt-3 md:mt-4 flex items-center justify-between gap-3">
+            <div className="grid grid-cols-4 sm:inline-flex bg-[#F3F6FA] p-1 rounded-xl h-[42px] w-full sm:w-max">
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploadingPersonal}
-                className="h-[42px] flex items-center justify-center gap-1.5 px-4 rounded-xl text-xs font-bold bg-[#0B1929] text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 shadow-sm"
+                onClick={() => setView('metricas')}
+                className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center truncate ${
+                  view === 'metricas' ? 'bg-white text-[var(--brand-primary)] shadow-xs' : 'text-[#6B7A8D] hover:text-[#0B1929]'
+                }`}
               >
-                <Camera size={14} />
-                <span>{uploadingPersonal ? 'Subiendo...' : 'Subir Foto'}</span>
+                Métricas
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('actividad')}
+                className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center truncate ${
+                  view === 'actividad' ? 'bg-white text-[var(--brand-primary)] shadow-xs' : 'text-[#6B7A8D] hover:text-[#0B1929]'
+                }`}
+              >
+                Actividad
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('muscular')}
+                className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1 truncate ${
+                  view === 'muscular' ? 'bg-white text-[var(--brand-primary)] shadow-xs' : 'text-[#6B7A8D] hover:text-[#0B1929]'
+                }`}
+              >
+                <span className="truncate">Muscular</span>
+                {isEstandar && <Lock className="w-3 h-3 text-amber-500 shrink-0" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('galeria')}
+                className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center truncate ${
+                  view === 'galeria' ? 'bg-white text-[var(--brand-primary)] shadow-xs' : 'text-[#6B7A8D] hover:text-[#0B1929]'
+                }`}
+              >
+                Galería
               </button>
             </div>
-          )}
+          </div>
         </div>
       </div>
 
@@ -1637,31 +1655,8 @@ export default function Progreso({
               onChange={handlePersonalUpload}
             />
 
-            {/* ── BARRA COMPACTA DE ACCIONES (MÓVIL) Y FILTROS DE GALERÍA ── */}
-            <div className="px-3 md:px-0 space-y-2.5">
-              <div className={`lg:hidden grid gap-2 ${unifiedPhotos.length >= 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                {unifiedPhotos.length >= 2 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowComparator(true)}
-                    className="h-[40px] flex items-center justify-center gap-1.5 px-3.5 rounded-xl text-xs font-bold bg-white border border-[#E2E8F0] text-[#0B1929] hover:bg-gray-50 shadow-2xs transition-all cursor-pointer"
-                  >
-                    <Sparkles size={14} className="text-[var(--brand-primary)]" />
-                    <span>Comparar</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploadingPersonal}
-                  className="h-[40px] flex items-center justify-center gap-1.5 px-3.5 rounded-xl text-xs font-bold bg-[#0B1929] text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 shadow-xs"
-                >
-                  <Camera size={14} />
-                  <span>{uploadingPersonal ? 'Subiendo...' : 'Subir Foto'}</span>
-                </button>
-              </div>
-
+            {/* ── BARRA COMPACTA DE FILTROS DE GALERÍA (sin botones duplicados) ── */}
+            <div className="px-3 md:px-0">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-1.5 overflow-x-auto scroll-hide pb-0.5">
                   <button
@@ -1669,8 +1664,8 @@ export default function Progreso({
                     onClick={() => setGalleryFilter('todas')}
                     className={`h-[36px] px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                       galleryFilter === 'todas'
-                        ? 'bg-[#0B1929] text-white shadow-xs'
-                        : 'bg-white border border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929]'
+                        ? 'bg-[#0B1929] text-white'
+                        : 'bg-white text-[#6B7A8D] hover:text-[#0B1929]'
                     }`}
                   >
                     Todas ({unifiedPhotos.length})
@@ -1680,10 +1675,10 @@ export default function Progreso({
                     <button
                       type="button"
                       onClick={() => setGalleryFilter('evaluaciones')}
-                      className={`h-[36px] flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                      className={`h-[36px] px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
                         galleryFilter === 'evaluaciones'
-                          ? 'bg-[var(--brand-primary)] text-white shadow-xs'
-                          : 'bg-white border border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929]'
+                          ? 'bg-[var(--brand-primary)] text-white'
+                          : 'bg-white text-[#6B7A8D] hover:text-[#0B1929]'
                       }`}
                     >
                       <Stethoscope size={13} />
@@ -1694,10 +1689,10 @@ export default function Progreso({
                   <button
                     type="button"
                     onClick={() => setGalleryFilter('personales')}
-                    className={`h-[36px] flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                    className={`h-[36px] px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
                       galleryFilter === 'personales'
-                        ? 'bg-emerald-600 text-white shadow-xs'
-                        : 'bg-white border border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929]'
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-white text-[#6B7A8D] hover:text-[#0B1929]'
                     }`}
                   >
                     <Lock size={13} />
@@ -1707,7 +1702,7 @@ export default function Progreso({
 
                 {unifiedPhotos.length >= 2 && (
                   <p className="hidden md:block text-xs text-[#6B7A8D]">
-                    {filteredPhotos.length} foto{filteredPhotos.length === 1 ? '' : 's'} • Pulsa <span className="font-semibold text-[#0B1929]">Comparar Fotos</span> para abrir el comparador
+                    {filteredPhotos.length} foto{filteredPhotos.length === 1 ? '' : 's'} · Abre <span className="font-semibold text-[#0B1929]">⋮</span> arriba para comparar
                   </p>
                 )}
               </div>

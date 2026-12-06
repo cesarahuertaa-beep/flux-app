@@ -381,7 +381,7 @@ export default function InicioAtleta({
   return (
     <div className="flex-1 flex flex-col bg-[#F7F9FC] min-h-full">
       {/* ── Cabecera Hub Inicio: Avatar -> Ajustes arriba a la izquierda + Saludo ── */}
-      <div className="px-4 sm:px-6 md:px-8 py-3.5 md:pt-8 md:pb-6 bg-white border-b border-[#E2E8F0] shrink-0">
+      <div className="px-4 sm:px-6 md:px-8 py-3.5 md:pt-7 md:pb-5 bg-white flux-hairline-b shrink-0">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -406,7 +406,7 @@ export default function InicioAtleta({
                   {firstName.slice(0, 1).toUpperCase()}
                 </div>
               )}
-              <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-white border border-[#E2E8F0] shadow-xs flex items-center justify-center text-[#0B1929]">
+              <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-white border border-[rgba(15,23,42,0.1)] shadow-xs flex items-center justify-center text-[#0B1929]">
                 <Settings size={10} />
               </span>
             </button>
@@ -423,27 +423,24 @@ export default function InicioAtleta({
                 className="flex items-center gap-1.5 text-xs text-[#6B7A8D] hover:text-[var(--brand-primary)] transition-colors cursor-pointer truncate"
               >
                 <span>{todayFormatted}</span>
-                <span>·</span>
-                <span className="font-semibold text-[var(--brand-primary)]">
-                  Ajustes
-                </span>
+                {cicloNombreLimpio && (
+                  <>
+                    <span>·</span>
+                    <span className="hidden sm:inline truncate max-w-[160px] text-[#475569] font-medium">
+                      {cicloNombreLimpio} <span className="flux-num">S{semanaActualCiclo}</span>
+                    </span>
+                  </>
+                )}
               </button>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {cicloNombreLimpio && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F0F4FA] border border-[#E2E8F0] text-xs font-bold text-[#0B1929]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary)]" />
-                <span className="max-w-[160px] truncate">{cicloNombreLimpio}</span>
-                <span className="text-[#6B7A8D] font-mono">S{semanaActualCiclo}</span>
-              </span>
-            )}
             {hasMultipleRoles && typeof onChangeRole === "function" && (
               <button
                 type="button"
                 onClick={() => setShowRoleModal(true)}
-                className="h-[36px] md:h-[40px] px-3 rounded-xl text-xs font-bold border border-[#E2E8F0] bg-[#F7F9FC] hover:bg-[#F0F4FA] text-[#0B1929] inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-[38px] md:h-[40px] px-3 rounded-xl text-xs font-bold bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 title="Cambiar de perfil o clínica"
               >
                 <ArrowLeftRight size={13} className="text-[var(--brand-primary)]" />
@@ -454,7 +451,7 @@ export default function InicioAtleta({
               <button
                 type="button"
                 onClick={() => onNavigateTab?.("mi_plan")}
-                className="h-[36px] md:h-[40px] px-3.5 rounded-xl text-xs font-bold bg-[var(--brand-primary-light)] text-[var(--brand-primary)] hover:opacity-90 border border-[var(--brand-primary)]/20 inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-[38px] md:h-[40px] px-3.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)]/[0.1] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/[0.16] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Activity size={14} />
                 <span>Mi Plan</span>
@@ -464,27 +461,25 @@ export default function InicioAtleta({
         </div>
       </div>
 
-      {/* ── Cuerpo Dual: Lineal móvil / 2 columnas escritorio ── */}
-      <div className="px-0 md:px-8 py-0 md:py-6 pb-28 md:pb-10 max-w-5xl w-full mx-auto">
-        <div className="flex flex-col lg:grid lg:grid-cols-12 lg:gap-6 space-y-0 md:space-y-4 lg:space-y-0">
-          {/* Columna izquierda Desktop (7 cols): Nutrición + Hidratación + Entrenamiento */}
-          <div className="lg:col-span-7 flex flex-col space-y-0 md:space-y-4">
-            {/* Tarjeta de Nutrición e Hidratación (Agua siempre accesible aunque no haya dieta) */}
-            <div className="bg-white border-b md:border border-[#E2E8F0] rounded-none md:rounded-2xl p-4 sm:p-5 shadow-none md:shadow-sm space-y-4">
+      {/* ── Cuerpo Dual Minimal-Editorial: 1 Tarjeta Focal (Von Restorff) + Superficies Calmas ── */}
+      <div className="px-3 sm:px-5 md:px-8 py-4 md:py-6 pb-28 md:pb-10 max-w-5xl w-full mx-auto">
+        <div className="flex flex-col lg:grid lg:grid-cols-12 lg:gap-6 space-y-4 lg:space-y-0">
+          {/* Columna izquierda Desktop (7 cols): Tarjeta Focal Nutrición/Hidratación + Entrenamiento */}
+          <div className="lg:col-span-7 flex flex-col space-y-4">
+            {/* Tarjeta Focal Única (Editorial Health M1/D2 — Efecto Von Restorff) */}
+            <div className="flux-focal-card rounded-2xl p-4 sm:p-6 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-[var(--brand-primary-light)] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-white/10 text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                     <UtensilsCrossed size={18} />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-sm sm:text-base font-bold text-[#0B1929] truncate">
-                      {diaActual ? `Alimentación · ${DAY_FULL[safeDayIdx] || "Hoy"}` : "Nutrición e Hidratación"}
-                    </h2>
-                    <p className="text-xs text-[#6B7A8D] truncate">
-                      {diaActual
-                        ? `${doneMealsCount} de ${comidas.length} comidas completadas`
-                        : "Registra tu hidratación diaria"}
+                    <p className="text-[10px] font-mono uppercase tracking-widest text-white/55">
+                      {diaActual ? `${DAY_FULL[safeDayIdx] || "Hoy"} · En foco` : "Hábitos de hoy"}
                     </p>
+                    <h2 className="text-base sm:text-lg font-bold text-white truncate" style={{ fontFamily: "DM Sans" }}>
+                      {diaActual ? "Alimentación e Hidratación" : "Nutrición e Hidratación"}
+                    </h2>
                   </div>
                 </div>
 
@@ -492,18 +487,18 @@ export default function InicioAtleta({
                   <button
                     type="button"
                     onClick={() => onNavigateTab?.("nutricion")}
-                    className="text-xs font-bold text-[var(--brand-primary)] hover:underline inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                    className="text-xs font-semibold text-white/85 hover:text-white bg-white/10 hover:bg-white/15 px-3 py-1.5 rounded-xl inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
                   >
-                    <span>Ver menú</span>
+                    <span>Menú</span>
                     <ChevronRight size={14} />
                   </button>
                 ) : isCivil ? (
                   <button
                     type="button"
                     onClick={() => onNavigateTab?.("mi_plan")}
-                    className="text-xs font-bold text-[var(--brand-primary)] hover:underline inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                    className="text-xs font-semibold text-white/85 hover:text-white bg-white/10 hover:bg-white/15 px-3 py-1.5 rounded-xl inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
                   >
-                    <span>Diseñar dieta</span>
+                    <span>Diseñar</span>
                     <ChevronRight size={14} />
                   </button>
                 ) : null}
@@ -511,46 +506,49 @@ export default function InicioAtleta({
 
               {hasNutriService && diaActual && !isFinished ? (
                 <>
-                  {/* Resumen de kcal y macros del día */}
+                  {/* Tira tabular de kcal y macros (sin cajas con bordes) */}
                   {totalKcal > 0 && (
-                    <div className="grid grid-cols-4 gap-2 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl p-2.5 text-center">
+                    <div className="grid grid-cols-4 divide-x divide-white/10 bg-white/[0.06] rounded-xl py-2.5 text-center">
                       <div>
-                        <p className="text-[10px] font-mono uppercase text-[#6B7A8D]">Kcal</p>
-                        <p className="text-sm font-bold font-mono text-[#0B1929]">{fmtInt(totalKcal)}</p>
+                        <p className="text-[10px] font-mono uppercase text-white/55">Kcal</p>
+                        <p className="text-sm font-bold flux-num text-white">{fmtInt(totalKcal)}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] font-mono uppercase text-[#6B7A8D]">Prot</p>
-                        <p className="text-sm font-bold font-mono text-[#0B1929]">{Math.round(totalProt)}g</p>
+                        <p className="text-[10px] font-mono uppercase text-white/55">Prot</p>
+                        <p className="text-sm font-bold flux-num text-white">{Math.round(totalProt)}g</p>
                       </div>
                       <div>
-                        <p className="text-[10px] font-mono uppercase text-[#6B7A8D]">Carbs</p>
-                        <p className="text-sm font-bold font-mono text-[#0B1929]">{Math.round(totalCarbs)}g</p>
+                        <p className="text-[10px] font-mono uppercase text-white/55">Carbs</p>
+                        <p className="text-sm font-bold flux-num text-white">{Math.round(totalCarbs)}g</p>
                       </div>
                       <div>
-                        <p className="text-[10px] font-mono uppercase text-[#6B7A8D]">Grasa</p>
-                        <p className="text-sm font-bold font-mono text-[#0B1929]">{Math.round(totalGrasas)}g</p>
+                        <p className="text-[10px] font-mono uppercase text-white/55">Grasa</p>
+                        <p className="text-sm font-bold flux-num text-white">{Math.round(totalGrasas)}g</p>
                       </div>
                     </div>
                   )}
 
-                  {/* Próximas comidas pendientes con check directo */}
+                  {/* Próximas comidas pendientes con check directo (Zeigarnik + Parkinson) */}
                   {comidas.length > 0 && (
                     nextPendingMeals.length > 0 ? (
                       <div className="space-y-2">
+                        <p className="text-[11px] text-white/60">
+                          {doneMealsCount} de {comidas.length} comidas cumplidas hoy
+                        </p>
                         {nextPendingMeals.map(({ meal, idx }) => (
                           <div
                             key={meal.id || idx}
-                            className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border border-[#E2E8F0] bg-white hover:border-[var(--brand-primary)]/40 transition-colors"
+                            className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.11] transition-colors"
                           >
                             <button
                               type="button"
                               onClick={() => onNavigateTab?.("nutricion")}
                               className="min-w-0 flex-1 text-left cursor-pointer"
                             >
-                              <p className="text-xs sm:text-sm font-bold text-[#0B1929] truncate">
+                              <p className="text-xs sm:text-sm font-bold text-white truncate">
                                 {meal.nombre || `Comida ${idx + 1}`}
                               </p>
-                              <p className="text-[11px] text-[#6B7A8D] font-mono truncate">
+                              <p className="text-[11px] text-white/65 flux-num truncate">
                                 {meal.calorias ? `${Math.round(meal.calorias)} kcal` : "Toca para ver opciones"}
                                 {meal.hora ? ` · ${meal.hora}` : ""}
                               </p>
@@ -558,23 +556,24 @@ export default function InicioAtleta({
                             <button
                               type="button"
                               onClick={() => toggleMealDone(meal, idx)}
-                              className="w-10 h-10 rounded-xl border border-[#CBD5E1] bg-[#F7F9FC] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-primary-light)] text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-all shrink-0 cursor-pointer"
+                              className="w-10 h-10 rounded-xl bg-white/15 hover:bg-emerald-500 text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
                               title="Marcar comida como cumplida"
+                              aria-label="Marcar comida como cumplida"
                             >
-                              <Check size={17} />
+                              <Check size={17} strokeWidth={2.5} />
                             </button>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700">
+                      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-500/20 text-xs font-semibold text-emerald-200">
                         <span className="flex items-center gap-1.5">
                           <Check size={15} /> Todas las comidas de hoy completadas
                         </span>
                         <button
                           type="button"
                           onClick={() => onNavigateTab?.("nutricion")}
-                          className="underline cursor-pointer"
+                          className="underline cursor-pointer text-white"
                         >
                           Revisar
                         </button>
@@ -583,7 +582,7 @@ export default function InicioAtleta({
                   )}
                 </>
               ) : (
-                <div className="px-3.5 py-3 rounded-xl bg-[#F7F9FC] border border-[#E2E8F0] text-xs text-[#6B7A8D]">
+                <div className="px-3.5 py-3 rounded-xl bg-white/[0.06] text-xs text-white/75">
                   {isFinished
                     ? "Completaste todas las semanas de tu ciclo actual."
                     : isSelfManaged
@@ -593,17 +592,17 @@ export default function InicioAtleta({
               )}
 
               {/* Control de Hidratación SIEMPRE accesible */}
-              <div className="pt-2 border-t border-[#F0F4FA] space-y-2.5">
+              <div className="pt-3 border-t border-white/10 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#0B1929] flex items-center gap-1.5">
-                    <Droplets size={15} className="text-sky-500" />
-                    Hidratación de hoy
+                  <span className="text-xs font-semibold text-white/85 flex items-center gap-1.5">
+                    <Droplets size={15} className="text-sky-400" />
+                    Hidratación
                   </span>
-                  <span className="text-xs font-mono font-bold text-[#0B1929]">
-                    {fmtInt(habitsState.agua)} / {fmtInt(metaAguaMl)} ml ({pctAgua}%)
+                  <span className="text-xs flux-num font-bold text-white">
+                    {fmtInt(habitsState.agua)} / {fmtInt(metaAguaMl)} ml · {pctAgua}%
                   </span>
                 </div>
-                <div className="w-full h-2 bg-[#EEF2F7] rounded-full overflow-hidden">
+                <div className="w-full h-1.5 bg-white/15 rounded-full overflow-hidden">
                   <div
                     className="h-full rounded-full transition-all duration-300"
                     style={{
@@ -612,27 +611,29 @@ export default function InicioAtleta({
                     }}
                   />
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => addAgua(-250)}
-                    disabled={habitsState.agua <= 0}
-                    className="h-[38px] px-3 rounded-xl border border-[#E2E8F0] bg-white text-xs font-bold text-[#6B7A8D] hover:text-[#0B1929] disabled:opacity-40 inline-flex items-center gap-1 cursor-pointer"
-                    title="Restar 250 ml"
-                  >
-                    <Minus size={13} /> 250 ml
-                  </button>
+                <div className="flex items-center gap-2 pt-0.5">
+                  {habitsState.agua > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => addAgua(-250)}
+                      className="h-[40px] w-[40px] rounded-xl bg-white/10 hover:bg-white/15 text-white/80 hover:text-white inline-flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                      title="Restar 250 ml"
+                      aria-label="Restar 250 ml"
+                    >
+                      <Minus size={14} />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => addAgua(250)}
-                    className="flex-1 h-[38px] px-3 rounded-xl bg-[#F0F9FF] border border-sky-200 text-xs font-bold text-sky-700 hover:bg-sky-100 inline-flex items-center justify-center gap-1 cursor-pointer"
+                    className="flex-1 h-[40px] px-3 rounded-xl bg-white/12 hover:bg-white/18 text-xs font-bold text-white inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
                   >
                     <Plus size={13} /> 250 ml
                   </button>
                   <button
                     type="button"
                     onClick={() => addAgua(500)}
-                    className="flex-1 h-[38px] px-3 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-bold hover:opacity-90 inline-flex items-center justify-center gap-1 cursor-pointer"
+                    className="flex-1 h-[40px] px-3 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-bold hover:opacity-90 inline-flex items-center justify-center gap-1 transition-opacity cursor-pointer"
                   >
                     <Plus size={13} /> 500 ml
                   </button>
@@ -640,15 +641,15 @@ export default function InicioAtleta({
               </div>
             </div>
 
-            {/* Tarjeta de Entrenamiento de Hoy */}
-            <div className="bg-white border-b md:border border-[#E2E8F0] rounded-none md:rounded-2xl p-4 sm:p-5 shadow-none md:shadow-sm space-y-3.5">
+            {/* Tarjeta de Entrenamiento de Hoy (Superficie Minimal-Editorial) */}
+            <div className="flux-card rounded-2xl p-4 sm:p-5 space-y-3.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-[var(--brand-primary-light)] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#F3F6FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                     <Dumbbell size={18} />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-sm sm:text-base font-bold text-[#0B1929] truncate">
+                    <h2 className="text-sm sm:text-base font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
                       {todayRoutineSummary
                         ? formatRoutineTitle(todayRoutineSummary.rutina.nombre, todayRoutineSummary.idx)
                         : "Entrenamiento de Hoy"}
@@ -665,18 +666,18 @@ export default function InicioAtleta({
 
                 {todayRoutineSummary && (
                   <span
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
+                    className={`text-xs font-bold flux-num shrink-0 ${
                       todayRoutineSummary.eval.status === "sealed" || todayRoutineSummary.eval.status === "complete"
-                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        ? "text-emerald-600"
                         : todayRoutineSummary.eval.status === "partial"
-                        ? "bg-amber-50 text-amber-700 border border-amber-200"
-                        : "bg-[#F0F4FA] text-[#6B7A8D]"
+                        ? "text-amber-600"
+                        : "text-[#6B7A8D]"
                     }`}
                   >
                     {todayRoutineSummary.eval.status === "sealed"
                       ? "Sellado"
                       : todayRoutineSummary.eval.status === "complete"
-                      ? "Completado"
+                      ? "100%"
                       : todayRoutineSummary.eval.status === "partial"
                       ? `${todayRoutineSummary.pct}%`
                       : "Pendiente"}
@@ -686,7 +687,7 @@ export default function InicioAtleta({
 
               {todayRoutineSummary && !isFinished ? (
                 <>
-                  <div className="w-full h-2 bg-[#EEF2F7] rounded-full overflow-hidden">
+                  <div className="w-full h-1.5 bg-[#EEF2F7] rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-300"
                       style={{
@@ -695,20 +696,20 @@ export default function InicioAtleta({
                       }}
                     />
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="divide-y divide-[rgba(15,23,42,0.06)]">
                     {(todayRoutineSummary.rutina.ejercicios || []).slice(0, 3).map((ej, idx) => (
                       <div
                         key={ej.id || idx}
-                        className="flex items-center justify-between text-xs py-1 border-b border-[#F0F4FA] last:border-b-0"
+                        className="flex items-center justify-between text-xs py-2"
                       >
                         <span className="font-medium text-[#0B1929] truncate pr-2">{ej.nombre}</span>
-                        <span className="font-mono text-[#6B7A8D] shrink-0">
+                        <span className="flux-num text-[#6B7A8D] shrink-0">
                           {ej.num_series || 4}×{ej.reps || 10}
                         </span>
                       </div>
                     ))}
                     {(todayRoutineSummary.rutina.ejercicios || []).length > 3 && (
-                      <p className="text-[11px] text-[#6B7A8D]">
+                      <p className="text-[11px] text-[#6B7A8D] pt-2">
                         +{todayRoutineSummary.rutina.ejercicios.length - 3} ejercicios más en la rutina
                       </p>
                     )}
@@ -716,7 +717,7 @@ export default function InicioAtleta({
                   <button
                     type="button"
                     onClick={() => onNavigateTab?.("deporte")}
-                    className="w-full h-[42px] px-4 rounded-xl bg-[var(--brand-primary)] text-white text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity inline-flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full h-[42px] px-4 rounded-xl bg-[#F3F6FA] hover:bg-[var(--brand-primary)] hover:text-white text-[#0B1929] text-xs sm:text-sm font-bold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <span>
                       {todayRoutineSummary.eval.status === "partial"
@@ -729,7 +730,7 @@ export default function InicioAtleta({
                   </button>
                 </>
               ) : (
-                <div className="flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-[#F7F9FC] border border-[#E2E8F0]">
+                <div className="flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-[#F7F9FC]">
                   <span className="text-xs text-[#6B7A8D]">
                     {isFinished
                       ? "Ciclo de entrenamiento concluido."
@@ -752,28 +753,30 @@ export default function InicioAtleta({
           </div>
 
           {/* Columna derecha Desktop (5 cols): Pasos NEAT + Cita / Mi Plan + Progreso */}
-          <div className="lg:col-span-5 flex flex-col space-y-0 md:space-y-4">
+          <div className="lg:col-span-5 flex flex-col space-y-4">
             {/* Tarjeta Pasos / Actividad NEAT */}
-            <div className="bg-white border-b md:border border-[#E2E8F0] rounded-none md:rounded-2xl p-4 sm:p-5 shadow-none md:shadow-sm space-y-3">
+            <div className="flux-card rounded-2xl p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-[var(--brand-primary-light)] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#F3F6FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                     <Footprints size={18} />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-sm sm:text-base font-bold text-[#0B1929] truncate">Pasos y Actividad</h2>
-                    <p className="text-xs text-[#6B7A8D]">Meta diaria: {fmtInt(stepsState.goal)}</p>
+                    <h2 className="text-sm sm:text-base font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
+                      Pasos y Actividad
+                    </h2>
+                    <p className="text-xs text-[#6B7A8D]">Meta diaria: <span className="flux-num">{fmtInt(stepsState.goal)}</span></p>
                   </div>
                 </div>
                 {(stepsState.showTracking || stepsState.hasAnyData) && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C] text-[11px] font-bold font-mono shrink-0">
-                    <Flame size={12} className="text-orange-500" /> {stepsState.streak}d
+                  <span className="inline-flex items-center gap-1 text-[#C2410C] text-xs font-bold flux-num shrink-0">
+                    <Flame size={13} className="text-orange-500" /> {stepsState.streak}d
                   </span>
                 )}
               </div>
 
               {stepsState.native && stepsState.supported && !stepsState.permission ? (
-                <div className="p-3 rounded-xl bg-[#F7F9FC] border border-[#E2E8F0] space-y-2.5">
+                <div className="p-3 rounded-xl bg-[#F7F9FC] space-y-2.5">
                   <p className="text-xs text-[#6B7A8D]">
                     {stepsState.permissionBlocked
                       ? "Habilita el permiso de actividad física en Ajustes para medir tus pasos diarios."
@@ -796,16 +799,16 @@ export default function InicioAtleta({
                 <>
                   <div className="flex items-baseline justify-between gap-2">
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-2xl sm:text-3xl font-black text-[#0B1929] font-['Rajdhani']">
+                      <span className="text-2xl sm:text-3xl font-bold text-[#0B1929] flux-num">
                         {fmtInt(stepsState.todaySteps)}
                       </span>
                       <span className="text-xs text-[#6B7A8D]">pasos hoy</span>
                     </div>
-                    <span className={`text-xs font-mono font-bold ${stepsPct >= 100 ? "text-emerald-600" : "text-[var(--brand-primary)]"}`}>
+                    <span className={`text-xs flux-num font-bold ${stepsPct >= 100 ? "text-emerald-600" : "text-[var(--brand-primary)]"}`}>
                       {stepsPct}%
                     </span>
                   </div>
-                  <div className="w-full h-2 bg-[#EEF2F7] rounded-full overflow-hidden">
+                  <div className="w-full h-1.5 bg-[#EEF2F7] rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-500"
                       style={{
@@ -814,9 +817,9 @@ export default function InicioAtleta({
                       }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-[#6B7A8D] font-mono pt-0.5">
+                  <div className="flex items-center justify-between text-[11px] text-[#6B7A8D] flux-num pt-0.5">
                     <span>{stepsState.metrics.km} km</span>
-                    <span>{fmtInt(stepsState.metrics.kcal)} kcal activas</span>
+                    <span>{fmtInt(stepsState.metrics.kcal)} kcal</span>
                     <span>{stepsState.metrics.minutes} min</span>
                   </div>
                   {!stepsState.native && stepsState.platform !== "android" && (
@@ -831,7 +834,7 @@ export default function InicioAtleta({
               <button
                 type="button"
                 onClick={() => onNavigateTab?.("actividad")}
-                className="w-full h-[38px] px-3 rounded-xl border border-[#E2E8F0] bg-[#F7F9FC] hover:bg-white text-xs font-bold text-[#0B1929] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="w-full pt-2.5 flux-hairline-t text-xs font-semibold text-[#6B7A8D] hover:text-[var(--brand-primary)] inline-flex items-center justify-between transition-colors cursor-pointer"
               >
                 <span>Ver historial semanal y constancia</span>
                 <ChevronRight size={14} />
@@ -840,27 +843,27 @@ export default function InicioAtleta({
 
             {/* Tarjeta Próxima Cita (para pacientes con nutriólogo) o Mi Plan (civil) */}
             {showCitasCard ? (
-              <div className="bg-white border-b md:border border-[#E2E8F0] rounded-none md:rounded-2xl p-4 sm:p-5 shadow-none md:shadow-sm space-y-2.5">
+              <button
+                type="button"
+                onClick={() => onNavigateTab?.("citas")}
+                className="w-full text-left flux-card rounded-2xl p-4 sm:p-5 hover:border-[var(--brand-primary)]/30 transition-colors space-y-2.5 cursor-pointer"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[#0B1929] flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-xl bg-[#F3F6FA] text-[#0B1929] flex items-center justify-center shrink-0">
                       <CalendarDays size={18} />
                     </div>
                     <div>
-                      <h2 className="text-sm font-bold text-[#0B1929]">Próxima Cita</h2>
+                      <h2 className="text-sm font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
+                        Próxima Cita
+                      </h2>
                       <p className="text-xs text-[#6B7A8D]">Seguimiento con tu especialista</p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onNavigateTab?.("citas")}
-                    className="text-xs font-bold text-[var(--brand-primary)] hover:underline cursor-pointer"
-                  >
-                    {nextCita ? "Ver detalle" : "Agendar"}
-                  </button>
+                  <ChevronRight size={16} className="text-[#94A3B8] shrink-0" />
                 </div>
                 {nextCita ? (
-                  <div className="px-3 py-2.5 rounded-xl bg-[#F7F9FC] border border-[#E2E8F0] flex items-center justify-between gap-2">
+                  <div className="px-3.5 py-2.5 rounded-xl bg-[#F7F9FC] flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-[#0B1929] truncate">
                         {new Date(nextCita.fecha_hora).toLocaleDateString("es-MX", {
@@ -875,41 +878,42 @@ export default function InicioAtleta({
                         })}
                       </p>
                       <p className="text-[11px] text-[#6B7A8D] capitalize">
-                        {nextCita.modalidad || "Consulta"} · {nextCita.estado}
+                        {nextCita.modalidad || "Consulta"}
                       </p>
                     </div>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                        nextCita.estado === "confirmada"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-amber-50 text-amber-700"
+                      className={`inline-flex items-center gap-1.5 text-[11px] font-bold shrink-0 ${
+                        nextCita.estado === "confirmada" ? "text-emerald-600" : "text-amber-600"
                       }`}
                     >
+                      <span className={`w-1.5 h-1.5 rounded-full ${nextCita.estado === "confirmada" ? "bg-emerald-500" : "bg-amber-500"}`} />
                       {nextCita.estado === "confirmada" ? "Confirmada" : "Pendiente"}
                     </span>
                   </div>
                 ) : (
-                  <p className="text-xs text-[#6B7A8D]">No tienes citas programadas próximamente.</p>
+                  <p className="text-xs text-[#6B7A8D]">Sin citas programadas · Toca para agendar</p>
                 )}
-              </div>
+              </button>
             ) : isCivil ? (
               <button
                 type="button"
                 onClick={() => onNavigateTab?.("mi_plan")}
-                className="w-full text-left bg-white border-b md:border border-[#E2E8F0] rounded-none md:rounded-2xl p-4 sm:p-5 shadow-none md:shadow-sm hover:border-[var(--brand-primary)]/40 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                className="w-full text-left flux-card rounded-2xl p-4 sm:p-5 hover:border-[var(--brand-primary)]/30 transition-colors flex items-center justify-between gap-3 cursor-pointer"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-[var(--brand-primary-light)] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#F3F6FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                     <ClipboardList size={18} />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-[#0B1929]">Editor de Mi Plan</p>
+                    <p className="text-sm font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
+                      Editor de Mi Plan
+                    </p>
                     <p className="text-xs text-[#6B7A8D] truncate">
                       Ajusta tu dieta SMAE, rutinas semanales y evaluaciones
                     </p>
                   </div>
                 </div>
-                <ChevronRight size={18} className="text-[#6B7A8D] shrink-0" />
+                <ChevronRight size={16} className="text-[#94A3B8] shrink-0" />
               </button>
             ) : null}
 
@@ -917,15 +921,17 @@ export default function InicioAtleta({
             <button
               type="button"
               onClick={() => onNavigateTab?.("progreso")}
-              className="w-full text-left bg-white border-b md:border border-[#E2E8F0] rounded-none md:rounded-2xl p-4 sm:p-5 shadow-none md:shadow-sm hover:border-[var(--brand-primary)]/40 transition-colors space-y-2 cursor-pointer"
+              className="w-full text-left flux-card rounded-2xl p-4 sm:p-5 hover:border-[var(--brand-primary)]/30 transition-colors space-y-3 cursor-pointer"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[#0B1929] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#F3F6FA] text-[#0B1929] flex items-center justify-center shrink-0">
                     <Scale size={18} />
                   </div>
                   <div>
-                    <h2 className="text-sm font-bold text-[#0B1929]">Resultados y Evolución</h2>
+                    <h2 className="text-sm font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
+                      Resultados y Evolución
+                    </h2>
                     <p className="text-xs text-[#6B7A8D]">
                       {latestMetric?.fecha
                         ? `Último registro: ${new Date(String(latestMetric.fecha).slice(0, 10) + "T12:00:00").toLocaleDateString("es-MX", { day: "numeric", month: "short" })}`
@@ -933,26 +939,26 @@ export default function InicioAtleta({
                     </p>
                   </div>
                 </div>
-                <ChevronRight size={18} className="text-[#6B7A8D] shrink-0" />
+                <ChevronRight size={16} className="text-[#94A3B8] shrink-0" />
               </div>
 
               {(latestMetric?.peso || ultimoPeso || latestMetric?.grasa_pct) && (
-                <div className="grid grid-cols-3 gap-2 pt-1">
-                  <div className="bg-[#F7F9FC] rounded-xl px-2.5 py-2 text-center border border-[#E2E8F0]">
+                <div className="grid grid-cols-3 divide-x divide-[rgba(15,23,42,0.08)] bg-[#F7F9FC] rounded-xl py-2.5 text-center">
+                  <div className="px-2">
                     <p className="text-[10px] font-mono uppercase text-[#6B7A8D]">Peso</p>
-                    <p className="text-sm font-bold font-mono text-[#0B1929]">
+                    <p className="text-sm font-bold flux-num text-[#0B1929]">
                       {latestMetric?.peso || ultimoPeso ? `${latestMetric?.peso || ultimoPeso} kg` : "—"}
                     </p>
                   </div>
-                  <div className="bg-[#F7F9FC] rounded-xl px-2.5 py-2 text-center border border-[#E2E8F0]">
+                  <div className="px-2">
                     <p className="text-[10px] font-mono uppercase text-[#6B7A8D]">Grasa</p>
-                    <p className="text-sm font-bold font-mono text-[#0B1929]">
+                    <p className="text-sm font-bold flux-num text-[#0B1929]">
                       {latestMetric?.grasa_pct ? `${latestMetric.grasa_pct}%` : "—"}
                     </p>
                   </div>
-                  <div className="bg-[#F7F9FC] rounded-xl px-2.5 py-2 text-center border border-[#E2E8F0]">
+                  <div className="px-2">
                     <p className="text-[10px] font-mono uppercase text-[#6B7A8D]">Músculo</p>
-                    <p className="text-sm font-bold font-mono text-[#0B1929]">
+                    <p className="text-sm font-bold flux-num text-[#0B1929]">
                       {latestMetric?.masa_libre_grasa
                         ? `${latestMetric.masa_libre_grasa}kg`
                         : latestMetric?.musculo_pct

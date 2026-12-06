@@ -6,6 +6,7 @@ import {
 } from"lucide-react";
 import { useBackButton } from"../lib/backButtonHandler";
 import { ConfirmModal, showFluxAlert } from"./ui/ConfirmModal";
+import { ActionMenu } from"./ui/ActionMenu";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const DIAS_FULL = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
@@ -421,8 +422,8 @@ export function CitasCliente({ cliente }) {
 
   return (
     <div className="flex-1 flex flex-col bg-[#F7F9FC]">
-      {/* ── Header ── */}
-      <div className="px-4 md:px-8 py-3 md:pt-8 md:pb-6 bg-white border-b border-[#E2E8F0] pr-12 md:pr-8 mb-0 md:mb-6">
+      {/* ── Header Minimal-Editorial ── */}
+      <div className="px-4 md:px-8 py-3.5 md:pt-7 md:pb-5 bg-white flux-hairline-b mb-0 md:mb-6">
         <div className="flex items-center justify-between gap-4 max-w-6xl mx-auto w-full">
           <div className="min-w-0">
             <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
@@ -432,7 +433,7 @@ export function CitasCliente({ cliente }) {
               Mis Citas
             </h1>
             {cliente?.nombre && (
-              <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
+              <p className="hidden md:block text-sm text-[#6B7A8D] mt-0.5">
                 Paciente: <span className="text-[var(--brand-primary)] font-medium">{cliente.nombre}</span>
               </p>
             )}
@@ -442,9 +443,9 @@ export function CitasCliente({ cliente }) {
             <button
               type="button"
               onClick={() => { setShowModal(true); setExito(false); setErrorReq(""); }}
-              className="h-[42px] flex items-center gap-2 bg-[var(--brand-primary)] text-white px-4 md:px-5 rounded-xl text-xs md:text-sm font-semibold shadow-sm hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+              className="h-[40px] md:h-[42px] flex items-center gap-2 bg-[var(--brand-primary)] text-white px-4 md:px-5 rounded-xl text-xs md:text-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer shrink-0"
             >
-              <CalendarDays size={17} />
+              <CalendarDays size={16} />
               <span>Solicitar cita</span>
             </button>
           )}
@@ -503,55 +504,64 @@ export function CitasCliente({ cliente }) {
                       const isPending = cita.estado === "pendiente";
                       const isProcessing = cancelingId === cita.id;
                       return (
-                        <div key={cita.id} className="bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] shadow-none md:shadow-xs overflow-hidden flex relative">
+                        <div key={cita.id} className="bg-white flux-hairline-b md:border md:border-[rgba(15,23,42,0.08)] md:shadow-[var(--shadow-card)] rounded-none md:rounded-2xl overflow-hidden flex relative">
                           <div className="p-4 md:p-5 flex-1 min-w-0">
-                            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                              <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${estado.bg} ${estado.border} ${estado.text}`}>
-                                {estado.icon}
-                                {estado.label}
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2 text-[11px] font-semibold mb-1.5">
+                                  <span className={`inline-flex items-center gap-1 ${estado.text}`}>
+                                    {estado.icon}
+                                    {estado.label}
+                                  </span>
+                                  <span className="text-[#CBD5E1]">·</span>
+                                  <span className="inline-flex items-center gap-1 text-[#6B7A8D] capitalize">
+                                    {cita.modalidad === "virtual" ? <Video size={12}/> : <MapPin size={12}/>}
+                                    {cita.modalidad}
+                                  </span>
+                                </div>
+
+                                <h3 className="text-base md:text-lg font-bold text-[#0B1929] capitalize tracking-tight" style={{ fontFamily: "DM Sans" }}>
+                                  {dia}
+                                </h3>
+                                <p className="text-sm font-semibold text-[var(--brand-primary)] flux-num flex items-center gap-1.5 mt-0.5">
+                                  <Clock size={14} />
+                                  {hora}
+                                </p>
                               </div>
 
-                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#E2E8F0] bg-[#F7F9FC] text-[#6B7A8D] text-[11px] font-semibold">
-                                {cita.modalidad === "virtual" ? <Video size={12}/> : <MapPin size={12}/>}
-                                <span className="capitalize">{cita.modalidad}</span>
-                              </div>
+                              {isPending && (
+                                <ActionMenu
+                                  title="Opciones de cita"
+                                  size="md"
+                                  variant="subtle"
+                                  buttonLabel="Gestionar solicitud de cita"
+                                  items={[
+                                    {
+                                      id: "reschedule",
+                                      label: "Reprogramar cita",
+                                      subtitle: "Elegir otra fecha u horario",
+                                      icon: <RefreshCw size={15} className={isProcessing ? "animate-spin" : ""} />,
+                                      disabled: isProcessing,
+                                      onClick: () => requestCancelOrReschedule(cita, { reopenModal: true }),
+                                    },
+                                    {
+                                      id: "cancel",
+                                      label: isProcessing ? "Cancelando..." : "Cancelar solicitud",
+                                      subtitle: "Avisar a tu especialista",
+                                      icon: <X size={15} />,
+                                      danger: true,
+                                      disabled: isProcessing,
+                                      onClick: () => requestCancelOrReschedule(cita, { reopenModal: false }),
+                                    },
+                                  ]}
+                                />
+                              )}
                             </div>
 
-                            <h3 className="text-base md:text-lg font-bold text-[#0B1929] capitalize tracking-tight mb-1">
-                              {dia}
-                            </h3>
-                            <p className="text-sm font-semibold text-[var(--brand-primary)] flex items-center gap-2">
-                              <Clock size={16} />
-                              {hora}
-                            </p>
-
                             {cita.motivo_rechazo && (
-                              <div className="mt-4 p-3 bg-red-50 border border-red-100 rounded-lg text-sm text-red-700 flex gap-2 items-start">
-                                <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
+                              <div className="mt-3.5 p-3 bg-red-50/80 rounded-xl text-xs md:text-sm text-red-700 flex gap-2 items-start">
+                                <AlertCircle size={15} className="mt-0.5 flex-shrink-0" />
                                 <p><strong className="font-semibold">Motivo de rechazo:</strong> {cita.motivo_rechazo}</p>
-                              </div>
-                            )}
-
-                            {isPending && (
-                              <div className="mt-4 pt-3.5 border-t border-[#F0F4FA] flex flex-wrap items-center gap-2">
-                                <button
-                                  type="button"
-                                  disabled={isProcessing}
-                                  onClick={() => requestCancelOrReschedule(cita, { reopenModal: true })}
-                                  className="h-[38px] px-3.5 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-                                >
-                                  <RefreshCw size={13} className={isProcessing ? "animate-spin text-[var(--brand-primary)]" : "text-[var(--brand-primary)]"} />
-                                  <span>Reprogramar</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isProcessing}
-                                  onClick={() => requestCancelOrReschedule(cita, { reopenModal: false })}
-                                  className="h-[38px] px-3.5 rounded-xl border border-red-200 bg-red-50/70 hover:bg-red-100 text-red-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-                                >
-                                  <X size={13} />
-                                  <span>{isProcessing ? "Cancelando..." : "Cancelar solicitud"}</span>
-                                </button>
                               </div>
                             )}
                           </div>
@@ -620,7 +630,7 @@ export function CitasCliente({ cliente }) {
 
             {/* Columna derecha escritorio: Disponibilidad y acceso rápido */}
             <aside className="hidden lg:block lg:col-span-5 lg:sticky lg:top-6 space-y-4">
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-xs space-y-5">
+              <div className="flux-card rounded-2xl p-6 space-y-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">

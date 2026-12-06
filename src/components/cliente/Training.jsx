@@ -910,8 +910,8 @@ export default function Training({
         </div>
       )}
       {/* ── Header ── */}
-      <div className="px-4 md:px-8 py-3 md:pt-8 md:pb-6 bg-white border-b border-[#F0F4FA] shrink-0">
-        <div className="flex items-start justify-between gap-4">
+      <div className="px-4 md:px-8 py-3.5 md:pt-7 md:pb-5 bg-white flux-hairline-b shrink-0">
+        <div className="max-w-6xl mx-auto flex items-start justify-between gap-4">
           <div>
             <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
               Rutina Semanal
@@ -920,11 +920,11 @@ export default function Training({
               Entrenamiento
             </h1>
             {isSelfManaged ? (
-              <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
+              <p className="hidden md:block text-sm text-[#6B7A8D] mt-0.5">
                 Tu rutina activa — Semana {semanaActualCiclo}
               </p>
             ) : clienteNombre ? (
-              <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
+              <p className="hidden md:block text-sm text-[#6B7A8D] mt-0.5">
                 Paciente:{" "}
                 <span className="text-[var(--brand-primary)] font-medium">{clienteNombre}</span>
               </p>
@@ -934,9 +934,9 @@ export default function Training({
       </div>
 
       {/* ── Day tabs (las rutinas/días del cliente) ── */}
-      <div className="sticky top-0 z-30 bg-[#F7F9FC]/95 backdrop-blur-sm px-4 sm:px-6 md:px-8 py-2.5 border-b border-[#E2E8F0]/60 shrink-0">
+      <div className="sticky top-0 z-30 bg-[#F7F9FC]/95 backdrop-blur-md px-4 sm:px-6 md:px-8 py-2.5 flux-hairline-b shrink-0">
         <div className="max-w-6xl mx-auto">
-          <div className="flex gap-2 overflow-x-auto scroll-hide">
+          <div className="flex gap-1.5 overflow-x-auto scroll-hide">
             {rutinasValidas.map((r, i) => {
               const isActive = safeActiveIdx === i;
               
@@ -957,11 +957,12 @@ export default function Training({
               return (
                 <button
                   key={r.id || i}
+                  type="button"
                   onClick={() => { setRutinaPick({ sig: planSig, idx: i }); setExpandedEx(0); }}
                   className={`flex-1 min-w-[58px] h-[38px] px-3 rounded-xl text-xs font-bold transition-all flex flex-col items-center justify-center shrink-0 cursor-pointer ${
                     isActive
-                      ? "bg-[var(--brand-primary)] text-white shadow-sm"
-                      : "bg-white text-[#6B7A8D] hover:bg-[#E8F1FB] border border-[#E2E8F0]"
+                      ? "bg-[var(--brand-primary)] text-white shadow-xs"
+                      : "bg-white text-[#6B7A8D] hover:text-[#0B1929] hover:bg-white/80"
                   }`}
                 >
                   <span className="uppercase inline-flex items-center gap-1">
@@ -1004,7 +1005,7 @@ export default function Training({
           const renderProgressAndSeal = () => (
             <div className="space-y-0 md:space-y-3">
               {/* Barra de Progreso de la Sesión del Día */}
-              <div className="bg-white border-b md:border border-[#E2E8F0] shadow-none md:shadow-sm rounded-none md:rounded-xl px-4 py-3.5 flex flex-col gap-2">
+              <div className="bg-white flux-hairline-b md:border md:border-[rgba(15,23,42,0.08)] md:shadow-[var(--shadow-card)] rounded-none md:rounded-2xl px-4 py-3.5 flex flex-col gap-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-[#0B1929]">
                     Progreso del Día: {completedSetsDay}/{totalSetsDay} series
@@ -1258,8 +1259,8 @@ export default function Training({
 
                       <div className="w-14 flex flex-col justify-center items-center shrink-0">
                         {isSetPR ? (
-                          <span className="inline-flex items-center gap-0.5 bg-amber-100 text-amber-700 border border-amber-300 px-1.5 py-0.5 rounded text-[9px] font-bold">
-                            <Trophy size={10} className="text-amber-500" /> PR
+                          <span className="inline-flex items-center gap-0.5 bg-amber-100 text-amber-700 border border-amber-300 px-1.5 py-0.5 rounded text-[9px] font-bold whitespace-nowrap">
+                            <Trophy size={10} className="text-amber-500 shrink-0" /> PR
                           </span>
                         ) : avancePct !== null ? (
                           <div className="flex items-center gap-0.5">
@@ -1270,7 +1271,7 @@ export default function Training({
                                 : <TrendingDown size={12} className="text-red-400" />
                             }
                             {avancePct !== 0 && (
-                              <span className={`text-[10px] font-bold font-mono ${avancePct > 0 ? "text-emerald-500" : "text-red-400"}`}>
+                              <span className={`text-[10px] font-bold flux-num ${avancePct > 0 ? "text-emerald-500" : "text-red-400"}`}>
                                 {Math.abs(avancePct).toFixed(0)}%
                               </span>
                             )}
@@ -1281,7 +1282,7 @@ export default function Training({
 
                     {/* Barra de Acciones Accesible (Falté / Corporal) */}
                     {!inputsDisabled && focusedInput?.exId === ex.id && focusedInput?.wi === wi && focusedInput?.si === si && (
-                      <div className={`flex gap-2 mt-1.5 ${leadingSlot ? "pl-11" : "pl-0"} pr-16 animate-in fade-in slide-in-from-top-1 duration-200`}>
+                      <div className={`flex flex-wrap gap-2 mt-1.5 ${leadingSlot ? "pl-11" : "pl-0"} pr-0 sm:pr-14 animate-in fade-in slide-in-from-top-1 duration-200`}>
                         <button
                           type="button"
                           onPointerDown={(e) => {
@@ -1960,8 +1961,8 @@ export default function Training({
                       {renderProgressAndSeal()}
                       <TimerCard brandColor="var(--brand-primary)" />
 
-                      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm overflow-hidden">
-                        <div className="px-4 py-3 border-b border-[#F0F4FA] bg-[#F8FAFC] flex items-center justify-between">
+                      <div className="flux-card rounded-2xl overflow-hidden">
+                        <div className="px-4 py-3 flux-hairline-b bg-[#FAFBFC] flex items-center justify-between">
                           <p className="text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase font-semibold truncate">
                             {(() => {
                               const nombre = rutinaActiva?.nombre;
@@ -2083,7 +2084,7 @@ export default function Training({
                     {/* Panel Derecho (7 cols): Tarjeta compacta de 4 columnas + Gráfica 1RM */}
                     <div className="col-span-7 sticky top-20">
                       {!desktopSelectedBlock || ejercicios.length === 0 ? (
-                        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-10 text-center text-sm text-[#6B7A8D]">
+                        <div className="flux-card rounded-2xl p-10 text-center text-sm text-[#6B7A8D]">
                           Selecciona un ejercicio de la lista para registrar tus series.
                         </div>
                       ) : desktopSelectedBlock.type === "superset" ? (() => {
@@ -2151,8 +2152,8 @@ export default function Training({
                         const { obj: activeObj, variantId: activeVarId } = getVariantObj(ex);
                         const exPR = getExercisePRData(ex, activeVarId, activeObj);
                         return (
-                          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm overflow-hidden max-w-2xl">
-                            <div className="px-5 py-4 flex items-center justify-between gap-3 bg-white">
+                          <div className="flux-card rounded-2xl overflow-hidden max-w-2xl">
+                            <div className="px-5 py-4 flex items-center justify-between gap-3 bg-white flux-hairline-b">
                               <div className="flex items-center gap-3 min-w-0">
                                 <div className="w-9 h-9 rounded-xl bg-[#E8F1FB] flex items-center justify-center shrink-0">
                                   <span className="text-xs font-mono font-bold text-[var(--brand-primary)]">{i + 1}</span>
