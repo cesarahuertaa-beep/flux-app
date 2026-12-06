@@ -364,7 +364,7 @@ export default function InicioOperativo({
     canEquipo && {
       id: "equipo",
       label: isSuperadmin ? "Staff y Nómina" : "Mi Equipo",
-      sub: "Roles y comisiones",
+      sub: "Roles y pagos",
       icon: <UsersRound size={18} className="text-purple-600" />,
       tint: "bg-purple-50",
       onClick: () => onNavigateTab?.("equipo"),
@@ -372,7 +372,8 @@ export default function InicioOperativo({
     canTienda && {
       id: "tienda",
       label: "Tienda y Web",
-      sub: "Catálogo y asesores",
+      mobileLabel: "Tienda",
+      sub: "Catálogo y web",
       icon: <ShoppingBag size={18} className="text-amber-600" />,
       tint: "bg-amber-50",
       onClick: () => onNavigateTab?.("tienda"),
@@ -380,7 +381,7 @@ export default function InicioOperativo({
     canBiblioteca && {
       id: "biblioteca",
       label: "Biblioteca",
-      sub: "Ejercicios",
+      sub: "Ejercicios y SMAE",
       icon: <Folder size={18} className="text-slate-700" />,
       tint: "bg-slate-100",
       onClick: () => onNavigateTab?.("biblioteca"),
@@ -501,24 +502,27 @@ export default function InicioOperativo({
               Más módulos
             </p>
             <div className="grid grid-cols-2 gap-2.5">
-              {mobileQuickTiles.map((tile) => (
-                <button
-                  key={tile.id}
-                  type="button"
-                  onClick={tile.onClick}
-                  className="flux-card hover:border-[var(--brand-primary)]/35 rounded-2xl p-3.5 text-left flex items-center gap-3 transition-all cursor-pointer group min-h-[64px]"
-                >
-                  <div className={`w-10 h-10 rounded-xl ${tile.tint} flex items-center justify-center shrink-0`}>
-                    {tile.icon}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold text-[#0B1929] truncate group-hover:text-[var(--brand-primary)] transition-colors">
-                      {tile.label}
-                    </p>
-                    <p className="text-[11px] text-[#6B7A8D] truncate">{tile.sub}</p>
-                  </div>
-                </button>
-              ))}
+              {mobileQuickTiles.map((tile, idx) => {
+                const spanFull = mobileQuickTiles.length % 2 === 1 && idx === mobileQuickTiles.length - 1;
+                return (
+                  <button
+                    key={tile.id}
+                    type="button"
+                    onClick={tile.onClick}
+                    className={`${spanFull ? "col-span-2" : ""} flux-card hover:border-[var(--brand-primary)]/35 rounded-2xl p-3 text-left flex items-center gap-2.5 transition-all cursor-pointer group min-h-[62px]`}
+                  >
+                    <div className={`w-9 h-9 rounded-xl ${tile.tint} flex items-center justify-center shrink-0`}>
+                      {tile.icon}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-[#0B1929] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors">
+                        {tile.mobileLabel || tile.label}
+                      </p>
+                      <p className="text-[10.5px] text-[#6B7A8D] leading-tight truncate mt-0.5">{tile.sub}</p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
@@ -554,29 +558,25 @@ export default function InicioOperativo({
             {/* VISTA SUPERADMIN / STAFF: Recibos SPEI y Solicitudes Profesionales */}
             {!isRecepcion && canPagos && (
               <section className="flux-card rounded-2xl overflow-hidden">
-                <div className="px-4 md:px-5 py-3.5 flux-hairline-b flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                      <Banknote size={16} />
-                    </div>
-                    <div className="min-w-0">
-                      <h2 className="text-sm md:text-base font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
-                        Recibos por Validar
-                      </h2>
-                      <p className="text-[11px] text-[#6B7A8D] truncate">
-                        {pendingRecNutri.length} especialistas • {pendingRecCivil.length} atletas independientes
-                      </p>
-                    </div>
+                <div className="px-4 md:px-5 py-3.5 flux-hairline-b flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <Banknote size={16} />
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onNavigateTab?.("pagos")}
-                    className="text-xs font-bold text-[var(--brand-primary)] hover:underline flex items-center gap-1 shrink-0 cursor-pointer py-1 px-2 rounded-lg hover:bg-[#F8FAFC]"
-                  >
-                    <span>Control Ingresos</span>
-                    <ChevronRight size={14} />
-                  </button>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-sm md:text-base font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
+                      Recibos por Validar
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab?.("pagos")}
+                      className="text-[11px] font-medium text-[var(--brand-primary)] hover:underline inline-flex items-center gap-0.5 cursor-pointer text-left"
+                    >
+                      <span>
+                        {pendingRecNutri.length} especialistas • {pendingRecCivil.length} atletas
+                      </span>
+                      <ChevronRight size={12} className="shrink-0" />
+                    </button>
+                  </div>
                 </div>
 
                 {totalPendingReceipts === 0 ? (
@@ -622,29 +622,24 @@ export default function InicioOperativo({
             )}
 
             {!isRecepcion && canAprobaciones && (
-              <section className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
-                <div className="px-4 md:px-5 py-3.5 border-b border-[#F0F4FA] flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                      <UserCheck size={16} />
-                    </div>
-                    <div className="min-w-0">
-                      <h2 className="text-sm md:text-base font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
-                        Solicitudes de Acceso Profesional
-                      </h2>
-                      <p className="text-[11px] text-[#6B7A8D] truncate">
-                        {pendingSols.length} por aprobar
-                      </p>
-                    </div>
+              <section className="flux-card rounded-2xl overflow-hidden">
+                <div className="px-4 md:px-5 py-3.5 flux-hairline-b flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <UserCheck size={16} />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onNavigateTab?.("aprobaciones")}
-                    className="text-xs font-bold text-[var(--brand-primary)] hover:underline flex items-center gap-1 shrink-0 cursor-pointer py-1 px-2 rounded-lg hover:bg-[#F8FAFC]"
-                  >
-                    <span>Revisar</span>
-                    <ChevronRight size={14} />
-                  </button>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-sm md:text-base font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
+                      Solicitudes de Acceso Profesional
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab?.("aprobaciones")}
+                      className="text-[11px] font-medium text-[var(--brand-primary)] hover:underline inline-flex items-center gap-0.5 cursor-pointer text-left"
+                    >
+                      <span>{pendingSols.length} por aprobar · Revisar</span>
+                      <ChevronRight size={12} className="shrink-0" />
+                    </button>
+                  </div>
                 </div>
 
                 {pendingSols.length === 0 ? (
@@ -845,7 +840,7 @@ export default function InicioOperativo({
 
             {/* STAFF SIN PAGOS/APROBACIONES: Resumen Directorio */}
             {isAdminStaff && !canPagos && !canAprobaciones && canClientes && (
-              <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-2xs flex items-center justify-between gap-4">
+              <section className="flux-card rounded-2xl p-5 flex items-center justify-between gap-4">
                 <div>
                   <h2 className="text-sm md:text-base font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
                     Directorio General
