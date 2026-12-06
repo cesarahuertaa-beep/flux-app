@@ -81,6 +81,8 @@ export function AppLayout({
   const hasNavGroups = desktopNav.some((item) => Boolean(item.group));
   const isNavItemActive = (item) =>
     active === item.id || (Array.isArray(item.activeAliases) && item.activeAliases.includes(active));
+  const isMobileNavItemActive = (item) =>
+    isNavItemActive(item) || (Array.isArray(item.mobileActiveAliases) && item.mobileActiveAliases.includes(active));
 
   const ROLE_LABELS = {
     superadmin: "Superadmin",
@@ -336,7 +338,7 @@ export function AppLayout({
               <div className={isFixedMobileBar ? "flex items-stretch justify-around w-full px-1" : "flex items-stretch justify-center min-w-full w-max"}>
                 {mobileNav.map((item) => {
                   const { id, label, mobileLabel, icon } = item;
-                  const isActive = isNavItemActive(item);
+                  const isActive = isMobileNavItemActive(item);
                   return (
                     <button
                       key={id}

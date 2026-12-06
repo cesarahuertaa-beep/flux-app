@@ -6,6 +6,7 @@ import { ListSkeleton } from "../ui/Skeleton";
 import { useBackButton } from"../../lib/backButtonHandler";
 import { ConfirmModal } from "../ui/ConfirmModal";
 import { CustomSelect } from "../ui/CustomSelect";
+import { ActionMenu } from "../ui/ActionMenu";
 import { CachedImage } from "../../lib/mediaCache";
 import { formatShortName, getInitials } from "../../utils/helpers";
 import {
@@ -28,7 +29,8 @@ import {
   Check,
   Lock,
   AlertCircle,
-  Search
+  Search,
+  ArrowLeft
 } from"lucide-react";
 
 // ── UI Components (Tailwind Light Theme) ──────────────────────────────────────
@@ -277,7 +279,7 @@ const getJwtEmail = () => {
 };
 
 // ── Componente principal ─────────────────────────────────────────────────────
-export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
+export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp, onBack }) {
   const myId = profileId || getProfileId();
   const _peekCitas = myId
     ? (dbPeek(`citas?nutriologo_id=eq.${myId}&order=fecha_hora.desc&select=id,cliente_id,fecha_hora,modalidad,estado,motivo_rechazo,duracion_minutos,created_at`) ||
@@ -1041,8 +1043,18 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
   return (
     <div className="w-full max-w-full min-w-0 flex-1 min-h-full flex flex-col overflow-x-hidden bg-white md:bg-[#F7F9FC]">
       {/* ── CABECERA BLANCA UNIFICADA (estándar Directorio y Mis Plantillas) ── */}
-      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4 shrink-0">
+      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white flux-hairline-b flex flex-col gap-2.5 md:gap-4 shrink-0">
         <div className="min-w-0">
+          {typeof onBack === "function" && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="md:hidden inline-flex items-center gap-1 text-xs font-bold text-[var(--brand-primary)] mb-1 -ml-1 px-1.5 py-1 rounded-lg hover:bg-[#F0F4FA] cursor-pointer"
+            >
+              <ArrowLeft size={15} />
+              <span>Inicio</span>
+            </button>
+          )}
           <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
             Panel de Administración
           </p>
@@ -1313,10 +1325,59 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
 
                 const isExpanded = expandedCitaId === cita.id;
                 const citaDur = Number(cita.duracion_minutos) || duracionGlobal || 60;
+                const mobileWaHref = tel
+                  ? `https://wa.me/${sanitizeWhatsAppPhone(tel)}?text=${encodeURIComponent(buildCitaWhatsAppMessage(cita, waMeta.tipo))}`
+                  : null;
+                const mobileCitaMenuItems = [
+                  ...(cita.estado === "pendiente"
+                    ? [
+                        {
+                          id: "reject",
+                          label: "Rechazar solicitud",
+                          icon: <XCircle size={15} />,
+                          danger: true,
+                          onClick: () => { setModalRechazo(cita); setMotivoRechazo(""); },
+                        },
+                      ]
+                    : []),
+                  ...(cita.estado === "confirmada"
+                    ? [
+                        {
+                          id: "complete",
+                          label: "Marcar completada",
+                          icon: <CheckCircle2 size={15} />,
+                          onClick: () => marcarCompletada(cita),
+                        },
+                        {
+                          id: "cancel",
+                          label: "Cancelar cita",
+                          icon: <Ban size={15} />,
+                          danger: true,
+                          onClick: () => cancelar(cita),
+                        },
+                      ]
+                    : []),
+                  ...(mobileWaHref
+                    ? [
+                        {
+                          id: "wa_quick",
+                          label: `WhatsApp (${waMeta.mobileLabel})`,
+                          icon: <MessageCircle size={15} />,
+                          onClick: () => window.open(mobileWaHref, "_blank", "noopener,noreferrer"),
+                        },
+                        {
+                          id: "wa_templates",
+                          label: "Plantillas WhatsApp",
+                          icon: <ClipboardList size={15} />,
+                          onClick: () => setSelectedWaCita(cita),
+                        },
+                      ]
+                    : []),
+                ];
 
                 return (
-                  <div key={cita.id} className="animate-in bg-white rounded-none md:rounded-2xl border-b border-[#F1F5F9] last:border-b-0 md:border md:border-[#E2E8F0] px-4 py-2.5 md:p-4 relative overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all" style={{ animationDelay: `${i * 0.04}s` }}>
-                    {/* ── VISTA MÓVIL (Compacta 2 filas; detalle inline al tocar) ── */}
+                  <div key={cita.id} className="animate-in bg-white rounded-none md:rounded-2xl border-b border-[rgba(15,23,42,0.06)] last:border-b-0 md:border md:border-[rgba(15,23,42,0.08)] px-4 py-3 md:p-4 relative overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all" style={{ animationDelay: `${i * 0.04}s` }}>
+                    {/* ── VISTA MÓVIL (Minimal-Editorial + Regla 1 + ⋮) ── */}
                     <div
                       className="md:hidden cursor-pointer select-none"
                       onClick={() => setExpandedCitaId((prev) => (prev === cita.id ? null : cita.id))}
@@ -1324,53 +1385,68 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
                       <div className="flex items-center gap-3">
                         {renderClienteAvatar(cli, shortName, "w-11 h-11 rounded-2xl")}
 
-                        <div className="flex-1 min-w-0 flex flex-col gap-1">
-                          <div className="flex items-center justify-between gap-2 min-w-0">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="font-semibold text-[15px] text-[#0B1929] leading-tight truncate" title={fullName}>
-                                {shortName}
-                              </span>
-                              <span
-                                className={`inline-flex items-center justify-center shrink-0 ${estado.text}`}
-                                title={estado.label}
-                              >
-                                <StateIcon className="w-3.5 h-3.5" />
-                              </span>
-                            </div>
-                            {renderWaButton(true)}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-semibold text-[15px] text-[#0B1929] leading-tight truncate" title={fullName}>
+                              {shortName}
+                            </span>
+                            <span className={`text-[11px] font-semibold shrink-0 ${estado.text}`}>
+                              · {estado.label}
+                            </span>
                           </div>
+                          <p className="text-xs text-[#6B7A8D] truncate mt-0.5 flex items-center gap-1">
+                            <Clock3 className="w-3 h-3 shrink-0" />
+                            <span>{fmtFechaHora(cita.fecha_hora)}</span>
+                          </p>
+                        </div>
 
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="text-xs text-[#6B7A8D] flex items-center gap-1 font-medium truncate">
-                              <Clock3 className="w-3.5 h-3.5 shrink-0" /> {fmtFechaHora(cita.fecha_hora)}
-                            </div>
-                            <ChevronDown
-                              className={`w-3.5 h-3.5 text-[#94A3B8] shrink-0 transition-transform duration-200 ${
-                                isExpanded ? "rotate-180 text-[var(--brand-primary)]" : ""
-                              }`}
+                        <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                          {cita.estado === "pendiente" ? (
+                            <button
+                              type="button"
+                              onClick={() => confirmar(cita)}
+                              disabled={saving}
+                              className="h-9 px-3 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-bold hover:opacity-90 disabled:opacity-50 transition-opacity cursor-pointer shrink-0"
+                            >
+                              Confirmar
+                            </button>
+                          ) : mobileWaHref ? (
+                            <a
+                              href={mobileWaHref}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-[#25D366] text-[#16A34A] hover:text-white flex items-center justify-center transition-colors shrink-0"
+                              title="Enviar WhatsApp"
+                              aria-label="Enviar WhatsApp"
+                            >
+                              <MessageCircle size={16} />
+                            </a>
+                          ) : null}
+                          {mobileCitaMenuItems.length > 0 && (
+                            <ActionMenu
+                              title={shortName}
+                              size="md"
+                              variant="subtle"
+                              buttonLabel={`Acciones para cita de ${shortName}`}
+                              items={mobileCitaMenuItems}
                             />
-                          </div>
+                          )}
                         </div>
                       </div>
 
-                      {/* Detalle desplegable inline (solo móvil) */}
+                      {/* Detalle desplegable inline (solo móvil, limpio sin pared de pills) */}
                       {isExpanded && (
                         <div
-                          className="mt-2.5 pt-2.5 pl-14 border-t border-[#F1F5F9] space-y-2 animate-in fade-in duration-150"
+                          className="mt-2.5 pt-2.5 pl-14 flux-hairline-t space-y-1.5 animate-in fade-in duration-150"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <div className="flex items-center flex-wrap gap-1.5">
-                            <Tag className={`${estado.bg} ${estado.border} ${estado.text}`}>
-                              <StateIcon className="w-3 h-3" />
-                              {estado.label}
-                            </Tag>
-                            <Tag className="bg-slate-50 border-slate-200 text-slate-600">
-                              {cita.modalidad === "virtual" ? <><Monitor className="w-3 h-3" /> Virtual</> : <><Building className="w-3 h-3" /> Presencial</>}
-                            </Tag>
-                            <Tag className="bg-slate-50 border-slate-200 text-[#6B7A8D]">
-                              <Clock className="w-3 h-3" /> {citaDur} min
-                            </Tag>
-                          </div>
+                          <p className="text-xs text-[#6B7A8D] font-medium">
+                            <span className={`font-semibold ${estado.text}`}>{estado.label}</span>
+                            {" · "}
+                            {cita.modalidad === "virtual" ? "Virtual" : "Presencial"}
+                            {" · "}
+                            <span className="flux-num">{citaDur} min</span>
+                          </p>
 
                           <div className="text-xs text-[#6B7A8D] flex items-center gap-1.5">
                             {cita.modalidad === "virtual" ? (
@@ -1387,14 +1463,8 @@ export function AgendaAdmin({ setMsg, profileId, clientes: clientesProp }) {
                           </div>
 
                           {cita.motivo_rechazo && (
-                            <div className="text-[11px] text-red-700 bg-red-50 rounded-lg px-2.5 py-1.5 border border-red-100 font-medium">
+                            <div className="text-[11px] text-red-700 bg-red-50/80 rounded-lg px-2.5 py-1.5 font-medium">
                               Motivo: {cita.motivo_rechazo}
-                            </div>
-                          )}
-
-                          {actionButtons && (
-                            <div className="flex gap-2 flex-wrap pt-0.5">
-                              {actionButtons}
                             </div>
                           )}
                         </div>

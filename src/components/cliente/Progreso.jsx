@@ -1183,7 +1183,7 @@ export default function Progreso({
                     </button>
 
                     {showAllMetrics && (
-                      <div className="px-4 py-3 md:p-4 md:pt-2 border-t border-[#F0F4FA] bg-[#F8FAFC]/60 md:bg-[#F8FAFC]">
+                      <div className="px-4 py-3 md:p-4 md:pt-2 flux-hairline-t bg-[#F7F9FC]/70 md:bg-[#F7F9FC]">
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 md:gap-2.5 pt-1 md:pt-2">
                           {secondaryKeys.map(k => {
                             const val = current[k.key];
@@ -1208,12 +1208,12 @@ export default function Progreso({
                             return (
                               <div
                                 key={k.key}
-                                className="bg-white/90 md:bg-white rounded-xl p-2.5 md:p-3 border border-[#E2E8F0]/70 md:border-[#E2E8F0] shadow-none md:shadow-2xs text-center flex flex-col justify-between"
+                                className="bg-white rounded-xl p-2.5 md:p-3 border border-[rgba(15,23,42,0.06)] text-center flex flex-col justify-between"
                               >
                                 <p className="text-[10px] font-bold text-[#6B7A8D] tracking-wide uppercase truncate mb-1">
                                   {k.label}
                                 </p>
-                                <div className="text-base md:text-lg font-bold text-[#0B1929] font-['Rajdhani']">
+                                <div className="text-base md:text-lg font-bold text-[#0B1929] flux-num">
                                   {val} {k.unit && <span className="text-[10px] font-normal text-[#9BA5B0]">{k.unit}</span>}
                                 </div>
                                 {d !== null ? (
@@ -1243,8 +1243,8 @@ export default function Progreso({
 
                 {/* ── DESGLOSE HISTÓRICO PLAN A PLAN (ACORDEÓN POR PLAN) ── */}
                 {ciclos.length > 0 && (
-                  <div className="bg-white rounded-none md:rounded-3xl px-4 py-4 md:p-7 border-b md:border border-[#E2E8F0] shadow-none md:shadow-sm space-y-3 md:space-y-4">
-                    <div className="flex items-center justify-between gap-3 md:border-b md:border-[#F0F4FA] md:pb-3.5">
+                  <div className="bg-white rounded-none md:rounded-3xl px-4 py-4 md:p-7 flux-hairline-b md:border md:border-[rgba(15,23,42,0.08)] space-y-3 md:space-y-4">
+                    <div className="flex items-center justify-between gap-3 md:flux-hairline-b md:pb-3.5">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="hidden sm:flex w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 items-center justify-center shrink-0">
                           <Layers className="w-4 h-4" />
@@ -1258,12 +1258,12 @@ export default function Progreso({
                           </p>
                         </div>
                       </div>
-                      <span className="text-[11px] md:text-xs font-bold text-[#6B7A8D] bg-gray-50 border border-[#E2E8F0] px-2.5 md:px-3 py-1 rounded-xl shrink-0">
+                      <span className="text-[11px] md:text-xs font-bold text-[#6B7A8D] bg-[#F3F6FA] px-2.5 md:px-3 py-1 rounded-lg shrink-0 flux-num">
                         {ciclos.length} {ciclos.length === 1 ? "plan" : "planes"}
                       </span>
                     </div>
 
-                    <div className="divide-y divide-[#E2E8F0] md:divide-y-0 md:space-y-3">
+                    <div className="divide-y divide-[rgba(15,23,42,0.06)] md:divide-y-0 md:space-y-3">
                       {ciclos.map((c, cIdx) => {
                         const planEvals = allLinkedMetricas.filter(
                           (m) => String(m.ciclo_id) === String(c.id)

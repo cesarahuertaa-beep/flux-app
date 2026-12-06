@@ -451,7 +451,7 @@ export default function InicioAtleta({
               <button
                 type="button"
                 onClick={() => onNavigateTab?.("mi_plan")}
-                className="h-[38px] md:h-[40px] px-3.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)]/[0.1] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/[0.16] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="hidden md:inline-flex h-[40px] px-3.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)]/[0.1] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/[0.16] items-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Activity size={14} />
                 <span>Mi Plan</span>
@@ -898,7 +898,7 @@ export default function InicioAtleta({
               <button
                 type="button"
                 onClick={() => onNavigateTab?.("mi_plan")}
-                className="w-full text-left flux-card rounded-2xl p-4 sm:p-5 hover:border-[var(--brand-primary)]/30 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                className="hidden md:flex w-full text-left flux-card rounded-2xl p-5 hover:border-[var(--brand-primary)]/30 transition-colors items-center justify-between gap-3 cursor-pointer"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-9 h-9 rounded-xl bg-[#F3F6FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">

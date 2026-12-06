@@ -6036,16 +6036,16 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         {/* ── NUTRICIÓN ── */}
         {subtab ==="nutri" && (
           <div>
-            {/* Sub-pestaña móvil contextual: Programar vs Tracking */}
+            {/* Sub-barra móvil compacta: Programar vs Tracking (sin doble cabecera blanca pesada) */}
             {!isTemplateMode && (
-              <div className="md:hidden flex items-center justify-between gap-2 px-4 pt-0.5 pb-2.5 bg-white border-b border-[#E2E8F0]">
+              <div className="md:hidden flex items-center justify-between gap-2 px-4 py-2 bg-[#F7F9FC] flux-hairline-b">
                 <button
                   type="button"
                   onClick={() => setNutriView(v => v === "programar" ? "tracking" : "programar")}
-                  className={`h-[38px] px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                  className={`h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                     nutriView === "tracking"
-                      ? "bg-[var(--brand-primary)] text-white shadow-2xs"
-                      : "bg-[#F0F4FA] text-[#0B1929]"
+                      ? "bg-[var(--brand-primary)] text-white"
+                      : "bg-white text-[#0B1929] border border-[rgba(15,23,42,0.08)]"
                   }`}
                 >
                   {nutriView === "tracking" ? (
@@ -6064,7 +6064,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   <button
                     type="button"
                     onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "nutricion" } }))}
-                    className="h-[38px] px-3.5 rounded-xl text-xs font-bold border border-[var(--brand-primary)]/25 bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] inline-flex items-center gap-1 cursor-pointer"
+                    className="h-[34px] px-3 rounded-xl text-xs font-bold bg-[var(--brand-primary)]/[0.1] text-[var(--brand-primary)] inline-flex items-center gap-1 cursor-pointer"
                   >
                     <span>Ir a dieta</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -6960,16 +6960,16 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     {/* ── ENTRENAMIENTO ── */}
     {subtab === "deporte" && (
       <div>
-        {/* Sub-pestaña móvil contextual: Programar vs Tracking */}
+        {/* Sub-barra móvil compacta: Programar vs Tracking (sin doble cabecera blanca pesada) */}
         {!isTemplateMode && (
-          <div className="md:hidden flex items-center justify-between gap-2 px-4 pt-0.5 pb-2.5 bg-white border-b border-[#E2E8F0]">
+          <div className="md:hidden flex items-center justify-between gap-2 px-4 py-2 bg-[#F7F9FC] flux-hairline-b">
             <button
               type="button"
               onClick={() => setEntrenoView(v => v === "programar" ? "tracking" : "programar")}
-              className={`h-[38px] px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                 entrenoView === "tracking"
-                  ? "bg-[var(--brand-primary)] text-white shadow-2xs"
-                  : "bg-[#F0F4FA] text-[#0B1929]"
+                  ? "bg-[var(--brand-primary)] text-white"
+                  : "bg-white text-[#0B1929] border border-[rgba(15,23,42,0.08)]"
               }`}
             >
               {entrenoView === "tracking" ? (
@@ -6988,7 +6988,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "entrenamiento" } }))}
-                className="h-[38px] px-3.5 rounded-xl text-xs font-bold border border-[var(--brand-primary)]/25 bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] inline-flex items-center gap-1 cursor-pointer"
+                className="h-[34px] px-3 rounded-xl text-xs font-bold bg-[var(--brand-primary)]/[0.1] text-[var(--brand-primary)] inline-flex items-center gap-1 cursor-pointer"
               >
                 <span>Entrenar</span>
                 <ArrowRight className="w-3.5 h-3.5" />

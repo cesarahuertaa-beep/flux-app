@@ -74,6 +74,7 @@ export default function InicioOperativo({
   isSuperadmin = false,
   staffModules = [],
   staffHasPasos = true,
+  mobilePrimaryTabIds = [],
   clientes = [],
   getPatientRetention,
   buildWhatsAppMessage,
@@ -392,14 +393,6 @@ export default function InicioOperativo({
       tint: "bg-cyan-50",
       onClick: () => onNavigateTab?.("plantillas"),
     },
-    (isAdminStaff || isRecepcion) && {
-      id: "comisiones",
-      label: "Mis Comisiones",
-      sub: "Esquema y recibos",
-      icon: <CreditCard size={18} className="text-indigo-600" />,
-      tint: "bg-indigo-50",
-      onClick: () => onOpenAjustes?.("comisiones"),
-    },
     {
       id: "ajustes",
       label: "Ajustes",
@@ -410,7 +403,13 @@ export default function InicioOperativo({
     },
   ].filter(Boolean);
 
-  const visibleQuickTiles = quickTiles.slice(0, 6);
+  const mobilePrimarySet = useMemo(() => new Set(mobilePrimaryTabIds || []), [mobilePrimaryTabIds]);
+  // En móvil: mostrar SOLO los módulos permitidos que NO están ya fijos en la barra inferior (sin recortar con slice)
+  const mobileQuickTiles = quickTiles.filter(
+    (tile) => tile.id !== "ajustes" && !mobilePrimarySet.has(tile.id)
+  );
+  // En escritorio: mantener accesos rápidos sin saturar (máx 6)
+  const desktopQuickTiles = quickTiles.slice(0, 6);
   const totalPendingReceipts = pendingRecNutri.length + pendingRecCivil.length;
   const todayStepPct = Math.min(100, Math.round((stepsState.todaySteps / Math.max(1, stepsState.stepGoal || 8000)) * 100));
 
@@ -495,27 +494,58 @@ export default function InicioOperativo({
 
       {/* ── CUERPO PRINCIPAL ── */}
       <div className="px-4 md:px-8 py-4 md:py-7 pb-28 md:pb-10 max-w-6xl mx-auto w-full space-y-5 md:space-y-6">
-        {/* Tira de Accesos Rápidos */}
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 md:gap-3.5">
-          {visibleQuickTiles.map((tile) => (
-            <button
-              key={tile.id}
-              type="button"
-              onClick={tile.onClick}
-              className="flux-card hover:border-[var(--brand-primary)]/35 rounded-2xl p-3.5 md:p-4 text-left flex items-center gap-3 transition-all cursor-pointer group min-h-[64px]"
-            >
-              <div className={`w-10 h-10 rounded-xl ${tile.tint} flex items-center justify-center shrink-0`}>
-                {tile.icon}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs sm:text-sm font-bold text-[#0B1929] truncate group-hover:text-[var(--brand-primary)] transition-colors">
-                  {tile.label}
-                </p>
-                <p className="text-[11px] text-[#6B7A8D] truncate">{tile.sub}</p>
-              </div>
-            </button>
-          ))}
-        </div>
+        {/* Tira de Accesos Rápidos — Móvil: SOLO módulos secundarios no presentes en barra inferior (sin truncar) */}
+        {mobileQuickTiles.length > 0 && (
+          <div className="md:hidden space-y-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B7A8D] px-0.5">
+              Más módulos
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              {mobileQuickTiles.map((tile) => (
+                <button
+                  key={tile.id}
+                  type="button"
+                  onClick={tile.onClick}
+                  className="flux-card hover:border-[var(--brand-primary)]/35 rounded-2xl p-3.5 text-left flex items-center gap-3 transition-all cursor-pointer group min-h-[64px]"
+                >
+                  <div className={`w-10 h-10 rounded-xl ${tile.tint} flex items-center justify-center shrink-0`}>
+                    {tile.icon}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-[#0B1929] truncate group-hover:text-[var(--brand-primary)] transition-colors">
+                      {tile.label}
+                    </p>
+                    <p className="text-[11px] text-[#6B7A8D] truncate">{tile.sub}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Tira de Accesos Rápidos — Escritorio */}
+        {desktopQuickTiles.length > 0 && (
+          <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {desktopQuickTiles.map((tile) => (
+              <button
+                key={tile.id}
+                type="button"
+                onClick={tile.onClick}
+                className="flux-card hover:border-[var(--brand-primary)]/35 rounded-2xl p-4 text-left flex items-center gap-3 transition-all cursor-pointer group min-h-[64px]"
+              >
+                <div className={`w-10 h-10 rounded-xl ${tile.tint} flex items-center justify-center shrink-0`}>
+                  {tile.icon}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-[#0B1929] truncate group-hover:text-[var(--brand-primary)] transition-colors">
+                    {tile.label}
+                  </p>
+                  <p className="text-[11px] text-[#6B7A8D] truncate">{tile.sub}</p>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Grid Bento Dual-Viewport */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6 items-start">
@@ -949,7 +979,7 @@ export default function InicioOperativo({
                     <button
                       type="button"
                       onClick={() => onNavigateTab?.("mi_entrenamiento")}
-                      className="h-[34px] px-3 rounded-xl bg-[#F0F4FA] hover:bg-[#E2E8F0] text-xs font-bold text-[#0B1929] cursor-pointer shrink-0"
+                      className={`${mobilePrimarySet.has("mi_entrenamiento") ? "hidden md:inline-flex" : "inline-flex"} items-center justify-center h-[34px] px-3 rounded-xl bg-[#F0F4FA] hover:bg-[#E2E8F0] text-xs font-bold text-[#0B1929] cursor-pointer shrink-0`}
                     >
                       Mi Plan
                     </button>

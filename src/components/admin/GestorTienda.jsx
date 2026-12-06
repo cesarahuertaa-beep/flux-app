@@ -4,11 +4,12 @@ import {
   Plus, Search, Trash2, Edit2, Image as ImageIcon, Filter, Tag, X,
   ShoppingBag, Settings, MessageCircle, Globe, Video, ExternalLink,
   Smartphone, CheckCircle2, Save, Upload, Link2, Share2, Mail,
-  ChevronLeft, ChevronRight
+  ChevronLeft, ChevronRight, ArrowLeft
 } from "lucide-react";
 import { useBackButton } from "../../lib/backButtonHandler";
 import { ConfirmModal } from "../ui/ConfirmModal";
 import { CustomSelect } from "../ui/CustomSelect";
+import { ActionMenu } from "../ui/ActionMenu";
 import { ListSkeleton } from "../ui/Skeleton";
 import { CachedImage } from "../../lib/mediaCache";
 import PhotoUploadBox from "../ui/PhotoUploadBox";
@@ -19,7 +20,7 @@ import {
   formatWhatsAppUrl
 } from "../../lib/landingConfig";
 
-export default function GestorTienda({ setMsg }) {
+export default function GestorTienda({ setMsg, onBack }) {
   // ── PESTAÑA PRINCIPAL (Catálogo vs Ajustes) ──
   const [activeTab, setActiveTab] = useState("catalogo"); // "catalogo" | "ajustes"
 
@@ -422,6 +423,16 @@ export default function GestorTienda({ setMsg }) {
       {/* ── Cabecera Blanca Unificada (estándar Directorio, Agenda, Plantillas, Mi Equipo, Aprobaciones, Biblioteca) ── */}
       <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4 shrink-0">
         <div className="min-w-0">
+          {typeof onBack === "function" && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="md:hidden inline-flex items-center gap-1 text-xs font-bold text-[var(--brand-primary)] mb-1 -ml-1 px-1.5 py-1 rounded-lg hover:bg-[#F0F4FA] cursor-pointer"
+            >
+              <ArrowLeft size={15} />
+              <span>Inicio</span>
+            </button>
+          )}
           <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
             Panel de Administración
           </p>
@@ -557,7 +568,7 @@ export default function GestorTienda({ setMsg }) {
                   return (
                     <div
                       key={p.id}
-                      className="group bg-white border border-[#E2E8F0] shadow-sm rounded-2xl overflow-hidden relative transition-all hover:shadow-md flex flex-col justify-between"
+                      className="group flux-card rounded-2xl overflow-hidden relative transition-all hover:border-[var(--brand-primary)]/35 flex flex-col justify-between"
                     >
                       {/* Media Area */}
                       <div className="h-[145px] bg-[#F8FAFC] relative overflow-hidden flex items-center justify-center border-b border-[#F0F4FA]">
@@ -618,27 +629,19 @@ export default function GestorTienda({ setMsg }) {
                             {p.subtitulo || "Producto de alta calidad disponible en la tienda FLUX."}
                           </p>
 
-                          {/* Especificaciones / Info pills homologadas */}
-                          <div className="grid grid-cols-2 gap-1.5 mb-3 text-center">
-                            <div className="bg-sky-50/70 border border-sky-100 rounded-lg p-1.5">
-                              <span className="text-[10px] text-sky-600 block font-semibold">Precio</span>
-                              <span className="text-xs font-bold text-sky-950 truncate block">${p.precio} MXN</span>
-                            </div>
-                            <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-1.5">
-                              <span className="text-[10px] text-slate-500 block font-semibold">Variantes</span>
-                              <span className="text-xs font-bold text-slate-800 flex items-center justify-center gap-1">
-                                {p.variantes && p.variantes.length > 0 ? (
-                                  <span className="text-slate-700 font-semibold">{p.variantes.length} opc</span>
-                                ) : (
-                                  <span className="text-slate-400 font-normal">Estándar</span>
-                                )}
-                              </span>
-                            </div>
+                          {/* Precio y variantes en línea editorial limpia */}
+                          <div className="flex items-center justify-between gap-2 mb-3 text-xs">
+                            <span className="font-bold text-[#0B1929] flux-num text-sm">
+                              ${p.precio} <span className="text-[11px] font-medium text-[#6B7A8D]">MXN</span>
+                            </span>
+                            <span className="text-[11px] text-[#6B7A8D] font-medium">
+                              {p.variantes && p.variantes.length > 0 ? `${p.variantes.length} variantes` : "Estándar"}
+                            </span>
                           </div>
                         </div>
 
-                        {/* Botones de acción homologados */}
-                        <div className="flex gap-1.5 pt-2 border-t border-[#F0F4FA]">
+                        {/* Regla 1 + ⋮ */}
+                        <div className="flex items-center gap-1.5 pt-2.5 flux-hairline-t">
                           <button
                             type="button"
                             onClick={() => {
@@ -655,18 +658,25 @@ export default function GestorTienda({ setMsg }) {
                               });
                               setShowModal(true);
                             }}
-                            className="flex-1 flex justify-center items-center gap-1 border border-[#E2E8F0] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/5 bg-white rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
+                            className="flex-1 h-9 flex justify-center items-center gap-1.5 bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer"
                           >
-                            <Edit2 size={12} /> Editar
+                            <Edit2 size={13} className="text-[var(--brand-primary)]" /> Editar
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteProd(p)}
-                            className="flex justify-center items-center gap-1 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
-                            title="Eliminar producto"
-                          >
-                            <Trash2 size={12} />
-                          </button>
+                          <ActionMenu
+                            title={p.nombre}
+                            size="md"
+                            variant="subtle"
+                            buttonLabel={`Más opciones para ${p.nombre}`}
+                            items={[
+                              {
+                                id: "delete",
+                                label: "Eliminar producto",
+                                icon: <Trash2 size={15} />,
+                                danger: true,
+                                onClick: () => deleteProd(p),
+                              },
+                            ]}
+                          />
                         </div>
                       </div>
                     </div>

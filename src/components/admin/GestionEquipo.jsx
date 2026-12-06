@@ -15,6 +15,7 @@ import { useBackButton } from "../../lib/backButtonHandler";
 import { getReceiptChargeMonthKey } from "../../utils/tarifas";
 import { CustomSelect } from "../ui/CustomSelect";
 import { ConfirmModal } from "../ui/ConfirmModal";
+import { ActionMenu } from "../ui/ActionMenu";
 import { CachedImage } from "../../lib/mediaCache";
 import { checkAndCleanOrphanedEmail, deleteCollaboratorAccount } from "../../lib/authRoles";
 import { splitFullName, joinFullName, formatShortName, getInitials } from "../../utils/helpers";
@@ -1405,7 +1406,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role, onBack = 
   return (
     <div className="w-full max-w-full min-w-0 flex-1 min-h-full flex flex-col overflow-x-hidden bg-white md:bg-[#F7F9FC]">
       {/* ── CABECERA BLANCA UNIFICADA (estándar Directorio y Mis Plantillas) ── */}
-      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4 shrink-0">
+      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white flux-hairline-b flex flex-col gap-2.5 md:gap-4 shrink-0">
         <div className="min-w-0">
           {typeof onBack === "function" && (
             <button
@@ -1779,23 +1780,21 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role, onBack = 
                       </div>
                     </div>
 
-                    {/* Fila inferior: Datos Bancarios + Acciones */}
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
-                      {/* Datos Bancarios y Botón de Copiar CLABE */}
+                    {/* Fila inferior: Datos Bancarios + Acciones (Regla 1 + ⋮ en móvil) */}
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 flux-hairline-t">
+                      {/* Datos Bancarios */}
                       <div className="flex items-center gap-2 flex-wrap text-xs text-[#0B1929]">
                         {comp.banco && (
-                          <span className="px-2 py-0.5 bg-gray-100 rounded-md font-bold text-[#475569] border border-gray-200">
-                            {comp.banco}
-                          </span>
+                          <span className="font-semibold text-[#475569]">{comp.banco}</span>
                         )}
                         {comp.clabe ? (
-                          <div className="flex items-center gap-1.5 bg-[#F8FAFC] border border-[#CBD5E1] px-2.5 py-1 rounded-lg">
-                            <CreditCard size={13} className="text-[#6B7A8D]" />
-                            <span className="font-mono font-bold text-xs">{comp.clabe}</span>
+                          <div className="inline-flex items-center gap-1.5 bg-[#F3F6FA] px-2.5 py-1 rounded-lg">
+                            <CreditCard size={13} className="text-[#6B7A8D] shrink-0" />
+                            <span className="font-mono font-bold text-xs flux-num">{comp.clabe}</span>
                             <button
                               type="button"
                               onClick={() => handleCopyClabe(comp.clabe, colab.id)}
-                              className="ml-1 p-1 hover:bg-gray-200 rounded text-[var(--brand-primary)] transition-colors cursor-pointer"
+                              className="ml-1 p-1 hover:bg-white rounded text-[var(--brand-primary)] transition-colors cursor-pointer"
                               title="Copiar CLABE"
                             >
                               {copiedClabeId === colab.id ? (
@@ -1815,12 +1814,12 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role, onBack = 
                         )}
                       </div>
 
-                      {/* Botones de Acción */}
-                      <div className="flex items-center gap-2 self-end md:self-auto shrink-0 flex-wrap">
+                      {/* Botones de Acción: 1 CTA principal + ⋮ en móvil */}
+                      <div className="flex items-center justify-end gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={() => openEdit(colab)}
-                          className="px-3 py-1.5 text-xs font-semibold text-[#6B7A8D] bg-white hover:bg-gray-50 border border-[#E2E8F0] rounded-xl transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
+                          className="hidden md:inline-flex px-3 py-1.5 text-xs font-semibold text-[#6B7A8D] bg-white hover:bg-gray-50 border border-[rgba(15,23,42,0.1)] rounded-xl transition-colors cursor-pointer items-center gap-1"
                           title="Configurar esquema de compensación"
                         >
                           <Sliders size={13} />
@@ -1832,7 +1831,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role, onBack = 
                             type="button"
                             disabled={transferringColab === colab.nombre}
                             onClick={() => handleTransferirNomina(colab.nombre, montoFinal)}
-                            className="px-4 py-1.5 text-xs font-bold text-white bg-[var(--brand-primary)] hover:opacity-90 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shadow-sm active:scale-95 disabled:opacity-50"
+                            className="flex-1 md:flex-none h-9 px-4 text-xs font-bold text-white bg-[var(--brand-primary)] hover:opacity-90 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-50"
                           >
                             {transferringColab === colab.nombre ? (
                               <Loader2 size={13} className="animate-spin" />
@@ -1842,10 +1841,54 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role, onBack = 
                             <span>Registrar Transferencia</span>
                           </button>
                         ) : (
+                          <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1 mr-auto md:mr-0">
+                            <CheckCircle2 size={14} /> Transferido
+                          </span>
+                        )}
+
+                        <div className="md:hidden">
+                          <ActionMenu
+                            title={colab.nombre}
+                            size="md"
+                            variant="subtle"
+                            buttonLabel={`Opciones de nómina para ${colab.nombre}`}
+                            items={[
+                              {
+                                id: "schema",
+                                label: "Configurar esquema",
+                                icon: <Sliders size={15} />,
+                                onClick: () => openEdit(colab),
+                              },
+                              ...(comp.clabe
+                                ? [
+                                    {
+                                      id: "copy_clabe",
+                                      label: "Copiar CLABE",
+                                      icon: <Copy size={15} />,
+                                      onClick: () => handleCopyClabe(comp.clabe, colab.id),
+                                    },
+                                  ]
+                                : []),
+                              ...(isTransferido
+                                ? [
+                                    {
+                                      id: "revert",
+                                      label: "Revertir a pendiente",
+                                      icon: <AlertCircle size={15} />,
+                                      danger: true,
+                                      onClick: () => handleRevertirTransferencia(dbRecord?.id, colab.nombre),
+                                    },
+                                  ]
+                                : []),
+                            ]}
+                          />
+                        </div>
+
+                        {isTransferido && (
                           <button
                             type="button"
                             onClick={() => handleRevertirTransferencia(dbRecord?.id, colab.nombre)}
-                            className="px-3 py-1.5 text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl transition-colors cursor-pointer"
+                            className="hidden md:inline-flex px-3 py-1.5 text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl transition-colors cursor-pointer"
                           >
                             Revertir a Pendiente
                           </button>

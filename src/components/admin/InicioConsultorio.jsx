@@ -402,20 +402,40 @@ export default function InicioConsultorio({
 
       {/* ── CUERPO PRINCIPAL ── */}
       <div className="px-4 md:px-8 py-4 md:py-7 pb-28 md:pb-10 max-w-6xl mx-auto w-full space-y-5 md:space-y-6">
-        {/* Tira / Grid 2x2 de Accesos Directos del Consultorio */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-4">
+        {/* Acceso móvil exclusivo a Mi Equipo (el único módulo fuera de la barra inferior y del avatar) */}
+        <button
+          type="button"
+          onClick={() => onNavigateTab?.("equipo")}
+          className="md:hidden w-full flux-card hover:border-[var(--brand-primary)]/35 rounded-2xl p-3.5 text-left flex items-center justify-between gap-3 transition-all cursor-pointer group"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center shrink-0">
+              <UsersRound size={18} className="text-indigo-600" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-[#0B1929] truncate group-hover:text-[var(--brand-primary)] transition-colors">
+                Mi Equipo
+              </p>
+              <p className="text-[11px] text-[#6B7A8D] truncate">Recepción y accesos del consultorio</p>
+            </div>
+          </div>
+          <ChevronRight size={16} className="text-[#94A3B8] shrink-0" />
+        </button>
+
+        {/* Tira / Grid 2x2 de Accesos Directos del Consultorio (solo escritorio) */}
+        <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-4 gap-4">
           {quickTiles.map((tile) => (
             <button
               key={tile.id}
               type="button"
               onClick={tile.onClick}
-              className="flux-card hover:border-[var(--brand-primary)]/35 rounded-2xl p-3.5 md:p-4 text-left flex items-center gap-3 transition-all cursor-pointer group min-h-[64px]"
+              className="flux-card hover:border-[var(--brand-primary)]/35 rounded-2xl p-4 text-left flex items-center gap-3 transition-all cursor-pointer group min-h-[64px]"
             >
               <div className={`w-10 h-10 rounded-xl ${tile.tint} flex items-center justify-center shrink-0`}>
                 {tile.icon}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs sm:text-sm font-bold text-[#0B1929] truncate group-hover:text-[var(--brand-primary)] transition-colors">
+                <p className="text-sm font-bold text-[#0B1929] truncate group-hover:text-[var(--brand-primary)] transition-colors">
                   {tile.label}
                 </p>
                 <p className="text-[11px] text-[#6B7A8D] truncate">{tile.sub}</p>
@@ -772,7 +792,7 @@ export default function InicioConsultorio({
                 <button
                   type="button"
                   onClick={() => onNavigateTab?.("mi_entrenamiento")}
-                  className="h-[34px] px-3 rounded-xl bg-[#F0F4FA] hover:bg-[#E2E8F0] text-xs font-bold text-[#0B1929] transition-colors cursor-pointer shrink-0"
+                  className="hidden md:inline-flex items-center justify-center h-[34px] px-3 rounded-xl bg-[#F0F4FA] hover:bg-[#E2E8F0] text-xs font-bold text-[#0B1929] transition-colors cursor-pointer shrink-0"
                 >
                   Gestionar
                 </button>

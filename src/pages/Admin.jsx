@@ -1442,7 +1442,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
     staffMobilePrimaryIds.add("progreso_atleta");
   }
 
-  const SIDEBAR_ITEMS = isCivil ? [
+  const RAW_SIDEBAR_ITEMS = isCivil ? [
     { id:"inicio",          label:"Inicio",        icon: <Home size={18} strokeWidth={1.5} /> },
     ...(personalServices.nutricion ? [{ id:"nutricion",     label:"Nutrición",     icon: <UtensilsCrossed size={18} strokeWidth={1.5} /> }] : []),
     ...(personalServices.entrenamiento ? [{ id:"entrenamiento", label:"Entrenamiento", mobileLabel:"Entreno", icon: <Dumbbell size={18} strokeWidth={1.5} /> }] : []),
@@ -1505,6 +1505,21 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
           ...(personalServices.entrenamiento ? [{ id:"entrenamiento", label:"Entrenamiento", group:"Mi Entreno", hideOnMobile: true, icon: <Dumbbell size={18} strokeWidth={1.5} /> }] : []),
           { id:"progreso_atleta",  label:"Progreso",            group:"Mi Entreno", hideOnMobile: true, icon: <Camera size={18} strokeWidth={1.5} /> },
         ];
+
+  const PERSONAL_ALIAS_IDS = new Set(["mi_entrenamiento", "nutricion", "entrenamiento", "pasos", "progreso_atleta"]);
+  const mobilePrimaryTabIds = RAW_SIDEBAR_ITEMS.filter((item) => !item.hideOnMobile).map((item) => item.id);
+  const mobileHiddenOperationalIds = RAW_SIDEBAR_ITEMS
+    .filter((item) => item.hideOnMobile && !PERSONAL_ALIAS_IDS.has(item.id))
+    .map((item) => item.id);
+  const isMobileHiddenTab = (id) => mobileHiddenOperationalIds.includes(id);
+
+  const SIDEBAR_ITEMS = RAW_SIDEBAR_ITEMS.map((item) =>
+    item.id === "inicio" && mobileHiddenOperationalIds.length > 0
+      ? { ...item, mobileActiveAliases: mobileHiddenOperationalIds }
+      : item
+  );
+
+  useBackButton(isMobileHiddenTab(tab), () => handleSetTab("inicio"), 6);
 
   const firstStaffTab = role === "staff" ? (SIDEBAR_ITEMS[0]?.id || "inicio") : null;
   const isStaffTabAllowed = role !== "staff" || tab === "perfil" || tab === "programar" || SIDEBAR_ITEMS.some((item) => item.id === tab) || (tab === "pasos" && staffHasPasos);
@@ -1666,6 +1681,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
               isSuperadmin={isSuperadmin}
               staffModules={staffModules}
               staffHasPasos={staffHasPasos}
+              mobilePrimaryTabIds={mobilePrimaryTabIds}
               clientes={clientes}
               getPatientRetention={getPatientRetention}
               buildWhatsAppMessage={buildWhatsAppMessage}
@@ -2101,7 +2117,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       ) : !isCivil && role === "administrativo" && (tab === "clientes" || visitedTabs.has("clientes")) && (
         <div className={tab === "clientes" ? "flex-1 flex flex-col bg-white md:bg-[#F7F9FC]" : "hidden"}>
           {/* Header */}
-          <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4">
+          <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white flux-hairline-b flex flex-col gap-2.5 md:gap-4">
             {/* Cabecera superior: Título */}
             <div className="flex items-start justify-between">
               <div>
@@ -2184,7 +2200,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                 <p className="text-sm text-[#6B7A8D]">Agrega un nuevo paciente para comenzar.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-0 md:gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-0 md:gap-4 divide-y divide-[rgba(15,23,42,0.06)] md:divide-y-0">
                 {filteredClientes.map((c) => {
                   const ret = getPatientRetention(c);
 
@@ -2283,6 +2299,50 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                     </span>
                   );
 
+                  const admDotCls = !c.activo
+                    ? "bg-slate-400"
+                    : ret.isInactivo
+                    ? "bg-rose-500"
+                    : ret.isVenciendo
+                    ? "bg-amber-400"
+                    : "bg-emerald-500";
+                  const admStatusText = !c.activo
+                    ? "Inactivo"
+                    : isIntakePending
+                    ? "Expediente solicitado"
+                    : ret.isVenciendo
+                    ? (ret.isVencido ? `Plan vencido (${Math.abs(ret.daysToExpire)}d)` : ret.daysToExpire === 0 ? "Plan vence hoy" : `Vence en ${ret.daysToExpire}d`)
+                    : ret.isInactivo
+                    ? (ret.daysInactive ? `Sin actividad · ${ret.daysInactive}d` : "Sin actividad reciente")
+                    : cleanCycleName || "Al día";
+                  const admWaQuickUrl = c.telefono
+                    ? getWhatsAppUrl(
+                        c.telefono,
+                        buildWhatsAppMessage(
+                          c,
+                          isIntakePending ? "cuestionario" : (ret.isVenciendo ? "renovacion" : (ret.isInactivo ? "inactividad" : (ret.isNuevo ? "bienvenida" : "seguimiento")))
+                        )
+                      )
+                    : null;
+                  const admMenuItems = [
+                    {
+                      id: "edit",
+                      label: "Editar datos básicos",
+                      icon: <Edit2 size={15} />,
+                      onClick: () => setEditClient(c),
+                    },
+                    ...(c.telefono
+                      ? [
+                          {
+                            id: "wa_templates",
+                            label: "Plantillas WhatsApp",
+                            icon: <MessageCircle size={15} />,
+                            onClick: () => setSelectedWaClient(c),
+                          },
+                        ]
+                      : []),
+                  ];
+
                   return (
                     <div 
                       key={c.id} 
@@ -2294,75 +2354,68 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                       }}
                       className={`bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all flex flex-col shadow-none md:shadow-xs overflow-hidden ${role !== "administrativo" ? "cursor-pointer group" : ""}`}
                     >
-                      {/* ── VISTA MÓVIL (Compacta 2 filas: sin edad/sexo, sin cuadro gris, sin líneas divisorias) ── */}
-                      <div className="px-4 py-2.5 md:hidden flex items-center gap-3">
+                      {/* ── VISTA MÓVIL (Minimal-Editorial + Regla 1 + ⋮) ── */}
+                      <div className="px-4 py-3 md:hidden flex items-center gap-3">
                         <div className="relative shrink-0">
                           {c.avatar_url || c.foto_url ? (
                             <CachedImage
                               src={c.avatar_url || c.foto_url}
                               alt={c.nombre}
-                              className="w-12 h-12 rounded-2xl object-cover border border-slate-200/80 shadow-2xs bg-[#F7F9FC]"
+                              className="w-11 h-11 rounded-2xl object-cover border border-[rgba(15,23,42,0.08)] bg-[#F7F9FC]"
                               fallback={
-                                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] font-black text-sm tracking-wide shadow-2xs">
+                                <div className="w-11 h-11 rounded-2xl bg-[#F3F6FA] flex items-center justify-center text-[var(--brand-primary)] font-bold text-sm">
                                   {getInitials(c.nombre)}
                                 </div>
                               }
                             />
                           ) : (
-                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] font-black text-sm tracking-wide shadow-2xs">
+                            <div className="w-11 h-11 rounded-2xl bg-[#F3F6FA] flex items-center justify-center text-[var(--brand-primary)] font-bold text-sm">
                               {getInitials(c.nombre)}
                             </div>
                           )}
-                          <span 
-                            className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
-                              !c.activo 
-                                ? 'bg-slate-400' 
-                                : ret.isInactivo 
-                                ? 'bg-rose-500' 
-                                : ret.isVenciendo 
-                                ? 'bg-amber-400' 
-                                : 'bg-emerald-500'
-                            }`} 
-                            title={!c.activo ? "Inactivo" : ret.isInactivo ? "Requiere atención / Inactivo" : ret.isVenciendo ? "Por vencer" : "Activo y al día"}
+                          <span
+                            className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${admDotCls}`}
+                            title={admStatusText}
                           />
                         </div>
 
-                        <div className="flex-1 min-w-0 flex flex-col gap-1">
-                          {/* Fila 1: Nombre + Nuevo / WhatsApp / Editar (solo administrativo) */}
-                          <div className="flex items-center justify-between gap-2 min-w-0">
-                            <h3 className="font-semibold text-[#0B1929] text-[15px] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors" title={c.nombre}>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <h3 className="font-semibold text-[#0B1929] text-[15px] leading-tight truncate" title={c.nombre}>
                               {formatShortName(c.nombre, c.apellidos)}
                             </h3>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              {c.activo && ret.isNuevo && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
-                                  <Sparkles size={10} />
-                                  Nuevo
-                                </span>
-                              )}
-                              {whatsappControl}
-                              {role === "administrativo" && (
-                                <button 
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setEditClient(c);
-                                  }}
-                                  className="p-1.5 text-[#6B7A8D] hover:text-[var(--brand-primary)] hover:bg-blue-50 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer shrink-0"
-                                  title="Editar datos básicos"
-                                >
-                                  <Edit2 size={13} />
-                                </button>
-                              )}
-                            </div>
+                            {c.activo && ret.isNuevo && (
+                              <span className="text-[10px] font-bold text-[var(--brand-primary)] shrink-0">· Nuevo</span>
+                            )}
                           </div>
+                          <p className={`text-xs truncate mt-0.5 ${
+                            !c.activo ? "text-[#6B7A8D]" : ret.isInactivo ? "text-rose-600 font-medium" : ret.isVenciendo || isIntakePending ? "text-amber-700 font-medium" : "text-[#6B7A8D]"
+                          }`}>
+                            {admStatusText}
+                          </p>
+                        </div>
 
-                          {/* Fila 2: Banners de retención con todo el ancho disponible */}
-                          {(c.activo && (ret.isVenciendo || ret.isInactivo || ret.isAlDia) || isIntakePending) && (
-                            <div className="flex flex-wrap items-center gap-1 min-w-0">
-                              {retentionBadges}
-                            </div>
+                        <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                          {admWaQuickUrl && (
+                            <a
+                              href={admWaQuickUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-[#25D366] text-[#16A34A] hover:text-white flex items-center justify-center transition-colors shrink-0"
+                              title="Enviar WhatsApp rápido"
+                              aria-label="Enviar WhatsApp rápido"
+                            >
+                              <MessageCircle size={16} />
+                            </a>
                           )}
+                          <ActionMenu
+                            title={formatShortName(c.nombre, c.apellidos)}
+                            size="md"
+                            variant="subtle"
+                            isActive={tab === "clientes"}
+                            buttonLabel={`Acciones para ${c.nombre}`}
+                            items={admMenuItems}
+                          />
                         </div>
                       </div>
 
@@ -2494,7 +2547,13 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       {(role === "superadmin" || role === "staff") && (tab === "biblioteca" || visitedTabs.has("biblioteca")) && (
         <div className={tab === "biblioteca" ? "flex-1 flex flex-col bg-white md:bg-[#F7F9FC]" : "hidden"}>
           <Suspense fallback={<div className="p-6 md:p-8 max-w-5xl w-full mx-auto"><ListSkeleton rows={4} /></div>}>
-            <Biblioteca biblioteca={biblioteca} onUpdate={loadBiblioteca} setMsg={setMsg} isSuperadmin={true}/>
+            <Biblioteca
+              biblioteca={biblioteca}
+              onUpdate={loadBiblioteca}
+              setMsg={setMsg}
+              isSuperadmin={true}
+              onBack={isMobileHiddenTab("biblioteca") ? () => handleSetTab("inicio") : undefined}
+            />
           </Suspense>
         </div>
       )}
@@ -2507,6 +2566,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
               profileId={myId}
               setMsg={setMsg}
               isActive={tab === "plantillas"}
+              onBack={isMobileHiddenTab("plantillas") ? () => handleSetTab("inicio") : undefined}
             />
           </Suspense>
         </div>
@@ -2569,7 +2629,12 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       {!isCivil && (role !== "staff" || staffModules.includes("agenda")) && (tab === "agenda" || visitedTabs.has("agenda")) && (
         <div className={tab === "agenda" ? "flex-1 min-h-full flex flex-col w-full min-w-0 max-w-full bg-white md:bg-[#F7F9FC]" : "hidden"}>
           <Suspense fallback={<div className="p-6 md:p-8 w-full"><ListSkeleton rows={4} /></div>}>
-            <AgendaAdmin setMsg={setMsg} profileId={clinicOwnerId} clientes={clientes}/>
+            <AgendaAdmin
+              setMsg={setMsg}
+              profileId={clinicOwnerId}
+              clientes={clientes}
+              onBack={isMobileHiddenTab("agenda") ? () => handleSetTab("inicio") : undefined}
+            />
           </Suspense>
         </div>
       )}
@@ -3037,7 +3102,10 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       {(isSuperadmin || role === "staff") && (tab === "tienda" || visitedTabs.has("tienda")) && (
         <div className={tab === "tienda" ? "flex-1 flex flex-col bg-white md:bg-[#F7F9FC]" : "hidden"}>
           <Suspense fallback={<div className="p-6 md:p-8 max-w-5xl w-full mx-auto"><ListSkeleton rows={4} /></div>}>
-            <GestorTienda setMsg={setMsg}/>
+            <GestorTienda
+              setMsg={setMsg}
+              onBack={isMobileHiddenTab("tienda") ? () => handleSetTab("inicio") : undefined}
+            />
           </Suspense>
         </div>
       )}

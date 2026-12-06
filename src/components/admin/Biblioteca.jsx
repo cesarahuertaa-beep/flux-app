@@ -20,6 +20,7 @@ import {
   ChevronUp,
   ChevronLeft,
   ChevronRight,
+  ArrowLeft,
   FileText,
   Upload,
   Loader2,
@@ -29,6 +30,7 @@ import {
 import { useBackButton } from "../../lib/backButtonHandler";
 import { CustomSelect } from "../ui/CustomSelect";
 import { ConfirmModal } from "../ui/ConfirmModal";
+import { ActionMenu } from "../ui/ActionMenu";
 import { CachedImage } from "../../lib/mediaCache";
 import {
   peekCustomPlatillos,
@@ -58,7 +60,7 @@ import {
 } from "../../lib/ingredientsCatalog";
 import { generateDishFromIngredientsWithAi } from "../../lib/clinicalAi";
 
-export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin }) {
+export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin, onBack }) {
   // ── Sub-pestaña activa ("ejercicios" | "platillos" | "ingredientes") ──
   const [subtab, setSubtab] = useState("ejercicios");
 
@@ -768,8 +770,18 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin }) {
   return (
     <div ref={topRef} className="w-full max-w-full min-w-0 flex-1 min-h-full flex flex-col overflow-x-hidden bg-white md:bg-[#F7F9FC]">
       {/* ── Cabecera Blanca Unificada (estándar Directorio, Agenda, Plantillas, Mi Equipo, Aprobaciones) ── */}
-      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4 shrink-0">
+      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white flux-hairline-b flex flex-col gap-2.5 md:gap-4 shrink-0">
         <div className="min-w-0">
+          {typeof onBack === "function" && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="md:hidden inline-flex items-center gap-1 text-xs font-bold text-[var(--brand-primary)] mb-1 -ml-1 px-1.5 py-1 rounded-lg hover:bg-[#F0F4FA] cursor-pointer"
+            >
+              <ArrowLeft size={15} />
+              <span>Inicio</span>
+            </button>
+          )}
           <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
             Panel de Administración
           </p>
@@ -950,7 +962,7 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin }) {
                   return (
                     <div
                       key={e.id}
-                      className="group bg-white border border-[#E2E8F0] shadow-sm rounded-2xl overflow-hidden relative transition-all hover:shadow-md flex flex-col justify-between"
+                      className="group flux-card rounded-2xl overflow-hidden relative transition-all hover:border-[var(--brand-primary)]/35 flex flex-col justify-between"
                     >
                       {/* Media Area */}
                       <div
@@ -1026,38 +1038,53 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin }) {
                           </div>
                         </div>
 
-                        {/* Botones de acción homologados */}
-                        <div className="flex gap-1.5 pt-2 border-t border-[#F0F4FA]">
-                          {e.gif_url && (
-                            <button
-                              type="button"
-                              onClick={() => setPreviewEj(e)}
-                              className="flex items-center justify-center gap-1 text-[#6B7A8D] hover:text-[#0B1929] bg-gray-50 hover:bg-gray-100 border border-[#E2E8F0] rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
-                              title="Ver demostración"
-                            >
-                              <Eye size={12} />
-                              <span>Ver</span>
-                            </button>
-                          )}
-                          {isSuperadmin && (
+                        {/* Regla 1 + ⋮ */}
+                        <div className="flex items-center gap-1.5 pt-2.5 flux-hairline-t">
+                          {isSuperadmin ? (
                             <>
                               <button
                                 type="button"
                                 onClick={() => openEditEj(e)}
-                                className="flex-1 flex justify-center items-center gap-1 border border-[#E2E8F0] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/5 bg-white rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
+                                className="flex-1 h-9 flex justify-center items-center gap-1.5 bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer"
                               >
-                                <Edit2 size={12} /> Editar
+                                <Edit2 size={13} className="text-[var(--brand-primary)]" /> Editar
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeleteEjModal(e)}
-                                className="flex justify-center items-center gap-1 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
-                                title="Eliminar ejercicio"
-                              >
-                                <Trash2 size={12} />
-                              </button>
+                              <ActionMenu
+                                title={e.nombre}
+                                size="md"
+                                variant="subtle"
+                                buttonLabel={`Más opciones para ${e.nombre}`}
+                                items={[
+                                  ...(e.gif_url
+                                    ? [
+                                        {
+                                          id: "preview",
+                                          label: "Ver demostración",
+                                          icon: <Eye size={15} />,
+                                          onClick: () => setPreviewEj(e),
+                                        },
+                                      ]
+                                    : []),
+                                  {
+                                    id: "delete",
+                                    label: "Eliminar ejercicio",
+                                    icon: <Trash2 size={15} />,
+                                    danger: true,
+                                    onClick: () => setDeleteEjModal(e),
+                                  },
+                                ]}
+                              />
                             </>
-                          )}
+                          ) : e.gif_url ? (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewEj(e)}
+                              className="flex-1 h-9 flex items-center justify-center gap-1.5 text-[#0B1929] bg-[#F3F6FA] hover:bg-[#E8EEF6] rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              <Eye size={13} className="text-[var(--brand-primary)]" />
+                              <span>Ver demostración</span>
+                            </button>
+                          ) : null}
                         </div>
                       </div>
                     </div>
@@ -1184,34 +1211,48 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin }) {
                           )}
                         </div>
 
-                        {/* Botones de acción */}
-                        <div className="flex gap-1.5 pt-2 border-t border-[#F0F4FA]">
-                          <button
-                            type="button"
-                            onClick={() => setRecipePreviewModal(p)}
-                            className="flex items-center justify-center gap-1 text-[#6B7A8D] hover:text-[#0B1929] bg-gray-50 hover:bg-gray-100 border border-[#E2E8F0] rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
-                            title="Ver receta completa"
-                          >
-                            <Eye size={12} />
-                            <span>Ver</span>
-                          </button>
-                          {isSuperadmin && (
+                        {/* Regla 1 + ⋮ */}
+                        <div className="flex items-center gap-1.5 pt-2.5 flux-hairline-t">
+                          {isSuperadmin ? (
                             <>
                               <button
                                 type="button"
                                 onClick={() => openEditPlatillo(p)}
-                                className="flex-1 flex justify-center items-center gap-1 border border-[#E2E8F0] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/5 bg-white rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
+                                className="flex-1 h-9 flex justify-center items-center gap-1.5 bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer"
                               >
-                                <Edit2 size={12} /> Editar
+                                <Edit2 size={13} className="text-[var(--brand-primary)]" /> Editar
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeletePlatilloModal(p)}
-                                className="flex justify-center items-center gap-1 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
-                              >
-                                <Trash2 size={12} />
-                              </button>
+                              <ActionMenu
+                                title={p.nombre}
+                                size="md"
+                                variant="subtle"
+                                buttonLabel={`Más opciones para ${p.nombre}`}
+                                items={[
+                                  {
+                                    id: "preview",
+                                    label: "Ver receta completa",
+                                    icon: <Eye size={15} />,
+                                    onClick: () => setRecipePreviewModal(p),
+                                  },
+                                  {
+                                    id: "delete",
+                                    label: "Eliminar platillo",
+                                    icon: <Trash2 size={15} />,
+                                    danger: true,
+                                    onClick: () => setDeletePlatilloModal(p),
+                                  },
+                                ]}
+                              />
                             </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setRecipePreviewModal(p)}
+                              className="flex-1 h-9 flex items-center justify-center gap-1.5 text-[#0B1929] bg-[#F3F6FA] hover:bg-[#E8EEF6] rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              <Eye size={13} className="text-[var(--brand-primary)]" />
+                              <span>Ver receta</span>
+                            </button>
                           )}
                         </div>
                       </div>
@@ -1316,28 +1357,33 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin }) {
                           )}
                         </div>
 
-                        {/* Botones de acción homologados */}
-                        <div className="flex gap-1.5 pt-2 border-t border-[#F0F4FA]">
-                          {isSuperadmin && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => openEditIng(ing)}
-                                className="flex-1 flex justify-center items-center gap-1 border border-[#E2E8F0] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/5 bg-white rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
-                              >
-                                <Edit2 size={12} /> Editar
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setDeleteIngModal(ing)}
-                                className="flex justify-center items-center gap-1 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
-                                title="Eliminar ingrediente"
-                              >
-                                <Trash2 size={12} />
-                              </button>
-                            </>
-                          )}
-                        </div>
+                        {/* Regla 1 + ⋮ */}
+                        {isSuperadmin && (
+                          <div className="flex items-center gap-1.5 pt-2.5 flux-hairline-t">
+                            <button
+                              type="button"
+                              onClick={() => openEditIng(ing)}
+                              className="flex-1 h-9 flex justify-center items-center gap-1.5 bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              <Edit2 size={13} className="text-[var(--brand-primary)]" /> Editar
+                            </button>
+                            <ActionMenu
+                              title={ing.nombre}
+                              size="md"
+                              variant="subtle"
+                              buttonLabel={`Más opciones para ${ing.nombre}`}
+                              items={[
+                                {
+                                  id: "delete",
+                                  label: "Eliminar alimento SMAE",
+                                  icon: <Trash2 size={15} />,
+                                  danger: true,
+                                  onClick: () => setDeleteIngModal(ing),
+                                },
+                              ]}
+                            />
+                          </div>
+                        )}
                       </div>
                     </div>
                   );

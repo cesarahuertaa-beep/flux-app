@@ -136,7 +136,7 @@ export default function Pasos({
   return (
     <div className={embedded ? "flex flex-col w-full space-y-0 md:space-y-4" : "flex-1 flex flex-col bg-[#F7F9FC] min-h-full"}>
       {embedded ? (
-        <div className="px-4 md:px-0 py-3 md:py-0 bg-white md:bg-transparent border-t md:border-t-0 border-b md:border-b-0 border-[#E2E8F0] flex items-center justify-between gap-3">
+        <div className="px-4 md:px-0 py-3 md:py-0 bg-white md:bg-transparent flux-hairline-b md:border-b-0 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B7A8D]">
               Actividad diaria · NEAT
@@ -148,14 +148,14 @@ export default function Pasos({
             </p>
           </div>
           {(showTracking || hasAnyData) && (
-            <div className="bg-[#FFF7ED] border border-[#FED7AA] rounded-xl px-3 py-1.5 flex items-center gap-2 shrink-0">
-              <Flame className="w-4 h-4 text-orange-500 shrink-0" />
+            <div className="bg-[#F3F6FA] rounded-xl px-3 py-1.5 flex items-center gap-2 shrink-0">
+              <Flame className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
               <div className="text-right">
-                <p className="text-[9px] text-[#9A3412] font-mono font-semibold uppercase tracking-wider leading-none">
+                <p className="text-[9px] text-[#6B7A8D] font-mono font-semibold uppercase tracking-wider leading-none">
                   Racha
                 </p>
-                <p className="text-sm font-bold text-[#C2410C] font-mono leading-none mt-0.5 whitespace-nowrap">
-                  {streak} <span className="text-[10px] font-sans font-semibold">{streak === 1 ? "día" : "días"}</span>
+                <p className="text-sm font-bold text-[#0B1929] flux-num leading-none mt-0.5 whitespace-nowrap">
+                  {streak} <span className="text-[10px] font-sans font-semibold text-[#6B7A8D]">{streak === 1 ? "día" : "días"}</span>
                 </p>
               </div>
             </div>

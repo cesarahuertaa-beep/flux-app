@@ -884,40 +884,42 @@ export default function ControlPagos({ setMsg, onOpenSpeiSettings = null }) {
                             </div>
                           </div>
 
-                          <div className="flex items-center justify-end gap-2 pt-2 flux-hairline-t mt-1">
-                            {r.comprobante_url && (
-                              <button
-                                type="button"
-                                onClick={() => setModalImg(r.comprobante_url)}
-                                className="flex-1 h-9 px-3 text-xs font-semibold text-[#0B1929] bg-[#F3F6FA] hover:bg-[#E8EEF6] rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                              >
-                                <Eye size={14} className="text-[var(--brand-primary)]" /> Ver Comprobante
-                              </button>
-                            )}
-                            {r.estado === "pendiente" && (
-                              <ActionMenu
-                                title={nutri?.nombre || "Recibo SPEI"}
-                                size="md"
-                                variant="subtle"
-                                buttonLabel="Validar recibo"
-                                items={[
-                                  {
-                                    id: "approve",
-                                    label: "Aprobar pago",
-                                    icon: <CheckCircle2 size={15} />,
-                                    onClick: () => requestEstadoConfirm(r, "aprobado"),
-                                  },
-                                  {
-                                    id: "reject",
-                                    label: "Rechazar pago",
-                                    icon: <XCircle size={15} />,
-                                    danger: true,
-                                    onClick: () => requestEstadoConfirm(r, "rechazado"),
-                                  },
-                                ]}
-                              />
-                            )}
-                          </div>
+                          {(r.comprobante_url || r.estado === "pendiente") && (
+                            <div className="flex items-center justify-end gap-2 pt-2 flux-hairline-t mt-1">
+                              {r.comprobante_url && (
+                                <button
+                                  type="button"
+                                  onClick={() => setModalImg(r.comprobante_url)}
+                                  className="flex-1 h-9 px-3 text-xs font-semibold text-[#0B1929] bg-[#F3F6FA] hover:bg-[#E8EEF6] rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                                >
+                                  <Eye size={14} className="text-[var(--brand-primary)]" /> Ver Comprobante
+                                </button>
+                              )}
+                              {r.estado === "pendiente" && (
+                                <ActionMenu
+                                  title={nutri?.nombre || "Recibo SPEI"}
+                                  size="md"
+                                  variant="subtle"
+                                  buttonLabel="Validar recibo"
+                                  items={[
+                                    {
+                                      id: "approve",
+                                      label: "Aprobar pago",
+                                      icon: <CheckCircle2 size={15} />,
+                                      onClick: () => requestEstadoConfirm(r, "aprobado"),
+                                    },
+                                    {
+                                      id: "reject",
+                                      label: "Rechazar pago",
+                                      icon: <XCircle size={15} />,
+                                      danger: true,
+                                      onClick: () => requestEstadoConfirm(r, "rechazado"),
+                                    },
+                                  ]}
+                                />
+                              )}
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -1199,40 +1201,42 @@ export default function ControlPagos({ setMsg, onOpenSpeiSettings = null }) {
                             </div>
                           </div>
 
-                          <div className="flex items-center justify-end gap-2 pt-2 flux-hairline-t mt-1">
-                            {r.comprobante_url && (
-                              <button
-                                type="button"
-                                onClick={() => setModalImg(r.comprobante_url)}
-                                className="flex-1 h-9 px-3 text-xs font-semibold text-[#0B1929] bg-[#F3F6FA] hover:bg-[#E8EEF6] rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                              >
-                                <Eye size={14} className="text-[var(--brand-primary)]" /> Ver Comprobante
-                              </button>
-                            )}
-                            {r.estado === "pendiente" && (
-                              <ActionMenu
-                                title={cli?.nombre || "Recibo Atleta"}
-                                size="md"
-                                variant="subtle"
-                                buttonLabel="Validar recibo"
-                                items={[
-                                  {
-                                    id: "approve",
-                                    label: "Aprobar pago",
-                                    icon: <CheckCircle2 size={15} />,
-                                    onClick: () => requestEstadoCivilConfirm(r, "aprobado"),
-                                  },
-                                  {
-                                    id: "reject",
-                                    label: "Rechazar pago",
-                                    icon: <XCircle size={15} />,
-                                    danger: true,
-                                    onClick: () => requestEstadoCivilConfirm(r, "rechazado"),
-                                  },
-                                ]}
-                              />
-                            )}
-                          </div>
+                          {(r.comprobante_url || r.estado === "pendiente") && (
+                            <div className="flex items-center justify-end gap-2 pt-2 flux-hairline-t mt-1">
+                              {r.comprobante_url && (
+                                <button
+                                  type="button"
+                                  onClick={() => setModalImg(r.comprobante_url)}
+                                  className="flex-1 h-9 px-3 text-xs font-semibold text-[#0B1929] bg-[#F3F6FA] hover:bg-[#E8EEF6] rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                                >
+                                  <Eye size={14} className="text-[var(--brand-primary)]" /> Ver Comprobante
+                                </button>
+                              )}
+                              {r.estado === "pendiente" && (
+                                <ActionMenu
+                                  title={cli?.nombre || "Recibo Atleta"}
+                                  size="md"
+                                  variant="subtle"
+                                  buttonLabel="Validar recibo"
+                                  items={[
+                                    {
+                                      id: "approve",
+                                      label: "Aprobar pago",
+                                      icon: <CheckCircle2 size={15} />,
+                                      onClick: () => requestEstadoCivilConfirm(r, "aprobado"),
+                                    },
+                                    {
+                                      id: "reject",
+                                      label: "Rechazar pago",
+                                      icon: <XCircle size={15} />,
+                                      danger: true,
+                                      onClick: () => requestEstadoCivilConfirm(r, "rechazado"),
+                                    },
+                                  ]}
+                                />
+                              )}
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -1386,24 +1390,24 @@ export default function ControlPagos({ setMsg, onOpenSpeiSettings = null }) {
         {/* PESTAÑA 3: CONFIGURACIÓN DE TARIFAS Y PLANES                          */}
         {/* ══════════════════════════════════════════════════════════════════════ */}
         {activeTab === "tarifas" && (
-          <div className="space-y-5 animate-in fade-in">
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 md:p-6 shadow-2xs space-y-6">
+          <div className="space-y-4 animate-in fade-in">
+            <div className="flux-card rounded-2xl p-4 md:p-6 space-y-5">
               <div>
-                <h2 className="text-base md:text-lg font-bold text-[#0B1929] flex items-center gap-2">
-                  <Settings size={20} className="text-[var(--brand-primary)]" />
-                  Costos por Perfil, Planes y Tarifas de Suscripción
+                <h2 className="text-base md:text-lg font-bold text-[#0B1929] flex items-center gap-2" style={{ fontFamily: "DM Sans" }}>
+                  <Settings size={18} className="text-[var(--brand-primary)] shrink-0" />
+                  Costos por Perfil y Tarifas
                 </h2>
                 <p className="text-xs md:text-sm text-[#6B7A8D] mt-1">
                   Define los precios oficiales para Nutriólogos por nivel de pacientes, estudiantes y atletas independientes.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* 1. Perfil Nutriólogo */}
-                <div className="bg-[#F8FAFC] p-4.5 rounded-xl border border-[#E2E8F0] space-y-3.5">
-                  <div className="flex items-center justify-between border-b border-gray-200/70 pb-2.5">
-                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#0B1929]">1. Nutriólogos (Bloques 30 días)</span>
-                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">Mensualidad por Nivel</span>
+                <div className="bg-[#F7F9FC] p-4 rounded-xl border border-[rgba(15,23,42,0.06)] space-y-3">
+                  <div className="flex items-center justify-between gap-2 flux-hairline-b pb-2.5">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#0B1929]">1. Nutriólogos (30 días)</span>
+                    <span className="text-[11px] font-semibold text-emerald-700">Por nivel</span>
                   </div>
                   <div className="space-y-3">
                     {/* Nivel 1 */}

@@ -575,32 +575,33 @@ export function CitasCliente({ cliente }) {
               {/* Historial */}
               {citasPasadas.length > 0 && (
                 <div>
-                  <p className="text-[10px] font-bold tracking-widest text-[#9BA5B0] uppercase py-2.5 md:py-0 px-4 md:px-0 bg-[#F8FAFC] md:bg-transparent border-b md:border-b-0 border-[#E2E8F0] mb-0 md:mb-3">
+                  <p className="text-[10px] font-bold tracking-widest text-[#6B7A8D] uppercase py-2 md:py-0 px-4 md:px-0 bg-[#F7F9FC] md:bg-transparent flux-hairline-b md:border-b-0 mb-0 md:mb-3">
                     Historial de Citas ({citasPasadas.length})
                   </p>
-                  <div className="space-y-0 md:space-y-3">
+                  <div className="bg-white md:bg-transparent divide-y divide-[rgba(15,23,42,0.06)] md:divide-y-0 md:space-y-3">
                     {citasPasadas.map(cita => {
                       const estado = ESTADOS[cita.estado] || ESTADOS.cancelada;
                       const yaCalificado = ratedCitas[cita.id];
                       return (
-                        <div key={cita.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-none md:rounded-xl border-b first:border-t md:first:border-t-0 md:border border-[#E2E8F0] p-4 shadow-none md:shadow-xs">
+                        <div key={cita.id} className="flex items-center justify-between gap-3 bg-white rounded-none md:rounded-2xl md:border md:border-[rgba(15,23,42,0.08)] px-4 py-3.5 md:p-4">
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-semibold text-[#0B1929] capitalize truncate">
                               {fmtFechaCorta(cita.fecha_hora)}
                             </p>
+                            <p className="text-xs text-[#6B7A8D] mt-0.5 flex items-center gap-1.5">
+                              <span className={`font-semibold ${estado.text}`}>{estado.label}</span>
+                              <span>·</span>
+                              <span>{cita.modalidad === "virtual" ? "Virtual" : "Presencial"}</span>
+                            </p>
                           </div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide border ${estado.bg} ${estado.border} ${estado.text}`}>
-                              {estado.label}
-                            </span>
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide border border-[#E2E8F0] bg-[#F7F9FC] text-[#6B7A8D]">
-                              {cita.modalidad === "virtual" ? "Virtual" : "Presencial"}
-                            </span>
+                          <div className="flex items-center gap-2 shrink-0">
                             {cita.estado === "completada" && (
                               yaCalificado ? (
-                                <span className="inline-flex items-center gap-1 text-sm font-bold text-amber-500 bg-amber-50 px-2 py-0.5 rounded-md ml-1 border border-amber-200"><Star size={14} className="fill-amber-500"/> {yaCalificado}.0</span>
+                                <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-600 bg-amber-50 px-2.5 py-1 rounded-lg flux-num">
+                                  <Star size={12} className="fill-amber-500 text-amber-500"/> {yaCalificado}.0
+                                </span>
                               ) : (
-                                <button type="button" onClick={() => setRatingModal({ open: true, citaId: cita.id, puntuacion: 5, comentario: "" })} className="h-[34px] text-xs font-semibold text-white bg-[var(--brand-primary)] px-3 rounded-lg hover:opacity-90 transition-all flex items-center gap-1 shadow-sm ml-1 cursor-pointer">
+                                <button type="button" onClick={() => setRatingModal({ open: true, citaId: cita.id, puntuacion: 5, comentario: "" })} className="h-[36px] text-xs font-semibold text-white bg-[var(--brand-primary)] px-3 rounded-xl hover:opacity-90 transition-all flex items-center gap-1 cursor-pointer">
                                   <Star size={12} className="fill-white"/> Calificar
                                 </button>
                               )
@@ -614,7 +615,7 @@ export function CitasCliente({ cliente }) {
               )}
 
               {citas.length === 0 && (
-                <div className="mx-0 flex flex-col items-center justify-center py-16 text-center bg-white border-b md:border border-[#E2E8F0] rounded-none md:rounded-2xl shadow-none md:shadow-xs px-6">
+                <div className="mx-0 flex flex-col items-center justify-center py-16 text-center bg-white flux-hairline-b md:border md:border-[rgba(15,23,42,0.08)] rounded-none md:rounded-2xl px-6">
                   <div className="w-16 h-16 bg-[#F0F4FA] rounded-full flex items-center justify-center mb-4">
                     <Plus size={32} className="text-[#CBD5E1]" />
                   </div>

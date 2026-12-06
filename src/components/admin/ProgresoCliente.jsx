@@ -3377,34 +3377,34 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                       <Activity className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
                       <span>Check-in de Seguimiento</span>
                     </div>
-                    <div className="flex items-center gap-1.5 flex-wrap text-[10.5px] sm:text-[11px]">
+                    <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
                         {m.checkin_energia && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-blue-200 text-[var(--brand-primary)] font-bold">
-                            <Zap className="w-3 h-3 text-amber-500 fill-amber-500" /> Energía {m.checkin_energia}/5
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F3F6FA] text-[#0B1929] font-semibold flux-num">
+                            <Zap className="w-3 h-3 text-amber-500" /> Energía {m.checkin_energia}/5
                           </span>
                         )}
                         {m.checkin_saciedad && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-emerald-200 text-emerald-700 font-bold">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F3F6FA] text-[#0B1929] font-semibold flux-num">
                             <Utensils className="w-3 h-3 text-emerald-600" /> Saciedad {m.checkin_saciedad}/5
                           </span>
                         )}
                         {m.checkin_digestion && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-purple-200 text-purple-700 font-bold">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F3F6FA] text-[#0B1929] font-semibold flux-num">
                             <Stethoscope className="w-3 h-3 text-purple-600" /> Digestión {m.checkin_digestion}/5
                           </span>
                         )}
                         {m.checkin_descanso && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-indigo-200 text-indigo-700 font-bold">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F3F6FA] text-[#0B1929] font-semibold flux-num">
                             <Moon className="w-3 h-3 text-indigo-500" /> Sueño {m.checkin_descanso}/5
                           </span>
                         )}
                         {m.nivel_estres && (
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white font-bold border ${
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-semibold flux-num ${
                             Number(m.nivel_estres) >= 4
-                              ? "border-rose-200 text-rose-700"
+                              ? "bg-rose-50 text-rose-700"
                               : Number(m.nivel_estres) === 3
-                              ? "border-amber-200 text-amber-700"
-                              : "border-blue-200 text-[var(--brand-primary)]"
+                              ? "bg-amber-50 text-amber-700"
+                              : "bg-[#F3F6FA] text-[#0B1929]"
                           }`}>
                             <AlertCircle className={`w-3 h-3 ${Number(m.nivel_estres) >= 4 ? "text-rose-500" : Number(m.nivel_estres) === 3 ? "text-amber-500" : "text-blue-500"}`} /> Estrés {m.nivel_estres}/5
                           </span>
@@ -3434,12 +3434,12 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                       </span>
                       <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
                         {m.horas_sueno && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[#0B1929]">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F3F6FA] text-[#0B1929] font-medium flux-num">
                             <Clock className="w-3 h-3 text-[var(--brand-primary)]" /> {m.horas_sueno}h sueño
                           </span>
                         )}
                         {m.consumo_agua_estimado && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[#0B1929]">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F3F6FA] text-[#0B1929] font-medium">
                             <Droplets className="w-3 h-3 text-blue-500" /> {m.consumo_agua_estimado}
                           </span>
                         )}

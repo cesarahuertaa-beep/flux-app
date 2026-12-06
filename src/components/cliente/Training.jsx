@@ -1683,24 +1683,24 @@ export default function Training({
                                 const restSeg = activeObj?.descanso_seg ?? it.ex.descanso_seg;
 
                                 return (
-                                  <div key={`${it.ex.id}-${si}`} className="bg-[#F8FAFC]/65 rounded-xl border border-[#E2E8F0]/80 p-2.5">
+                                  <div key={`${it.ex.id}-${si}`} className="bg-[#F7F9FC] rounded-xl border border-[rgba(15,23,42,0.06)] p-2.5">
                                     <div className="flex items-center justify-between gap-2 mb-1.5">
                                       <div className="flex items-center gap-1.5 min-w-0">
-                                        <span className="px-1.5 py-0.5 rounded bg-[var(--brand-secondary)] text-[var(--brand-primary)] border border-[var(--brand-primary)]/30 text-[10px] font-mono font-extrabold shrink-0">
+                                        <span className="px-1.5 py-0.5 rounded bg-[var(--brand-primary)]/[0.1] text-[var(--brand-primary)] text-[10px] font-mono font-extrabold shrink-0">
                                           {it.meta.codeLabel}
                                         </span>
                                         <span className="text-xs font-semibold text-[#0B1929] truncate">{activeObj.nombre}</span>
                                         {(sMeta.isWarmup || sMeta.shortTag) && (
                                           <span
-                                            className={`text-[9px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${
+                                            className={`text-[10px] font-bold shrink-0 ${
                                               sMeta.isWarmup
-                                                ? "bg-amber-50 text-amber-700 border-amber-200"
+                                                ? "text-amber-700"
                                                 : sMeta.tipo === "dropset"
-                                                ? "bg-purple-50 text-purple-700 border-purple-200"
-                                                : "bg-rose-50 text-rose-700 border-rose-200"
+                                                ? "text-purple-700"
+                                                : "text-rose-700"
                                             }`}
                                           >
-                                            {sMeta.label} {sMeta.shortTag}
+                                            · {sMeta.label} {sMeta.shortTag}
                                           </span>
                                         )}
                                       </div>
@@ -1778,25 +1778,17 @@ export default function Training({
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold text-[#0B1929] truncate">{activeObj.nombre}</p>
-                        <div className="flex items-center flex-wrap gap-1.5 mt-0.5">
-                          <span className="text-xs text-[#6B7A8D]">
-                            {GRUPO_LABELS[normalizeMuscleGroup(resolveCanonicalGroup(activeObj))] || resolveCanonicalGroup(activeObj) || "General"}
-                          </span>
-                          {!isRowExpanded && restLabel && (
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">
-                              <Timer size={10} /> {restLabel}
-                            </span>
-                          )}
-                          {!isRowExpanded && rirTarget && (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569]">
-                              RIR {rirTarget}
-                            </span>
-                          )}
-                        </div>
+                        <p className="text-xs text-[#6B7A8D] truncate mt-0.5">
+                          {[
+                            GRUPO_LABELS[normalizeMuscleGroup(resolveCanonicalGroup(activeObj))] || resolveCanonicalGroup(activeObj) || "General",
+                            !isRowExpanded && restLabel ? restLabel : null,
+                            !isRowExpanded && rirTarget ? `RIR ${rirTarget}` : null,
+                          ].filter(Boolean).join(" · ")}
+                        </p>
                       </div>
                       {exPR.isPR && (
-                        <span className="inline-flex items-center gap-1 text-[11px] bg-amber-50 text-amber-700 px-2.5 py-0.5 rounded-full font-bold border border-amber-200 shadow-sm whitespace-nowrap shrink-0">
-                          <Trophy size={12} className="text-amber-500" /> Nuevo PR
+                        <span className="inline-flex items-center gap-1 text-[11px] text-amber-600 font-bold whitespace-nowrap shrink-0">
+                          <Trophy size={12} className="text-amber-500" /> PR
                         </span>
                       )}
                       {isSaved && (

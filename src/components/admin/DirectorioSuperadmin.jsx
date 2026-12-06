@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { ListSkeleton } from "../ui/Skeleton";
 import { CustomSelect } from "../ui/CustomSelect";
+import { ActionMenu } from "../ui/ActionMenu";
 import BrandColorPicker from "../ui/BrandColorPicker";
 import PhotoUploadBox from "../ui/PhotoUploadBox";
 import { useBackButton } from "../../lib/backButtonHandler";
@@ -1014,59 +1015,42 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
             />
           </div>
 
-          <div className="flex-1 min-w-0 flex flex-col gap-1">
-            {/* Fila 1: Nombre de la marca y a la derecha pacientes colapsado */}
+          <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+            {/* Fila 1: Nombre de la marca + WhatsApp rápido */}
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-semibold text-[#0B1929] text-[15px] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors">
                 {n.nombre_marca || formatShortName(n.nombre, n.apellidos) || "Sin nombre"}
               </h3>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <div 
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#F0F4FA] text-[#0B1929] text-[11px] font-bold border border-[#E2E8F0]/80"
-                  title={`${nClients.length} ${nClients.length === 1 ? 'paciente' : 'pacientes'}`}
+              {whatsAppUrl && (
+                <a
+                  href={whatsAppUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-8 h-8 rounded-xl bg-emerald-50 hover:bg-[#25D366] text-[#16A34A] hover:text-white flex items-center justify-center transition-colors shrink-0"
+                  title={`Contactar por WhatsApp a ${n.nombre}`}
+                  aria-label={`Contactar por WhatsApp a ${n.nombre}`}
                 >
-                  <Users size={11} className="text-[#6B7A8D]" />
-                  <span>{nClients.length}</span>
-                </div>
-              </div>
+                  <MessageCircle size={15} />
+                </a>
+              )}
             </div>
 
-            {/* Fila 2: Badge Titular/Estudiante + Enlace directo de WhatsApp sin duplicar nombre */}
+            {/* Fila 2: Meta editorial limpia sin pared de badges */}
             {(() => {
               const titleText = (n.nombre_marca || n.nombre || "").trim().toLowerCase();
-              const specialistText = (n.nombre || "").trim();
               const shortSpecialist = formatShortName(n.nombre, n.apellidos);
-              const isDuplicateName = specialistText && specialistText.toLowerCase() === titleText;
-              const subLabel = !isDuplicateName && shortSpecialist ? shortSpecialist : "WhatsApp";
+              const isDuplicateName = (n.nombre || "").trim().toLowerCase() === titleText;
+              const roleLabel = n.role === "nutriologo_estudiante" ? "Estudiante" : "Titular";
+              const parts = [
+                roleLabel,
+                `${nClients.length} ${nClients.length === 1 ? "pac." : "pacs."}`,
+                !isDuplicateName && shortSpecialist ? shortSpecialist : null,
+              ].filter(Boolean);
               return (
-                <div className="flex items-center gap-1.5 min-w-0">
-                  {n.role === "nutriologo_estudiante" ? (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700 shrink-0 leading-none">
-                      ESTUDIANTE
-                    </span>
-                  ) : (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700 shrink-0 leading-none">
-                      TITULAR
-                    </span>
-                  )}
-                  {whatsAppUrl ? (
-                    <a 
-                      href={whatsAppUrl} 
-                      target="_blank" 
-                      rel="noreferrer" 
-                      onClick={(e) => e.stopPropagation()}
-                      className="text-emerald-700 text-[11px] font-medium no-underline inline-flex items-center gap-1 hover:text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded transition-colors min-w-0 leading-tight"
-                      title={`Contactar por WhatsApp a ${n.nombre}`}
-                    >
-                      <MessageCircle size={11} className="text-emerald-600 shrink-0" />
-                      <span className="truncate">{subLabel}</span>
-                    </a>
-                  ) : !isDuplicateName && specialistText ? (
-                    <span className="text-[11px] text-[#475569] font-medium truncate">
-                      {specialistText}
-                    </span>
-                  ) : null}
-                </div>
+                <p className="text-xs text-[#6B7A8D] truncate flux-num">
+                  {parts.join(" · ")}
+                </p>
               );
             })()}
           </div>
@@ -1414,6 +1398,62 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                     </span>
                   );
 
+                  const dirDotCls = !c.activo
+                    ? "bg-slate-400"
+                    : ret.isInactivo
+                    ? "bg-rose-500"
+                    : ret.isVenciendo
+                    ? "bg-amber-400"
+                    : "bg-emerald-500";
+                  const dirStatusText = !c.activo
+                    ? "Inactivo"
+                    : isIntakePending
+                    ? "Expediente solicitado"
+                    : ret.isVenciendo
+                    ? (ret.isVencido ? `Plan vencido (${Math.abs(ret.daysToExpire)}d)` : ret.daysToExpire === 0 ? "Plan vence hoy" : `Vence en ${ret.daysToExpire}d`)
+                    : ret.isInactivo
+                    ? (ret.daysInactive ? `Sin actividad · ${ret.daysInactive}d` : "Sin actividad reciente")
+                    : cleanCycleName || "Al día";
+                  const dirWaUrl = c.telefono
+                    ? getWhatsAppUrl(
+                        c.telefono,
+                        buildWhatsAppMessage(
+                          c,
+                          isIntakePending ? "cuestionario" : (ret.isVenciendo ? "renovacion" : (ret.isInactivo ? "inactividad" : (ret.isNuevo ? "bienvenida" : "seguimiento"))),
+                          selectedNutri.nombre_marca || selectedNutri.nombre
+                        )
+                      )
+                    : null;
+                  const dirMenuItems = [
+                    {
+                      id: "open",
+                      label: "Abrir seguimiento",
+                      icon: <UtensilsCrossed size={15} />,
+                      onClick: () => { setSelected(c); setTab("programar"); },
+                    },
+                    ...(typeof setEditClient === "function"
+                      ? [
+                          {
+                            id: "edit",
+                            label: "Editar datos del paciente",
+                            icon: <Edit2 size={15} />,
+                            onClick: () => setEditClient(c),
+                          },
+                        ]
+                      : []),
+                    ...(typeof toggleActivo === "function"
+                      ? [
+                          {
+                            id: "toggle",
+                            label: c.activo ? "Desactivar acceso" : "Reactivar acceso",
+                            icon: <Lock size={15} />,
+                            danger: Boolean(c.activo),
+                            onClick: () => toggleActivo(c),
+                          },
+                        ]
+                      : []),
+                  ];
+
                   return (
                     <div 
                       key={c.id} 
@@ -1421,64 +1461,69 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                         setSelected(c);
                         setTab("programar");
                       }}
-                      className="bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all flex flex-col shadow-none md:shadow-xs overflow-hidden cursor-pointer group"
+                      className="bg-white rounded-none md:rounded-2xl border-b border-[rgba(15,23,42,0.06)] last:border-b-0 md:border md:border-[rgba(15,23,42,0.08)] hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all flex flex-col shadow-none md:shadow-xs overflow-hidden cursor-pointer group"
                     >
-                      {/* ── VISTA MÓVIL (Compacta 2 filas: sin edad/sexo, sin cuadro gris, sin líneas divisorias) ── */}
-                      <div className="px-4 py-2.5 md:hidden flex items-center gap-3">
+                      {/* ── VISTA MÓVIL (Minimal-Editorial + Regla 1 + ⋮) ── */}
+                      <div className="px-4 py-3 md:hidden flex items-center gap-3">
                         <div className="relative shrink-0">
                           {c.avatar_url || c.foto_url ? (
                             <CachedImage
                               src={c.avatar_url || c.foto_url}
                               alt={c.nombre}
-                              className="w-12 h-12 rounded-2xl object-cover border border-slate-200/80 shadow-2xs bg-[#F7F9FC]"
+                              className="w-11 h-11 rounded-2xl object-cover border border-[rgba(15,23,42,0.08)] bg-[#F7F9FC]"
                               fallback={
-                                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] font-black text-sm tracking-wide shadow-2xs">
+                                <div className="w-11 h-11 rounded-2xl bg-[#F3F6FA] flex items-center justify-center text-[var(--brand-primary)] font-bold text-sm">
                                   {getInitials(c.nombre)}
                                 </div>
                               }
                             />
                           ) : (
-                            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100/80 border border-blue-200/60 flex items-center justify-center text-[var(--brand-primary)] font-black text-sm tracking-wide shadow-2xs">
+                            <div className="w-11 h-11 rounded-2xl bg-[#F3F6FA] flex items-center justify-center text-[var(--brand-primary)] font-bold text-sm">
                               {getInitials(c.nombre)}
                             </div>
                           )}
                           <span 
-                            className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
-                              !c.activo 
-                                ? 'bg-slate-400' 
-                                : ret.isInactivo 
-                                ? 'bg-rose-500' 
-                                : ret.isVenciendo 
-                                ? 'bg-amber-400' 
-                                : 'bg-emerald-500'
-                            }`} 
-                            title={!c.activo ? "Inactivo" : ret.isInactivo ? "Requiere atención / Inactivo" : ret.isVenciendo ? "Por vencer" : "Activo y al día"}
+                            className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${dirDotCls}`} 
+                            title={dirStatusText}
                           />
                         </div>
 
-                        <div className="flex-1 min-w-0 flex flex-col gap-1">
-                          {/* Fila 1: Nombre + Nuevo / WhatsApp */}
-                          <div className="flex items-center justify-between gap-2 min-w-0">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
                             <h3 className="font-semibold text-[#0B1929] text-[15px] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors" title={c.nombre}>
                               {formatShortName(c.nombre, c.apellidos)}
                             </h3>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              {c.activo && ret.isNuevo && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap shrink-0">
-                                  <Sparkles size={10} />
-                                  Nuevo
-                                </span>
-                              )}
-                              {whatsappControl}
-                            </div>
+                            {c.activo && ret.isNuevo && (
+                              <span className="text-[10px] font-bold text-[var(--brand-primary)] shrink-0">· Nuevo</span>
+                            )}
                           </div>
+                          <p className={`text-xs truncate mt-0.5 ${
+                            !c.activo ? "text-[#6B7A8D]" : ret.isInactivo ? "text-rose-600 font-medium" : ret.isVenciendo || isIntakePending ? "text-amber-700 font-medium" : "text-[#6B7A8D]"
+                          }`}>
+                            {dirStatusText}
+                          </p>
+                        </div>
 
-                          {/* Fila 2: Banners de retención con todo el ancho disponible */}
-                          {((c.activo && (ret.isVenciendo || ret.isInactivo || ret.isAlDia)) || isIntakePending) && (
-                            <div className="flex flex-wrap items-center gap-1 min-w-0">
-                              {retentionBadges}
-                            </div>
+                        <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                          {dirWaUrl && (
+                            <a
+                              href={dirWaUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="w-9 h-9 rounded-xl bg-emerald-50 hover:bg-[#25D366] text-[#16A34A] hover:text-white flex items-center justify-center transition-colors shrink-0"
+                              title="Enviar WhatsApp rápido"
+                              aria-label="Enviar WhatsApp rápido"
+                            >
+                              <MessageCircle size={16} />
+                            </a>
                           )}
+                          <ActionMenu
+                            title={formatShortName(c.nombre, c.apellidos)}
+                            size="md"
+                            variant="subtle"
+                            buttonLabel={`Acciones para ${c.nombre}`}
+                            items={dirMenuItems}
+                          />
                         </div>
                       </div>
 

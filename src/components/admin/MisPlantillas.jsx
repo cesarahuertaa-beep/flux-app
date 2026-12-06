@@ -10,9 +10,11 @@ import {
   Trash2,
   CheckCircle2,
   Sparkles,
+  ArrowLeft,
 } from "lucide-react";
 import { ProgramarCliente } from "./ProgramarCliente";
 import { ConfirmModal } from "../ui/ConfirmModal";
+import { ActionMenu } from "../ui/ActionMenu";
 import { useBackButton } from "../../lib/backButtonHandler";
 import {
   resolvePlantillasCreatorId,
@@ -25,7 +27,7 @@ import {
   summarizeTemplate,
 } from "../../lib/plantillasStore";
 
-export function MisPlantillas({ biblioteca, profileId, setMsg, isActive = true }) {
+export function MisPlantillas({ biblioteca, profileId, setMsg, isActive = true, onBack }) {
   const creatorId = resolvePlantillasCreatorId(profileId);
   const [activeType, setActiveType] = useState("nutri"); // 'nutri' | 'rutina'
   const [search, setSearch] = useState("");
@@ -191,9 +193,19 @@ export function MisPlantillas({ biblioteca, profileId, setMsg, isActive = true }
   return (
     <div className="w-full max-w-full min-w-0 flex-1 min-h-full flex flex-col overflow-x-hidden bg-white md:bg-[#F7F9FC]">
       {/* Cabecera Principal (Estandarizada con Directorio y Agenda) */}
-      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex flex-col gap-2.5 md:gap-4 shrink-0">
+      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white flux-hairline-b flex flex-col gap-2.5 md:gap-4 shrink-0">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
+            {typeof onBack === "function" && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="md:hidden inline-flex items-center gap-1 text-xs font-bold text-[var(--brand-primary)] mb-1 -ml-1 px-1.5 py-1 rounded-lg hover:bg-[#F0F4FA] cursor-pointer"
+              >
+                <ArrowLeft size={15} />
+                <span>Inicio</span>
+              </button>
+            )}
             <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
               Panel de Administración
             </p>
@@ -330,38 +342,39 @@ export function MisPlantillas({ biblioteca, profileId, setMsg, isActive = true }
                   onClick={() => handleOpenOrEdit(tpl)}
                   className="group bg-white rounded-none md:rounded-2xl border-b border-[#F1F5F9] last:border-b-0 md:border md:border-[#E2E8F0] hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all flex flex-col justify-between shadow-none md:shadow-xs cursor-pointer relative overflow-hidden"
                 >
-                  {/* ── VISTA MÓVIL (Compacta 2 filas, ancho completo sin badges redundantes) ── */}
-                  <div className="md:hidden px-4 py-2.5 flex items-center gap-2">
-                    <div className="flex-1 min-w-0 flex flex-col gap-1">
-                      <div className="flex items-center justify-between gap-2 min-w-0">
-                        <h3 className="font-semibold text-[15px] text-[#0B1929] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors min-w-0">
-                          {tpl.nombre}
-                        </h3>
-                        <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            onClick={(e) => handleDuplicate(tpl, e)}
-                            className="p-1.5 rounded-lg text-[#6B7A8D] hover:text-[#0B1929] hover:bg-[#F0F4FA] transition-colors cursor-pointer"
-                            title="Duplicar plantilla"
-                            aria-label="Duplicar plantilla"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteTpl(tpl)}
-                            className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors cursor-pointer"
-                            title="Eliminar plantilla"
-                            aria-label="Eliminar plantilla"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-
+                  {/* ── VISTA MÓVIL (Minimal-Editorial + ⋮) ── */}
+                  <div className="md:hidden px-4 py-3 flex items-center gap-3">
+                    <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                      <h3 className="font-semibold text-[15px] text-[#0B1929] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors">
+                        {tpl.nombre}
+                      </h3>
                       <div className="text-xs text-[#6B7A8D] truncate font-medium">
                         {mobileSummaryParts.join(" · ")}
                       </div>
+                    </div>
+                    <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <ActionMenu
+                        title={tpl.nombre}
+                        size="md"
+                        variant="subtle"
+                        isActive={isActive}
+                        buttonLabel={`Acciones para ${tpl.nombre}`}
+                        items={[
+                          {
+                            id: "duplicate",
+                            label: "Duplicar plantilla",
+                            icon: <Copy size={15} />,
+                            onClick: (e) => handleDuplicate(tpl, e),
+                          },
+                          {
+                            id: "delete",
+                            label: "Eliminar plantilla",
+                            icon: <Trash2 size={15} />,
+                            danger: true,
+                            onClick: () => setConfirmDeleteTpl(tpl),
+                          },
+                        ]}
+                      />
                     </div>
                   </div>
 
