@@ -27,6 +27,11 @@ const PROTECTED_TABLES = new Set([
   "rutina_sesiones",
   "ejercicios",
   "biblioteca_ejercicios",
+  "progreso",
+  "metricas_progreso",
+  "pasos_diarios",
+  "citas",
+  "disponibilidad",
 ]);
 
 const isProtectedKey = (key) => {

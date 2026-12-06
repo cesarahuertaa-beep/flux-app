@@ -9,6 +9,7 @@ import IdentidadEmpresarialCard from"./IdentidadEmpresarialCard";
 import RoleSwitcher from"../RoleSwitcher";
 import { syncPersonalData } from"../../lib/supabase";
 import { isNativePlayApp } from "../../lib/playBilling";
+import { useBackButton } from "../../lib/backButtonHandler";
 import { refreshUserRoles, deleteNutriologoAccount, deleteCollaboratorAccount } from "../../lib/authRoles";
 
 export default function PerfilNutriologo({ profileId, onLogout, role, onChangeRole, onRolesUpdated, multiRoles }) {
@@ -73,6 +74,12 @@ export default function PerfilNutriologo({ profileId, onLogout, role, onChangeRo
   const [confirmDeleteText, setConfirmDeleteText] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+
+  useBackButton(showDeleteModal && !isDeleting, () => setShowDeleteModal(false), 40);
+
+  const hasMultipleRoles = (currentMultiRoles || []).filter(
+    (r) => (r.data?.objetivo || "").trim() !== "Mi entrenamiento personal"
+  ).length > 1;
 
   useEffect(() => {
     loadProfile();
@@ -319,161 +326,171 @@ export default function PerfilNutriologo({ profileId, onLogout, role, onChangeRo
   return (
     <div className="w-full flex-1 flex flex-col bg-[#F7F9FC]">
       {/* Header estandarizado */}
-      <div className="px-4 md:px-8 py-3 md:pt-8 md:pb-6 bg-white border-b border-[#F0F4FA] pr-12 md:pr-8">
+      <div className="px-4 md:px-8 py-3.5 md:pt-8 md:pb-6 bg-white border-b border-[#E2E8F0]">
         <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
           Mi Cuenta
         </p>
         <h1 className="text-lg md:text-2xl font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
-          Mi Perfil
+          Ajustes y Perfil
         </h1>
         <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
-          Gestiona tu información personal e identidad en la plataforma.
+          Gestiona tu información personal, cambio de perfil e identidad en la plataforma.
         </p>
       </div>
 
-      <div className="max-w-4xl mx-auto w-full pb-28 md:pb-8 px-0 md:px-8 pt-0 md:pt-6 overflow-x-hidden">
-      {err && <div className="mb-4 bg-red-50 text-red-600 p-4 rounded-xl border border-red-200">{err}</div>}
-      {msg && <div className="mb-4 bg-green-50 text-green-600 p-4 rounded-xl border border-green-200">{msg}</div>}
+      <div className="max-w-5xl mx-auto w-full pb-28 md:pb-10 px-0 md:px-8 pt-0 md:pt-6 overflow-x-hidden">
+        {err && <div className="mx-4 md:mx-0 mt-4 md:mt-0 mb-4 bg-red-50 text-red-600 p-4 rounded-xl border border-red-200">{err}</div>}
+        {msg && <div className="mx-4 md:mx-0 mt-4 md:mt-0 mb-4 bg-green-50 text-green-600 p-4 rounded-xl border border-green-200">{msg}</div>}
 
-      {/* BUZÓN DE SOLICITUDES DE ENTRENAMIENTO */}
-      {solicitudes.length > 0 && !isTeam && (
-        <div className="mb-8 p-5 bg-slate-50 border border-slate-200 rounded-2xl">
-          <h3 className="font-bold text-[#0B1929] flex items-center gap-2 mb-3">
-            <User size={18} className="text-[var(--brand-primary)]" /> Solicitudes de Paciente
-          </h3>
-          <div className="flex flex-col gap-3">
-            {solicitudes.map(req => (
-              <div key={req.id} className="bg-white p-4 rounded-xl border border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <p className="text-sm text-[#0B1929]">
-                  <strong>{req.from_nutriologo_nombre}</strong> desea agregarte como paciente para asignarte planes.
-                </p>
-                <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0">
-                  <button onClick={async () => { await dbPatch(`solicitudes_entrenamiento?id=eq.${req.id}`, {estado:'rechazada'}); loadProfile(); }} className="px-4 py-2 text-sm font-medium border border-[#E2E8F0] text-[#6B7A8D] rounded-lg hover:bg-gray-50 flex-1">Rechazar</button>
-                  <button onClick={async () => { 
-                    await dbPost("clientes", {
-                      nombre: personalForm.nombre || "Colega",
-                      objetivo: "Entrenamiento entre colegas",
-                      email: personalForm.email,
-                      telefono: personalForm.telefono || null,
-                      fecha_nacimiento: personalForm.fecha_nacimiento || null,
-                      genero: personalForm.genero || null,
-                      pais: personalForm.pais || "México",
-                      estado_provincia: personalForm.estado_provincia || null,
-                      avatar_url: personalForm.avatar_url || null,
-                      nutriologo_id: req.from_nutriologo_id,
-                      auth_id: profileId,
-                      activo: true
-                    });
-                    await dbPatch(`solicitudes_entrenamiento?id=eq.${req.id}`, {estado:'aceptada'}); 
-                    await loadProfile();
-                    const updatedRoles = await refreshUserRoles(profileId, personalForm.email).catch(() => []);
-                    if (updatedRoles && updatedRoles.length > 0) {
-                      setCurrentMultiRoles(updatedRoles);
-                      try { localStorage.setItem("flux_multi_roles", JSON.stringify(updatedRoles)); } catch {}
-                      if (typeof onRolesUpdated === "function") onRolesUpdated(updatedRoles);
-                    }
-                  }} className="px-4 py-2 text-sm font-bold bg-[var(--brand-primary)] text-white rounded-lg hover:opacity-90 flex-1">Aceptar</button>
+        {/* BUZÓN DE SOLICITUDES DE ENTRENAMIENTO */}
+        {solicitudes.length > 0 && !isTeam && (
+          <div className="mx-4 md:mx-0 mt-4 md:mt-0 mb-6 p-5 bg-white border border-[#E2E8F0] rounded-2xl shadow-2xs">
+            <h3 className="font-bold text-[#0B1929] flex items-center gap-2 mb-3">
+              <User size={18} className="text-[var(--brand-primary)]" /> Solicitudes de Paciente
+            </h3>
+            <div className="flex flex-col gap-3">
+              {solicitudes.map(req => (
+                <div key={req.id} className="bg-[#F7F9FC] p-4 rounded-xl border border-[#E2E8F0] flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <p className="text-sm text-[#0B1929]">
+                    <strong>{req.from_nutriologo_nombre}</strong> desea agregarte como paciente para asignarte planes.
+                  </p>
+                  <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0">
+                    <button onClick={async () => { await dbPatch(`solicitudes_entrenamiento?id=eq.${req.id}`, {estado:'rechazada'}); loadProfile(); }} className="px-4 py-2 text-sm font-medium border border-[#E2E8F0] bg-white text-[#6B7A8D] rounded-lg hover:bg-gray-50 flex-1 cursor-pointer">Rechazar</button>
+                    <button onClick={async () => { 
+                      await dbPost("clientes", {
+                        nombre: personalForm.nombre || "Colega",
+                        objetivo: "Entrenamiento entre colegas",
+                        email: personalForm.email,
+                        telefono: personalForm.telefono || null,
+                        fecha_nacimiento: personalForm.fecha_nacimiento || null,
+                        genero: personalForm.genero || null,
+                        pais: personalForm.pais || "México",
+                        estado_provincia: personalForm.estado_provincia || null,
+                        avatar_url: personalForm.avatar_url || null,
+                        nutriologo_id: req.from_nutriologo_id,
+                        auth_id: profileId,
+                        activo: true
+                      });
+                      await dbPatch(`solicitudes_entrenamiento?id=eq.${req.id}`, {estado:'aceptada'}); 
+                      await loadProfile();
+                      const updatedRoles = await refreshUserRoles(profileId, personalForm.email).catch(() => []);
+                      if (updatedRoles && updatedRoles.length > 0) {
+                        setCurrentMultiRoles(updatedRoles);
+                        try { localStorage.setItem("flux_multi_roles", JSON.stringify(updatedRoles)); } catch {}
+                        if (typeof onRolesUpdated === "function") onRolesUpdated(updatedRoles);
+                      }
+                    }} className="px-4 py-2 text-sm font-bold bg-[var(--brand-primary)] text-white rounded-lg hover:opacity-90 flex-1 cursor-pointer">Aceptar</button>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <RoleSwitcher currentRole={role} multiRoles={currentMultiRoles} onChangeRole={onChangeRole} />
-
-      <DatosPersonalesCard form={personalForm} setForm={setPersonalForm} onSave={handleSavePersonal} loading={loading} isSaving={savingPersonal} />
-      <IdentidadEmpresarialCard 
-        form={businessForm} 
-        setForm={setBusinessForm} 
-        onSave={handleSaveBusiness} 
-        loading={loading} 
-        isSaving={savingBusiness}
-        isSuperadmin={isSuperadmin}
-        isEstudiante={isEstudiante}
-      >
-        {/* Datos de Cobro (SPEI): Exclusivo para Superadmin/Team en PWA/Web (Oculto en Play Store por políticas de tienda) */}
-        {!isPlayApp && (isSuperadmin || isTeam) && (
-          <div className="mt-8 pt-8 border-t border-[#E2E8F0]">
-            <div className="flex items-center justify-between mb-1">
-              <h3 className="font-bold text-[#0B1929] flex items-center gap-2">
-                <CreditCard size={18} className="text-[var(--brand-primary)]" /> Datos de Cobro de la Plataforma (SPEI)
-              </h3>
-              <div className="h-6 flex items-center justify-end min-w-[24px]">
-                {savingConfig && <Loader2 size={16} className="text-[#6B7A8D] animate-spin" />}
-                {configSuccess && !savingConfig && <CheckCircle2 size={16} className="text-green-500" />}
-                {configError && !savingConfig && <XCircle size={16} className="text-red-500" title="Error al guardar config" />}
-              </div>
-            </div>
-            <p className="text-xs text-[#6B7A8D] mb-5">
-              {isSuperadmin 
-                ? 'Cuenta bancaria a la que los nutriólogos y atletas realizan sus transferencias SPEI en la versión Web.' 
-                : 'Datos de la cuenta a la que los nutriólogos realizan sus pagos.'}
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Banco</label>
-                <input 
-                  className={`w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F7F9FC] text-[14px] text-[#0B1929] focus:outline-none ${isSuperadmin ? 'focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white' : 'text-[#6B7A8D] cursor-not-allowed'}`} 
-                  placeholder="Ej. BBVA, BANAMEX..." 
-                  value={configPago.banco} 
-                  onChange={e => isSuperadmin && setConfigPago(p => ({ ...p, banco: e.target.value }))} 
-                  readOnly={!isSuperadmin} 
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5">CLABE Interbancaria (18 dígitos)</label>
-                <input 
-                  className={`w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F7F9FC] text-[14px] font-mono tracking-widest text-[#0B1929] focus:outline-none ${isSuperadmin ? 'focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white' : 'text-[#6B7A8D] cursor-not-allowed'}`} 
-                  placeholder="000000000000000000" 
-                  maxLength={18} 
-                  value={configPago.clabe} 
-                  onChange={e => isSuperadmin && setConfigPago(p => ({ ...p, clabe: e.target.value.replace(/\D/g, '') }))} 
-                  readOnly={!isSuperadmin} 
-                />
-              </div>
-              <div className="md:col-span-3">
-                <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Beneficiario / Razón Social</label>
-                <input 
-                  className={`w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F7F9FC] text-[14px] text-[#0B1929] focus:outline-none ${isSuperadmin ? 'focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white' : 'text-[#6B7A8D] cursor-not-allowed'}`} 
-                  placeholder="Ej. Flux Technologies SA de CV" 
-                  value={configPago.beneficiario} 
-                  onChange={e => isSuperadmin && setConfigPago(p => ({ ...p, beneficiario: e.target.value }))} 
-                  readOnly={!isSuperadmin} 
-                />
-              </div>
+              ))}
             </div>
           </div>
         )}
-      </IdentidadEmpresarialCard>
 
-      <div className="bg-white md:bg-transparent px-4 pt-3 pb-0 md:p-0 border-t md:border-0 border-[#E2E8F0] flex flex-col sm:flex-row gap-3 md:gap-4 mt-0 md:mt-8">
-        {!(window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) && !(window.Capacitor && window.Capacitor.isNativePlatform()) && (
-          <button onClick={() => window.location.href = "/"} className="sm:w-auto w-full py-3.5 px-6 rounded-xl font-bold text-[#0B1929] bg-white hover:bg-gray-50 border border-[#E2E8F0] flex items-center justify-center gap-2 transition-all shadow-sm">
-            <ShoppingBag size={18} /> Ir a la tienda FLUX
-          </button>
-        )}
-        <button onClick={onLogout} className="sm:w-auto w-full py-3.5 px-6 rounded-xl font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 flex items-center justify-center gap-2 transition-all">
-          <LogOut size={18} /> Salir
-        </button>
-      </div>
+        <div className="flex flex-col lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+          {hasMultipleRoles && (
+            <div className="order-1 lg:col-span-5 lg:col-start-8 lg:row-start-1">
+              <RoleSwitcher currentRole={role} currentData={_peekP || { id: profileId }} multiRoles={currentMultiRoles} onChangeRole={onChangeRole} />
+            </div>
+          )}
 
-      {!isSuperadmin && (
-        <div className="px-4 md:px-0 mt-6 pt-4 border-t border-[#E2E8F0]/60 flex justify-center md:justify-start">
-          <button
-            type="button"
-            onClick={() => {
-              setConfirmDeleteText("");
-              setDeleteError("");
-              setShowDeleteModal(true);
-            }}
-            className="text-xs font-medium text-[#94A3B8] hover:text-red-600 flex items-center gap-1.5 py-2 transition-colors cursor-pointer"
-          >
-            <Trash2 size={14} />
-            <span>Dar de baja mi cuenta permanentemente</span>
-          </button>
+          <div className="order-2 lg:col-span-7 lg:col-start-1 lg:row-start-1 lg:row-span-4 flex flex-col lg:gap-6">
+            <DatosPersonalesCard form={personalForm} setForm={setPersonalForm} onSave={handleSavePersonal} loading={loading} isSaving={savingPersonal} />
+            <IdentidadEmpresarialCard 
+              form={businessForm} 
+              setForm={setBusinessForm} 
+              onSave={handleSaveBusiness} 
+              loading={loading} 
+              isSaving={savingBusiness}
+              isSuperadmin={isSuperadmin}
+              isEstudiante={isEstudiante}
+            >
+              {/* Datos de Cobro (SPEI): Exclusivo para Superadmin/Team en PWA/Web (Oculto en Play Store por políticas de tienda) */}
+              {!isPlayApp && (isSuperadmin || isTeam) && (
+                <div className="mt-6 pt-6 border-t border-[#E2E8F0]">
+                  <div className="flex items-center justify-between mb-1">
+                    <h3 className="font-bold text-[#0B1929] flex items-center gap-2">
+                      <CreditCard size={18} className="text-[var(--brand-primary)]" /> Datos de Cobro de la Plataforma (SPEI)
+                    </h3>
+                    <div className="h-6 flex items-center justify-end min-w-[24px]">
+                      {savingConfig && <Loader2 size={16} className="text-[#6B7A8D] animate-spin" />}
+                      {configSuccess && !savingConfig && <CheckCircle2 size={16} className="text-green-500" />}
+                      {configError && !savingConfig && <XCircle size={16} className="text-red-500" title="Error al guardar config" />}
+                    </div>
+                  </div>
+                  <p className="text-xs text-[#6B7A8D] mb-4">
+                    {isSuperadmin 
+                      ? 'Cuenta bancaria a la que los nutriólogos y atletas realizan sus transferencias SPEI en la versión Web.' 
+                      : 'Datos de la cuenta a la que los nutriólogos realizan sus pagos.'}
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Banco</label>
+                      <input 
+                        className={`w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F7F9FC] text-[14px] text-[#0B1929] focus:outline-none ${isSuperadmin ? 'focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white' : 'text-[#6B7A8D] cursor-not-allowed'}`} 
+                        placeholder="Ej. BBVA, BANAMEX..." 
+                        value={configPago.banco} 
+                        onChange={e => isSuperadmin && setConfigPago(p => ({ ...p, banco: e.target.value }))} 
+                        readOnly={!isSuperadmin} 
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5">CLABE Interbancaria (18 dígitos)</label>
+                      <input 
+                        className={`w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F7F9FC] text-[14px] font-mono tracking-widest text-[#0B1929] focus:outline-none ${isSuperadmin ? 'focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white' : 'text-[#6B7A8D] cursor-not-allowed'}`} 
+                        placeholder="000000000000000000" 
+                        maxLength={18} 
+                        value={configPago.clabe} 
+                        onChange={e => isSuperadmin && setConfigPago(p => ({ ...p, clabe: e.target.value.replace(/\D/g, '') }))} 
+                        readOnly={!isSuperadmin} 
+                      />
+                    </div>
+                    <div className="md:col-span-3">
+                      <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5">Beneficiario / Razón Social</label>
+                      <input 
+                        className={`w-full px-3 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F7F9FC] text-[14px] text-[#0B1929] focus:outline-none ${isSuperadmin ? 'focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white' : 'text-[#6B7A8D] cursor-not-allowed'}`} 
+                        placeholder="Ej. Flux Technologies SA de CV" 
+                        value={configPago.beneficiario} 
+                        onChange={e => isSuperadmin && setConfigPago(p => ({ ...p, beneficiario: e.target.value }))} 
+                        readOnly={!isSuperadmin} 
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </IdentidadEmpresarialCard>
+          </div>
+
+          <div className={`order-3 lg:col-span-5 lg:col-start-8 ${hasMultipleRoles ? "lg:row-start-2" : "lg:row-start-1"} flex flex-col lg:gap-6`}>
+            <div className="bg-white px-4 py-4 md:p-5 rounded-none md:rounded-2xl shadow-none md:shadow-sm border-t md:border border-[#E2E8F0] flex flex-col gap-3">
+              {!(window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) && !(window.Capacitor && window.Capacitor.isNativePlatform()) && (
+                <button onClick={() => window.location.href = "/"} className="w-full py-3 px-5 rounded-xl font-bold text-sm text-[#0B1929] bg-[#F7F9FC] hover:bg-gray-100 border border-[#E2E8F0] flex items-center justify-center gap-2 transition-all cursor-pointer">
+                  <ShoppingBag size={17} /> Ir a la tienda FLUX
+                </button>
+              )}
+              <button onClick={onLogout} className="w-full py-3 px-5 rounded-xl font-bold text-sm text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 flex items-center justify-center gap-2 transition-all cursor-pointer">
+                <LogOut size={17} /> Salir
+              </button>
+            </div>
+
+            {!isSuperadmin && (
+              <div className="bg-white px-4 pt-3 pb-5 md:p-5 rounded-none md:rounded-2xl shadow-none md:shadow-sm border-t md:border border-[#E2E8F0] flex justify-center md:justify-start">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDeleteText("");
+                    setDeleteError("");
+                    setShowDeleteModal(true);
+                  }}
+                  className="text-xs font-medium text-[#94A3B8] hover:text-red-600 flex items-center gap-1.5 py-2 transition-colors cursor-pointer"
+                >
+                  <Trash2 size={14} />
+                  <span>Dar de baja mi cuenta permanentemente</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-      )}
 
       {showDeleteModal && (
         <div className="fixed inset-0 z-[200] bg-[#0B1929]/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in">

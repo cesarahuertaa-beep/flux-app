@@ -52,7 +52,8 @@ Defined in `src/index.css` and dynamically injected by `src/components/BrandCont
 - **Spatial Strategy:** Avoid stretched single-column mobile stacks. Use balanced 2-column / 3-column master-detail layouts where appropriate (e.g., patient list + clinical editor, catalog + inspector drawer, split dashboard grid + telemetry rail), keeping max reading widths comfortable without dead white voids.
 - **Desktop Accordions & Spacing:** Cards and accordions keep balanced padding (`md:first:pt-4 md:last:pb-4`), hover affordances, keyboard accessibility, and generous scannable tables without unnecessary mobile chrome.
 
-### Mobile (`< 768px`) — Native Thumb-Zone Precision
+### Mobile (`< 768px`) — Linear Visual Calm & Thumb-Zone Precision
+- **Linear, Uncluttered Flow:** Mobile intentionally favors calm vertical linearity (`Spotify` / `Avena` / `Fitbod` / `Linear` simplicity) over heavy desktop KPI banners, redundant subtitles, or noisy multi-card walls (`hidden md:block` is used deliberately to keep desktop metrics from crowding `390px` screens).
 - **Bottom Navigation Discipline:** Strictly **4 to 5 primary destinations max** in the fixed bottom bar — **never horizontal overflow or scrolling** inside the bottom bar.
 - **No Double Headers:** Each screen owns one crisp unified header row (`42px` control baseline where actions/selectors align cleanly). Avoid stacking a page title bar, subtitle banner, filter bar, and action bar vertically before real content begins.
 - **Popovers & Overflow Menus:** Anchor with `right-0 md:left-0` (or viewport-clamped portals) so menus never bleed past the `390px` right edge.
@@ -93,5 +94,6 @@ Every upcoming screen optimization evaluates real-world benchmarks from world-cl
 ## 7. Non-Negotiable Redesign Guardrails
 
 - **Feature Parity First:** Before refactoring any page, inventory every interactive flow (modals, edits, exports, AI clinical summaries, offline queues, back navigation, role permissions) and verify every single capability survives in the new layout.
+- **Play Store & Platform Store Compliance (`isNativePlayApp()`):** Native Android/iOS builds intentionally hide external pricing tiers, Stripe checkout triggers, external store buttons, and SPEI payment instructions (`MiMembresia.jsx`, `MiMembresiaCivil.jsx`, `UpgradeModal.jsx`, `UserProfile.jsx`, `PerfilNutriologo.jsx`), showing read-only status and multiplatform notices instead. **Never expose external payment flows inside native mobile layouts.**
 - **Offline-First Integrity:** Never bypass `src/lib/supabase.js` helpers (`dbPeek`, `dbGet`, `dbGetFresh`, `updateQueryCache`, `invalidateCache`, `dbPost`/`dbPatch`/`dbDel`) or break Dexie persistence (`src/lib/offlineStore.js`).
 - **Build & Sync Discipline:** Every `src/` edit verified with `npm run build` (`0` errors) and `npx cap sync android` before commit; never touch `public/version.json` prematurely prior to Play Store release approval.

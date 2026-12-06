@@ -458,6 +458,7 @@ export default function Training({
   ultimoPeso = null,
   isSelfManaged = false,
   ciclo = null,
+  isActive = true,
 }) {
   // Semana actual (índice 0-based para leer de progreso)
   const wi = Math.max(0, semanaActualCiclo - 1);
@@ -496,8 +497,9 @@ export default function Training({
   const [confirmReopenSession, setConfirmReopenSession] = useState(false);
   const [finalizingSession, setFinalizingSession] = useState(false);
 
-  useBackButton(!!previewEx, () => setPreviewEx(null), 50);
-  useBackButton(showResumen, () => setShowResumen(false), 30);
+  useBackButton(isActive && !!previewEx, () => setPreviewEx(null), 50);
+  useBackButton(isActive && showResumen, () => setShowResumen(false), 30);
+  useBackButton(isActive && confirmReopenSession, () => setConfirmReopenSession(false), 40);
   const [unitPrefs, setUnitPrefs] = useState(() => {
     try {
       const saved = localStorage.getItem("flux_client_unit_prefs");

@@ -15,6 +15,7 @@ import {
   ChevronDown,
   Info,
 } from "lucide-react";
+import { useBackButton } from "../../lib/backButtonHandler";
 
 const fmtDate = (d) => {
   if (!d) return "";
@@ -55,6 +56,7 @@ export function BeforeAfterComparator({
   initialBeforeIdx,
   initialAfterIdx,
   onClose,
+  isActive = true,
 }) {
   // Sort photos chronologically if they have dates, but keep given order as fallback
   // Typically photos are passed newest-first or oldest-first
@@ -69,6 +71,8 @@ export function BeforeAfterComparator({
   const [fadeOpacity, setFadeOpacity] = useState(50);
   const [pickingSlot, setPickingSlot] = useState(null); // "before" | "after" | null
   const [exporting, setExporting] = useState(false);
+
+  useBackButton(isActive && Boolean(pickingSlot), () => setPickingSlot(null), 95);
 
   const containerRef = useRef(null);
   const isDraggingRef = useRef(false);

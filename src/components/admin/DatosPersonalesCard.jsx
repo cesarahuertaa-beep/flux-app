@@ -82,7 +82,7 @@ export default function DatosPersonalesCard({ form, setForm, loading, onSave, is
   }
 
   return (
-    <div className="bg-white px-4 pt-4 pb-4 md:p-6 rounded-none md:rounded-2xl shadow-none md:shadow-sm border-0 md:border border-[#E2E8F0] mb-0 md:mb-8">
+    <div className="bg-white px-4 pt-4 pb-4 md:p-6 rounded-none md:rounded-2xl shadow-none md:shadow-sm border-t md:border border-[#E2E8F0] mb-0">
       {/* Foto de perfil arriba */}
       <div className="flex flex-col items-center gap-1.5 mb-4">
         <PhotoUploadBox
@@ -139,7 +139,7 @@ export default function DatosPersonalesCard({ form, setForm, loading, onSave, is
             <input 
               type="tel" 
               value={form.telefono} 
-              onChange={e => setForm({...form, telefono: e.target.value})}
+              onChange={e => { const v = e.target.value; setForm((prev) => ({ ...prev, telefono: v })); }}
               onBlur={() => onSave(form)}
               className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all"
             />
@@ -164,7 +164,7 @@ export default function DatosPersonalesCard({ form, setForm, loading, onSave, is
             <input 
               type="date" 
               value={form.fecha_nacimiento} 
-              onChange={e => { setForm({...form, fecha_nacimiento: e.target.value}); onSave({...form, fecha_nacimiento: e.target.value}); }}
+              onChange={e => { const v = e.target.value; setForm((prev) => ({ ...prev, fecha_nacimiento: v })); onSave({ ...form, fecha_nacimiento: v }); }}
               className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all"
             />
           </div>
@@ -194,7 +194,7 @@ export default function DatosPersonalesCard({ form, setForm, loading, onSave, is
                 <input 
                   type="text" 
                   value={form.estado_provincia} 
-                  onChange={e => setForm({...form, estado_provincia: e.target.value})}
+                  onChange={e => { const v = e.target.value; setForm((prev) => ({ ...prev, estado_provincia: v })); }}
                   onBlur={() => onSave(form)}
                   placeholder="Provincia/Región"
                   className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all"

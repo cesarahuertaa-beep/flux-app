@@ -166,6 +166,7 @@ function TabIcon({ id, size = 15, className = "" }) {
 // ─── Componente Principal GestionEquipo ──────────────────────────────────────
 export function GestionEquipo({ setMsg, profileId, isSuperadmin, role }) {
   const myId = profileId || getProfileId();
+  const isEstudiante = role === "nutriologo_estudiante";
   const _peekRows = dbPeek("profiles?select=id,nombre,email,telefono,activo,role,nutriologo_id,especialidad,avatar_url&order=nombre.asc");
   const [equipo, setEquipo]         = useState(() =>
     Array.isArray(_peekRows)

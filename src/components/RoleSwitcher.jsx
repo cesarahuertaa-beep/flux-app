@@ -29,10 +29,13 @@ export default function RoleSwitcher({ currentRole, currentData, multiRoles, onC
   };
 
   return (
-    <div className="mb-4 md:mb-8 px-4 md:px-0">
-      <h3 className="text-sm font-bold text-[#0B1929] mb-4 flex items-center gap-2">
-        <RefreshCw size={16} className="text-[#6B7A8D]" /> Cambiar Perfil
-      </h3>
+    <div className="bg-white px-4 pt-4 pb-4 md:p-5 rounded-none md:rounded-2xl shadow-none md:shadow-sm border-t md:border border-[#E2E8F0]">
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <h3 className="text-sm font-bold text-[#0B1929] flex items-center gap-2">
+          <RefreshCw size={16} className="text-[var(--brand-primary)]" /> Cambiar Perfil
+        </h3>
+        <span className="text-[11px] font-mono text-[#6B7A8D]">{rolesToShow.length} perfiles</span>
+      </div>
       <div className="flex flex-col gap-2">
         {rolesToShow.map((r, i) => {
           const isCivilRole = r.role === 'cliente' && !r.data?.nutriologo_id;

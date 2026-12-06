@@ -257,6 +257,8 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
   );
   const [showIntakeForms, setShowIntakeForms] = useState(false);
 
+  useBackButton(showIntakeForms, () => setShowIntakeForms(false), 60);
+
   const loadData = async ({ silent = false, forceFresh = false } = {}) => {
     if (!silent && !hasLoadedRef.current) {
       setLoading(true);
@@ -732,6 +734,7 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
                     ultimoPeso={ultimoPeso}
                     isSelfManaged={cliente?.nutriologo_id === null || isAtletaMode || isEmbedded}
                     ciclo={cicloActivo}
+                    isActive={(!isEmbedded || isEmbeddedVisible) && tab === "deporte"}
                   />
                 </div>
               )}
@@ -754,7 +757,7 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
 
           {(tab === "progreso" || visitedTabs.has("progreso")) && (
             <div className={tab === "progreso" ? "flex-1 flex flex-col" : "hidden"}>
-              <Progreso cliente={cliente} isActive={tab === "progreso"} isSelfManaged={cliente?.nutriologo_id === null || isAtletaMode || isEmbedded} />
+              <Progreso cliente={cliente} isActive={(!isEmbedded || isEmbeddedVisible) && tab === "progreso"} isSelfManaged={cliente?.nutriologo_id === null || isAtletaMode || isEmbedded} />
             </div>
           )}
 

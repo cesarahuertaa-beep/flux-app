@@ -125,7 +125,7 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
   const comparatorRef = useRef(null);
   const touchStartXRef = useRef(null);
 
-  useBackButton(lightboxIndex !== null, () => setLightboxIndex(null), 100);
+  useBackButton(isActive && lightboxIndex !== null, () => setLightboxIndex(null), 100);
 
   const loadData = useCallback(async () => {
     if (!cliente?.id) return;
@@ -1669,6 +1669,7 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
                   initialBeforeIdx={comparatorBeforeIdx}
                   initialAfterIdx={comparatorAfterIdx}
                   onClose={() => setShowComparator(false)}
+                  isActive={isActive && showComparator}
                 />
               </div>
             )}

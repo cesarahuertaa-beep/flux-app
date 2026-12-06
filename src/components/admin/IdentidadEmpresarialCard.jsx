@@ -49,7 +49,7 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
   };
 
   const handleColorChange = (newColor) => {
-    setForm({ ...form, color_primario: newColor });
+    setForm((prev) => ({ ...prev, color_primario: newColor }));
     onSave({ ...form, color_primario: newColor });
   };
 
@@ -60,7 +60,7 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
   const currentLogo = tempLogoFile || form.logo_url;
 
   return (
-    <div className="bg-white px-4 pt-4 pb-4 md:p-6 rounded-none md:rounded-2xl shadow-none md:shadow-sm border-t md:border border-[#E2E8F0] mb-0 md:mb-8">
+    <div className="bg-white px-4 pt-4 pb-4 md:p-6 rounded-none md:rounded-2xl shadow-none md:shadow-sm border-t md:border border-[#E2E8F0] mb-0">
       {/* Logo de la marca arriba centrado */}
       <div className="flex flex-col items-center gap-1.5 mb-4">
         <PhotoUploadBox
@@ -87,7 +87,7 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
           <input 
             type="text" 
             value={form.nombre_marca} 
-            onChange={e => setForm({...form, nombre_marca: e.target.value})}
+            onChange={e => { const v = e.target.value; setForm((prev) => ({ ...prev, nombre_marca: v })); }}
             onBlur={() => onSave(form)}
             className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all"
             placeholder="Ej: NutriFit, FLUX Sport"
@@ -107,7 +107,7 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
           <input 
             type="text" 
             value={form.especialidad} 
-            onChange={e => setForm({...form, especialidad: e.target.value})}
+            onChange={e => { const v = e.target.value; setForm((prev) => ({ ...prev, especialidad: v })); }}
             onBlur={() => onSave(form)}
             className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all"
             placeholder="Ej: Nutrición Deportiva"
@@ -119,7 +119,7 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
             <input 
               type="text" 
               value={form.cedula} 
-              onChange={e => setForm({...form, cedula: e.target.value})}
+              onChange={e => { const v = e.target.value; setForm((prev) => ({ ...prev, cedula: v })); }}
               onBlur={() => onSave(form)}
               className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all"
               placeholder="Opcional"
@@ -131,7 +131,7 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
           <input 
             type="text" 
             value={form.ubicacion_texto} 
-            onChange={e => setForm({...form, ubicacion_texto: e.target.value})}
+            onChange={e => { const v = e.target.value; setForm((prev) => ({ ...prev, ubicacion_texto: v })); }}
             onBlur={() => onSave(form)}
             className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all"
             placeholder="Ej: CDMX, Polanco"
@@ -142,13 +142,14 @@ export default function IdentidadEmpresarialCard({ form, setForm, loading, onSav
           <input 
             type="url" 
             value={form.mapa_url} 
-            onChange={e => setForm({...form, mapa_url: e.target.value})}
+            onChange={e => { const v = e.target.value; setForm((prev) => ({ ...prev, mapa_url: v })); }}
             onBlur={() => onSave(form)}
             className="w-full min-w-0 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl px-4 py-2 text-[#0B1929] focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] focus:bg-white transition-all"
             placeholder="https://maps.app.goo.gl/..."
           />
         </div>
       </div>
+      {children}
       {isSaving && <div className="text-xs text-[#6B7A8D] flex items-center gap-1 mt-2 justify-end"><div className="animate-spin rounded-full h-3 w-3 border-b-2 border-[#6B7A8D]"></div> Guardando...</div>}
     </div>
   );

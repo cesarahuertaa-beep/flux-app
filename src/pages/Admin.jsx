@@ -1410,16 +1410,17 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
           <span>Tu suscripción vence pronto. Sube tu comprobante en "Mi Membresía" antes de 48 horas para evitar la suspensión.</span>
         </div>
       )}
-      {/* Toast Notification (solo para escritorio md:, desaparece automáticamente) */}
+      {/* Toast Notification (visible en móvil y escritorio, respeta áreas seguras) */}
       {msg && (
-        <div className="hidden md:block fixed top-5 left-1/2 -translate-x-1/2 z-[110] w-max max-w-lg animate-in slide-in-from-top-4 duration-200">
+        <div className="fixed top-[max(0.75rem,env(safe-area-inset-top))] md:top-5 left-1/2 -translate-x-1/2 z-[120] w-[calc(100vw-1.5rem)] md:w-max max-w-md md:max-w-lg animate-in slide-in-from-top-4 duration-200 pointer-events-auto">
           <div className="bg-white px-4 py-3 rounded-2xl shadow-xl border border-[#E2E8F0] flex items-center gap-3">
-            <span className="text-sm font-medium text-[#0B1929] break-words min-w-0">{msg}</span>
+            <span className="text-xs md:text-sm font-medium text-[#0B1929] break-words min-w-0 flex-1">{msg}</span>
             <button 
               type="button"
               onClick={() => setMsg("")} 
-              className="text-[#6B7A8D] hover:text-[#0B1929] p-1 rounded-lg hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
+              className="text-[#6B7A8D] hover:text-[#0B1929] p-1.5 rounded-lg hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
               title="Cerrar notificación"
+              aria-label="Cerrar notificación"
             >
               <X size={16} />
             </button>
