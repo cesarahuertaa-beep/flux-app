@@ -29,9 +29,7 @@ function TimerCard({ brandColor }) {
   const inputRef = useRef(null);
 
   useEffect(() => {
-    timerStore.setInTrainingView(true);
     return () => {
-      timerStore.setInTrainingView(false);
       if (touchStateRef.current.inertiaFrame) {
         cancelAnimationFrame(touchStateRef.current.inertiaFrame);
       }
@@ -443,6 +441,73 @@ function TimerCard({ brandColor }) {
   );
 }
 
+const WEEKDAY_CODES = ["DOM", "LUN", "MAR", "MIE", "JUE", "VIE", "SAB"];
+
+const resolveRoutineWeekdayCode = (nombre) => {
+  const raw = String(nombre || "").trim();
+  if (!raw) return "";
+  const firstWord = raw.split("|")[0].trim().split(" ")[0].toUpperCase();
+  const map = {
+    LUNES: "LUN",
+    MARTES: "MAR",
+    MIERCOLES: "MIE",
+    "MIÉRCOLES": "MIE",
+    JUEVES: "JUE",
+    VIERNES: "VIE",
+    SABADO: "SAB",
+    "SÁBADO": "SAB",
+    DOMINGO: "DOM",
+  };
+  return map[firstWord] || firstWord;
+};
+
+function StickyRestStrip() {
+  const [tState, setTState] = useState(() => timerStore.getState());
+
+  useEffect(() => timerStore.subscribe(setTState), []);
+
+  const { status, seconds } = tState;
+  if (status !== "RUNNING" && status !== "ALARMING") return null;
+
+  const isAlarm = status === "ALARMING";
+  const mins = String(Math.floor(seconds / 60)).padStart(2, "0");
+  const secs = String(seconds % 60).padStart(2, "0");
+
+  return (
+    <div
+      className={`lg:hidden mt-2 px-3 py-1.5 rounded-xl flex items-center justify-between gap-2 text-xs font-bold shadow-xs transition-colors ${
+        isAlarm
+          ? "bg-red-600 text-white animate-pulse"
+          : "bg-[#0B1929] text-white"
+      }`}
+    >
+      <div className="flex items-center gap-2 min-w-0">
+        <Timer size={14} className={isAlarm ? "text-white shrink-0" : "text-[var(--brand-primary)] shrink-0"} />
+        <span className="truncate">{isAlarm ? "¡Tiempo cumplido!" : "Descanso"}</span>
+        <span className="font-mono text-sm tracking-tight">{mins}:{secs}</span>
+      </div>
+      <div className="flex items-center gap-1.5 shrink-0">
+        {!isAlarm && (
+          <button
+            type="button"
+            onClick={() => timerStore.addSeconds(15)}
+            className="px-2 py-0.5 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-bold cursor-pointer"
+          >
+            +15s
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => timerStore.stopAndReset()}
+          className="px-2 py-0.5 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-bold cursor-pointer"
+        >
+          {isAlarm ? "Apagar" : "Parar"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function Training({
   rutinas,
   progreso,
@@ -462,6 +527,11 @@ export default function Training({
 }) {
   // Semana actual (índice 0-based para leer de progreso)
   const wi = Math.max(0, semanaActualCiclo - 1);
+
+  useEffect(() => {
+    timerStore.setInTrainingView(Boolean(isActive));
+    return () => timerStore.setInTrainingView(false);
+  }, [isActive]);
 
   const biblioMap = useMemo(() => {
     const raw = dbPeek("biblioteca_ejercicios?order=nombre.asc") || [];
@@ -488,7 +558,7 @@ export default function Training({
     return exObj.grupo_muscular || exObj.musculo || "General";
   }, [biblioMap]);
 
-  const [activeRutinaIdx, setActiveRutinaIdx] = useState(0);
+  const [rutinaPick, setRutinaPick] = useState({ sig: "", idx: null });
   const [expandedEx,      setExpandedEx]      = useState(0); // Primer ejercicio abierto por defecto
   const [supersetMode,    setSupersetMode]    = useState({}); // { [blockKey]: 'rondas' | 'detalle' }
   const [activeVariant,   setActiveVariant]   = useState({}); // { [exId]: 'original' | 'alt_0' }
@@ -529,6 +599,40 @@ export default function Training({
     const conEjercicios = rutinas.filter(r => (r.ejercicios || []).length > 0);
     return conEjercicios.length > 0 ? conEjercicios : rutinas;
   }, [rutinas]);
+
+  const planSig = `${wi}_${rutinasValidas.map((r) => r.id).join(",")}`;
+  const todayWeekCode = WEEKDAY_CODES[new Date().getDay()];
+  const recommendedRutinaIdx = useMemo(() => {
+    if (rutinasValidas.length === 0) return 0;
+    const statuses = rutinasValidas.map((r) => evaluateRoutineWeekStatus(r, wi, progreso, finalizedSessions).status);
+    const exactMatchIndices = rutinasValidas
+      .map((r, i) => (resolveRoutineWeekdayCode(r.nombre) === todayWeekCode ? i : -1))
+      .filter((i) => i >= 0);
+
+    const activeTodayIdx = exactMatchIndices.find((i) => statuses[i] !== "sealed" && statuses[i] !== "complete");
+    if (activeTodayIdx !== undefined) return activeTodayIdx;
+
+    const firstPartialIdx = statuses.findIndex((s) => s === "partial");
+    if (firstPartialIdx >= 0) return firstPartialIdx;
+
+    const firstPendingIdx = statuses.findIndex((s) => s === "pending");
+    if (firstPendingIdx >= 0) return firstPendingIdx;
+
+    if (exactMatchIndices.length > 0) return exactMatchIndices[0];
+    return 0;
+  }, [rutinasValidas, wi, progreso, finalizedSessions, todayWeekCode]);
+
+  const activeRutinaIdx =
+    rutinaPick.sig === planSig && rutinaPick.idx !== null && rutinaPick.idx < rutinasValidas.length
+      ? rutinaPick.idx
+      : recommendedRutinaIdx;
+
+  const lockActiveRutina = useCallback(
+    (idxToLock = activeRutinaIdx) => {
+      setRutinaPick((prev) => (prev.sig === planSig && prev.idx === idxToLock ? prev : { sig: planSig, idx: idxToLock }));
+    },
+    [planSig, activeRutinaIdx]
+  );
 
   if (!rutinasValidas || rutinasValidas.length === 0) {
     return (
@@ -830,56 +934,55 @@ export default function Training({
       </div>
 
       {/* ── Day tabs (las rutinas/días del cliente) ── */}
-      <div className="sticky top-0 z-30 bg-[#F7F9FC]/95 backdrop-blur-sm px-4 sm:px-6 md:px-8 py-2.5 mb-0 md:mb-2 border-b border-[#E2E8F0]/60 shrink-0">
-        <div className="flex gap-2 overflow-x-auto scroll-hide">
-          {rutinasValidas.map((r, i) => {
-            const isActive = safeActiveIdx === i;
-            
-            let shortTab = `Día ${i + 1}`;
-            if (r.nombre) {
-              const parts = String(r.nombre).split('|');
-              if (parts.length > 1) {
-                shortTab = parts[0];
-              } else if (/^d[íi]a\s*\d+/i.test(r.nombre.trim())) {
-                shortTab = r.nombre.trim();
-              } else {
-                const firstWord = String(r.nombre).trim().split(' ')[0].toUpperCase();
-                const dayMap = {
-                  "LUNES": "LUN", "MARTES": "MAR", "MIERCOLES": "MIE", "MIÉRCOLES": "MIE",
-                  "JUEVES": "JUE", "VIERNES": "VIE", "SABADO": "SAB", "SÁBADO": "SAB", "DOMINGO": "DOM"
-                };
-                shortTab = dayMap[firstWord] || (firstWord.length <= 4 ? firstWord : firstWord.substring(0, 3));
+      <div className="sticky top-0 z-30 bg-[#F7F9FC]/95 backdrop-blur-sm px-4 sm:px-6 md:px-8 py-2.5 border-b border-[#E2E8F0]/60 shrink-0">
+        <div className="max-w-6xl mx-auto">
+          <div className="flex gap-2 overflow-x-auto scroll-hide">
+            {rutinasValidas.map((r, i) => {
+              const isActive = safeActiveIdx === i;
+              
+              let shortTab = `Día ${i + 1}`;
+              if (r.nombre) {
+                const parts = String(r.nombre).split('|');
+                if (parts.length > 1) {
+                  shortTab = parts[0];
+                } else if (/^d[íi]a\s*\d+/i.test(r.nombre.trim())) {
+                  shortTab = r.nombre.trim();
+                } else {
+                  const resolved = resolveRoutineWeekdayCode(r.nombre);
+                  shortTab = resolved.length <= 4 ? resolved : resolved.substring(0, 3);
+                }
               }
-            }
 
-            const rStatus = evaluateRoutineWeekStatus(r, wi, progreso, finalizedSessions).status;
-            return (
-              <button
-                key={r.id || i}
-                onClick={() => { setActiveRutinaIdx(i); setExpandedEx(0); }}
-                className={`flex-1 min-w-[58px] py-2 px-3 rounded-lg text-xs font-semibold transition-all flex flex-col items-center justify-center shrink-0 ${
-                  isActive
-                    ? "bg-[var(--brand-primary)] text-white shadow-sm"
-                    : "bg-white text-[#6B7A8D] hover:bg-[#E8F1FB] border border-[#E2E8F0]"
-                }`}
-              >
-                <span className="uppercase inline-flex items-center gap-1">
-                  <span>{shortTab}</span>
-                  {(rStatus === "sealed" || rStatus === "complete") && (
-                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isActive ? "bg-emerald-300" : "bg-emerald-500"}`} />
-                  )}
-                  {rStatus === "partial" && (
-                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isActive ? "bg-amber-200" : "bg-amber-400"}`} />
-                  )}
-                </span>
-              </button>
-            );
-          })}
+              const rStatus = evaluateRoutineWeekStatus(r, wi, progreso, finalizedSessions).status;
+              return (
+                <button
+                  key={r.id || i}
+                  onClick={() => { setRutinaPick({ sig: planSig, idx: i }); setExpandedEx(0); }}
+                  className={`flex-1 min-w-[58px] h-[38px] px-3 rounded-xl text-xs font-bold transition-all flex flex-col items-center justify-center shrink-0 cursor-pointer ${
+                    isActive
+                      ? "bg-[var(--brand-primary)] text-white shadow-sm"
+                      : "bg-white text-[#6B7A8D] hover:bg-[#E8F1FB] border border-[#E2E8F0]"
+                  }`}
+                >
+                  <span className="uppercase inline-flex items-center gap-1">
+                    <span>{shortTab}</span>
+                    {(rStatus === "sealed" || rStatus === "complete") && (
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isActive ? "bg-emerald-300" : "bg-emerald-500"}`} />
+                    )}
+                    {rStatus === "partial" && (
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isActive ? "bg-amber-200" : "bg-amber-400"}`} />
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <StickyRestStrip />
         </div>
       </div>
 
       {/* ✨ Subtítulo del día activo ✨ */}
-      <div className="py-2.5 px-4 md:px-8 bg-[#F8FAFC] md:bg-transparent border-b md:border-b-0 border-[#E2E8F0] shrink-0 mb-0 md:mb-3">
+      <div className="lg:hidden py-2.5 px-4 md:px-8 bg-[#F8FAFC] md:bg-transparent border-b md:border-b-0 border-[#E2E8F0] shrink-0 mb-0 md:mb-3">
         <p className="text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase">
           {(() => {
             const nombre = rutinaActiva?.nombre;
@@ -891,91 +994,127 @@ export default function Training({
         </p>
       </div>
 
-      {/* ── Lista de ejercicios ── */}
-      <div className="px-0 md:px-8 flex-1 space-y-0 md:space-y-3 pb-28 md:pb-8 min-h-0">
+      {/* ── Lista de ejercicios y workspace dual ── */}
+      <div
+        className="px-0 md:px-8 lg:py-6 flex-1 pb-28 md:pb-10 min-h-0 max-w-6xl w-full mx-auto"
+        onFocusCapture={() => lockActiveRutina()}
+      >
+        {/* Bloque de builders compartidos + layout Móvil (< lg) y Split Escritorio (>= lg) */}
+        {(() => {
+          const renderProgressAndSeal = () => (
+            <div className="space-y-0 md:space-y-3">
+              {/* Barra de Progreso de la Sesión del Día */}
+              <div className="bg-white border-b md:border border-[#E2E8F0] shadow-none md:shadow-sm rounded-none md:rounded-xl px-4 py-3.5 flex flex-col gap-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-[#0B1929]">
+                    Progreso del Día: {completedSetsDay}/{totalSetsDay} series
+                    {faltaSetsDay > 0 && (
+                      <span className="text-[#6B7A8D] font-medium ml-1">
+                        ({faltaSetsDay} falta{faltaSetsDay === 1 ? "" : "s"})
+                      </span>
+                    )}
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {sessionPRs.length > 0 && (
+                      <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap">
+                        <Trophy size={11} className="text-amber-500" /> {sessionPRs.length} PR
+                      </span>
+                    )}
+                    <span
+                      className={`font-mono font-bold ${
+                        completionPct === 100 ? "text-emerald-600" : "text-[var(--brand-primary)]"
+                      }`}
+                    >
+                      {completionPct}%
+                    </span>
+                  </div>
+                </div>
+                <div className="w-full h-2 bg-[#F0F4FA] rounded-full overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-500 rounded-full ${
+                      completionPct === 100 ? "bg-emerald-500" : "bg-[var(--brand-primary)]"
+                    }`}
+                    style={{ width: `${completionPct}%` }}
+                  />
+                </div>
+              </div>
 
-        {/* Barra de Progreso de la Sesión del Día */}
-        <div className="bg-white border-b md:border border-[#E2E8F0] shadow-none md:shadow-sm rounded-none md:rounded-xl px-4 py-3.5 flex flex-col gap-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-[#0B1929]">
-              Progreso del Día: {completedSetsDay}/{totalSetsDay} series
-              {faltaSetsDay > 0 && (
-                <span className="text-[#6B7A8D] font-medium ml-1">
-                  ({faltaSetsDay} falta{faltaSetsDay === 1 ? "" : "s"})
-                </span>
+              {/* Aviso compacto de Sesión Sellada (bloqueo seguro contra ediciones accidentales) */}
+              {isSessionFinalized && !isLocked && (
+                <div className="bg-emerald-50/90 border-b md:border border-emerald-200 rounded-none md:rounded-xl px-3.5 py-2 flex items-center justify-between gap-2.5 flex-wrap">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Lock size={14} className="text-emerald-600 shrink-0" />
+                    <span className="text-xs font-bold text-emerald-900 truncate">
+                      Sesión sellada (Sem {semanaActualCiclo})
+                    </span>
+                    <span className="hidden xl:inline text-[11px] text-emerald-700">
+                      · Protegida
+                    </span>
+                  </div>
+                  {typeof onSetSessionFinalized === "function" && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmReopenSession(true)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-600 hover:text-white text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+                    >
+                      <Unlock size={11} />
+                      <span>Desbloquear</span>
+                    </button>
+                  )}
+                </div>
               )}
-            </span>
-            <div className="flex items-center gap-2">
-              {sessionPRs.length > 0 && (
-                <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full text-[11px] font-bold">
-                  <Trophy size={11} className="text-amber-500" /> {sessionPRs.length} PR
-                </span>
-              )}
-              <span
-                className={`font-mono font-bold ${
-                  completionPct === 100 ? "text-emerald-600" : "text-[var(--brand-primary)]"
-                }`}
-              >
-                {completionPct}%
-              </span>
             </div>
-          </div>
-          <div className="w-full h-2 bg-[#F0F4FA] rounded-full overflow-hidden">
-            <div
-              className={`h-full transition-all duration-500 rounded-full ${
-                completionPct === 100 ? "bg-emerald-500" : "bg-[var(--brand-primary)]"
-              }`}
-              style={{ width: `${completionPct}%` }}
-            />
-          </div>
-        </div>
+          );
 
-        {/* Aviso compacto de Sesión Sellada (bloqueo seguro contra ediciones accidentales) */}
-        {isSessionFinalized && !isLocked && (
-          <div className="bg-emerald-50/90 border-b md:border border-emerald-200 rounded-none md:rounded-xl px-3.5 py-2 flex items-center justify-between gap-2.5 flex-wrap">
-            <div className="flex items-center gap-2 min-w-0">
-              <Lock size={14} className="text-emerald-600 shrink-0" />
-              <span className="text-xs font-bold text-emerald-900 truncate">
-                Sesión sellada (Sem {semanaActualCiclo})
-              </span>
-              <span className="hidden sm:inline text-[11px] text-emerald-700">
-                · Marcas protegidas contra edición accidental
-              </span>
-            </div>
-            {typeof onSetSessionFinalized === "function" && (
-              <button
-                type="button"
-                onClick={() => setConfirmReopenSession(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-600 hover:text-white text-[11px] font-bold transition-colors cursor-pointer shrink-0"
-              >
-                <Unlock size={11} />
-                <span>Desbloquear</span>
-              </button>
-            )}
-          </div>
-        )}
+          const renderSummaryActionBtn = () => {
+            if (!(resolvedSetsDay > 0 || isSessionFinalized)) return null;
+            return (
+              <div className="pt-3 px-4 md:px-0">
+                <button
+                  onClick={() => setShowResumen(true)}
+                  className="w-full py-3.5 px-6 rounded-2xl font-bold text-sm text-white shadow-lg hover:opacity-95 transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+                  style={{
+                    background: isSessionFinalized
+                      ? "linear-gradient(135deg, #0B1929 0%, #1E293B 100%)"
+                      : allSetsResolved
+                      ? "linear-gradient(135deg, #10B981 0%, #059669 100%)"
+                      : "var(--brand-primary)",
+                  }}
+                >
+                  {isSessionFinalized ? <CheckCircle2 size={18} className="text-emerald-400" /> : <Trophy size={18} />}
+                  <span>
+                    {isSessionFinalized
+                      ? "Sesión Finalizada • Ver Resumen y Récords"
+                      : completionPct === 100
+                      ? "¡Entrenamiento al 100%! Finalizar y Ver Resumen"
+                      : allSetsResolved
+                      ? `Día listo (${completedSetsDay}/${totalSetsDay}) • Finalizar y Sellar`
+                      : "Ver Resumen de Sesión y Récords (PR)"}
+                  </span>
+                </button>
+              </div>
+            );
+          };
 
-        {/* Cronómetro inline, justo antes del primer ejercicio (igual que Figma) */}
-        <TimerCard brandColor="var(--brand-primary)" />
+          return (
+            <div className="space-y-0 md:space-y-3 lg:space-y-0">
+              <div className="lg:hidden space-y-0 md:space-y-3">
+                {renderProgressAndSeal()}
+                <TimerCard brandColor="var(--brand-primary)" />
+              </div>
 
-        {ejercicios.length === 0 ? (
-          <div className="bg-white border-b md:border border-[#E2E8F0] rounded-none md:rounded-xl p-6 text-center">
-            <p className="text-sm text-[#6B7A8D] italic">No hay ejercicios registrados para este día.</p>
-          </div>
-        ) : (
-          <div className="bg-white md:bg-transparent rounded-none md:rounded-xl border-b md:border-b-0 border-[#E2E8F0] divide-y divide-[#E2E8F0] md:divide-y-0 md:space-y-3">
-            {(() => {
-              const exerciseBlocks = groupExercisesIntoBlocks(ejercicios);
+              {(() => {
+                const exerciseBlocks = groupExercisesIntoBlocks(ejercicios);
 
-              const triggerRestTimer = (sec) => {
-                const n = parseInt(sec, 10);
-                if (!n || n <= 0) return;
-                timerStore.stopAndReset();
-                timerStore.setSeconds(n, true);
-                timerStore.start();
-              };
+                const triggerRestTimer = (sec) => {
+                  const n = parseInt(sec, 10);
+                  if (!n || n <= 0) return;
+                  timerStore.stopAndReset();
+                  timerStore.setSeconds(n, true);
+                  timerStore.start();
+                };
 
-              const renderDiscreteRestBtn = (restSec, titleHint = "") => {
+                const renderDiscreteRestBtn = (restSec, titleHint = "") => {
                 const n = restSec ? parseInt(restSec, 10) : 0;
                 const lbl = n > 0 ? formatRestLabel(n) : "";
                 if (!lbl) return null;
@@ -1655,7 +1794,7 @@ export default function Training({
                         </div>
                       </div>
                       {exPR.isPR && (
-                        <span className="inline-flex items-center gap-1 text-[11px] bg-amber-50 text-amber-700 px-2.5 py-0.5 rounded-full font-bold border border-amber-200 shadow-sm">
+                        <span className="inline-flex items-center gap-1 text-[11px] bg-amber-50 text-amber-700 px-2.5 py-0.5 rounded-full font-bold border border-amber-200 shadow-sm whitespace-nowrap shrink-0">
                           <Trophy size={12} className="text-amber-500" /> Nuevo PR
                         </span>
                       )}
@@ -1675,158 +1814,382 @@ export default function Training({
                 );
               };
 
-              return exerciseBlocks.map((block, bIdx) => {
-                if (block.type === "superset") {
-                  const blockKey = `${rutinaActiva?.id || "rut"}_${block.groupCode}_${bIdx}`;
-                  const isBlockExpanded = block.items.some((it) => expandedEx === it.index);
-                  const mode = supersetMode[blockKey] || "rondas";
+                const desktopExIdx =
+                  expandedEx !== null && expandedEx >= 0 && expandedEx < ejercicios.length ? expandedEx : 0;
+                const desktopSelectedBlock =
+                  exerciseBlocks.find((b) => b.items.some((it) => it.index === desktopExIdx)) || exerciseBlocks[0];
+                const desktopBlockIndex = exerciseBlocks.indexOf(desktopSelectedBlock);
 
-                  return (
-                    <div
-                      key={`block-${block.groupCode}-${bIdx}`}
-                      className="bg-white rounded-none md:rounded-2xl border-y md:border border-[var(--brand-primary)]/40 border-l-4 border-l-[var(--brand-primary)] overflow-hidden md:shadow-xs"
-                    >
-                      {/* Cabecera única de Biserie / Triserie */}
-                      <div className="px-4 md:px-5 py-2.5 bg-[var(--brand-secondary)]/75 border-b border-[var(--brand-primary)]/20 flex items-center justify-between gap-2 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() => setExpandedEx(isBlockExpanded ? null : block.items[0].index)}
-                          className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer focus:outline-none"
-                        >
-                          <Link2 size={14} className="text-[var(--brand-primary)] shrink-0" />
-                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--brand-primary)]">
-                            {block.blockTitle}
-                          </span>
-                          <span className="text-[11px] text-[#475569] font-medium hidden sm:inline">
-                            · Alterna serie por serie ({block.blockCodesJoined})
-                          </span>
-                        </button>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          {isBlockExpanded && (
-                            <div className="inline-flex items-center p-0.5 bg-white/90 rounded-lg border border-[var(--brand-primary)]/25">
-                              <button
-                                type="button"
-                                onClick={() => setSupersetMode((prev) => ({ ...prev, [blockKey]: "rondas" }))}
-                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer focus:outline-none ${
-                                  mode === "rondas"
-                                    ? "bg-[var(--brand-primary)] text-white"
-                                    : "text-[#475569] hover:text-[var(--brand-primary)]"
-                                }`}
-                              >
-                                Rondas
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setSupersetMode((prev) => ({ ...prev, [blockKey]: "detalle" }))}
-                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer focus:outline-none ${
-                                  mode === "detalle"
-                                    ? "bg-[var(--brand-primary)] text-white"
-                                    : "text-[#475569] hover:text-[var(--brand-primary)]"
-                                }`}
-                              >
-                                Detalle
-                              </button>
-                            </div>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setExpandedEx(isBlockExpanded ? null : block.items[0].index)}
-                            className="p-1 rounded-md text-[#64748B] hover:text-[var(--brand-primary)] cursor-pointer focus:outline-none"
-                            aria-label={isBlockExpanded ? "Colapsar bloque" : "Expandir bloque"}
-                          >
-                            <ChevronDown size={16} className={`transition-transform ${isBlockExpanded ? "rotate-180" : ""}`} />
-                          </button>
-                        </div>
+                const mobileAccordions = (
+                  <div className="lg:hidden">
+                    {ejercicios.length === 0 ? (
+                      <div className="bg-white border-b md:border border-[#E2E8F0] rounded-none md:rounded-xl p-6 text-center">
+                        <p className="text-sm text-[#6B7A8D] italic">No hay ejercicios registrados para este día.</p>
                       </div>
+                    ) : (
+                      <div className="bg-white md:bg-transparent rounded-none md:rounded-xl border-b md:border-b-0 border-[#E2E8F0] divide-y divide-[#E2E8F0] md:divide-y-0 md:space-y-3">
+                        {exerciseBlocks.map((block, bIdx) => {
+                          if (block.type === "superset") {
+                            const blockKey = `${rutinaActiva?.id || "rut"}_${block.groupCode}_${bIdx}`;
+                            const isBlockExpanded = block.items.some((it) => expandedEx === it.index);
+                            const mode = supersetMode[blockKey] || "rondas";
 
-                      {!isBlockExpanded ? (
-                        <div className="divide-y divide-[#E2E8F0]">
-                          {block.items.map((it) =>
-                            renderAccordionExerciseRow({
-                              ex: it.ex,
-                              index: it.index,
-                              codeLabel: it.meta.codeLabel,
-                              isSupersetMember: true,
-                              allowExpand: false,
-                            })
-                          )}
-                        </div>
-                      ) : mode === "rondas" ? (
-                        renderSupersetRoundsView(block, blockKey)
-                      ) : (
-                        <div className="divide-y divide-[#E2E8F0]">
-                          {block.items.map((it) =>
-                            renderAccordionExerciseRow({
-                              ex: it.ex,
-                              index: it.index,
-                              codeLabel: it.meta.codeLabel,
-                              isSupersetMember: true,
-                              allowExpand: true,
-                            })
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                }
+                            return (
+                              <div
+                                key={`block-${block.groupCode}-${bIdx}`}
+                                className="bg-white rounded-none md:rounded-2xl border-y md:border border-[var(--brand-primary)]/40 border-l-4 border-l-[var(--brand-primary)] overflow-hidden md:shadow-xs"
+                              >
+                                <div className="px-4 md:px-5 py-2.5 bg-[var(--brand-secondary)]/75 border-b border-[var(--brand-primary)]/20 flex items-center justify-between gap-2 flex-wrap">
+                                  <button
+                                    type="button"
+                                    onClick={() => setExpandedEx(isBlockExpanded ? null : block.items[0].index)}
+                                    className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer focus:outline-none"
+                                  >
+                                    <Link2 size={14} className="text-[var(--brand-primary)] shrink-0" />
+                                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--brand-primary)]">
+                                      {block.blockTitle}
+                                    </span>
+                                    <span className="text-[11px] text-[#475569] font-medium hidden sm:inline">
+                                      · Alterna serie por serie ({block.blockCodesJoined})
+                                    </span>
+                                  </button>
 
-                // Ejercicio individual (fuera de biserie)
-                const singleItem = block.items[0];
-                const ex = singleItem.ex;
-                const i = singleItem.index;
-                const isExpanded = expandedEx === i;
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    {isBlockExpanded && (
+                                      <div className="inline-flex items-center p-0.5 bg-white/90 rounded-lg border border-[var(--brand-primary)]/25">
+                                        <button
+                                          type="button"
+                                          onClick={() => setSupersetMode((prev) => ({ ...prev, [blockKey]: "rondas" }))}
+                                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer focus:outline-none ${
+                                            mode === "rondas"
+                                              ? "bg-[var(--brand-primary)] text-white"
+                                              : "text-[#475569] hover:text-[var(--brand-primary)]"
+                                          }`}
+                                        >
+                                          Rondas
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setSupersetMode((prev) => ({ ...prev, [blockKey]: "detalle" }))}
+                                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer focus:outline-none ${
+                                            mode === "detalle"
+                                              ? "bg-[var(--brand-primary)] text-white"
+                                              : "text-[#475569] hover:text-[var(--brand-primary)]"
+                                          }`}
+                                        >
+                                          Detalle
+                                        </button>
+                                      </div>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => setExpandedEx(isBlockExpanded ? null : block.items[0].index)}
+                                      className="p-1 rounded-md text-[#64748B] hover:text-[var(--brand-primary)] cursor-pointer focus:outline-none"
+                                      aria-label={isBlockExpanded ? "Colapsar bloque" : "Expandir bloque"}
+                                    >
+                                      <ChevronDown size={16} className={`transition-transform ${isBlockExpanded ? "rotate-180" : ""}`} />
+                                    </button>
+                                  </div>
+                                </div>
 
-                return (
-                  <div
-                    key={ex.id || i}
-                    className={`bg-white rounded-none md:rounded-xl border-0 md:border overflow-hidden transition-all ${
-                      isExpanded
-                        ? "bg-white md:border-[var(--brand-primary)] md:shadow-sm"
-                        : "bg-white md:border-[#E2E8F0]"
-                    }`}
-                  >
-                    {renderAccordionExerciseRow({
-                      ex,
-                      index: i,
-                      codeLabel: String(i + 1),
-                      isSupersetMember: false,
-                      allowExpand: true,
-                    })}
+                                {!isBlockExpanded ? (
+                                  <div className="divide-y divide-[#E2E8F0]">
+                                    {block.items.map((it) =>
+                                      renderAccordionExerciseRow({
+                                        ex: it.ex,
+                                        index: it.index,
+                                        codeLabel: it.meta.codeLabel,
+                                        isSupersetMember: true,
+                                        allowExpand: false,
+                                      })
+                                    )}
+                                  </div>
+                                ) : mode === "rondas" ? (
+                                  renderSupersetRoundsView(block, blockKey)
+                                ) : (
+                                  <div className="divide-y divide-[#E2E8F0]">
+                                    {block.items.map((it) =>
+                                      renderAccordionExerciseRow({
+                                        ex: it.ex,
+                                        index: it.index,
+                                        codeLabel: it.meta.codeLabel,
+                                        isSupersetMember: true,
+                                        allowExpand: true,
+                                      })
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          }
+
+                          const singleItem = block.items[0];
+                          const ex = singleItem.ex;
+                          const i = singleItem.index;
+                          const isExpanded = expandedEx === i;
+
+                          return (
+                            <div
+                              key={ex.id || i}
+                              className={`bg-white rounded-none md:rounded-xl border-0 md:border overflow-hidden transition-all ${
+                                isExpanded
+                                  ? "bg-white md:border-[var(--brand-primary)] md:shadow-sm"
+                                  : "bg-white md:border-[#E2E8F0]"
+                              }`}
+                            >
+                              {renderAccordionExerciseRow({
+                                ex,
+                                index: i,
+                                codeLabel: String(i + 1),
+                                isSupersetMember: false,
+                                allowExpand: true,
+                              })}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {renderSummaryActionBtn()}
                   </div>
                 );
-              });
-            })()}
-          </div>
-      )}
 
-        {/* Botón para abrir Resumen y Finalizar Entrenamiento */}
-        {(resolvedSetsDay > 0 || isSessionFinalized) && (
-          <div className="pt-3 px-4 md:px-0">
-            <button
-              onClick={() => setShowResumen(true)}
-              className="w-full py-3.5 px-6 rounded-2xl font-bold text-sm text-white shadow-lg hover:opacity-95 transition-all flex items-center justify-center gap-2.5 cursor-pointer"
-              style={{
-                background: isSessionFinalized
-                  ? "linear-gradient(135deg, #0B1929 0%, #1E293B 100%)"
-                  : allSetsResolved
-                  ? "linear-gradient(135deg, #10B981 0%, #059669 100%)"
-                  : "var(--brand-primary)",
-              }}
-            >
-              {isSessionFinalized ? <CheckCircle2 size={18} className="text-emerald-400" /> : <Trophy size={18} />}
-              <span>
-                {isSessionFinalized
-                  ? "Sesión Finalizada • Ver Resumen y Récords"
-                  : completionPct === 100
-                  ? "¡Entrenamiento al 100%! Finalizar y Ver Resumen"
-                  : allSetsResolved
-                  ? `Día listo (${completedSetsDay}/${totalSetsDay}) • Finalizar y Sellar`
-                  : "Ver Resumen de Sesión y Récords (PR)"}
-              </span>
-            </button>
-          </div>
-        )}
+                const desktopSplitView = (
+                  <div className="hidden lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+                    {/* Panel Izquierdo (5 cols): Progreso + Timer Fijo + Lista de Ejercicios */}
+                    <div className="col-span-5 space-y-3">
+                      {renderProgressAndSeal()}
+                      <TimerCard brandColor="var(--brand-primary)" />
+
+                      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm overflow-hidden">
+                        <div className="px-4 py-3 border-b border-[#F0F4FA] bg-[#F8FAFC] flex items-center justify-between">
+                          <p className="text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase font-semibold truncate">
+                            {(() => {
+                              const nombre = rutinaActiva?.nombre;
+                              if (!nombre) return `Rutina — Semana ${semanaActualCiclo}`;
+                              const parts = String(nombre).split('|');
+                              const title = parts.length > 1 ? parts.slice(1).join('|') : parts[0];
+                              return `${title} — S${semanaActualCiclo}`;
+                            })()}
+                          </p>
+                          <span className="text-[11px] font-mono text-[#6B7A8D] shrink-0">{ejercicios.length} ej.</span>
+                        </div>
+
+                        {ejercicios.length === 0 ? (
+                          <p className="text-sm text-[#6B7A8D] italic p-6 text-center">No hay ejercicios registrados para este día.</p>
+                        ) : (
+                          <div className="divide-y divide-[#F0F4FA]">
+                            {exerciseBlocks.map((block, bIdx) => {
+                              if (block.type === "superset") {
+                                const isSelBlock = block.items.some((it) => desktopExIdx === it.index);
+                                return (
+                                  <div
+                                    key={`desk-block-${block.groupCode}-${bIdx}`}
+                                    className={`${isSelBlock ? "bg-[#F0F7FF]/70 border-l-4 border-l-[var(--brand-primary)]" : "hover:bg-[#F8FAFC]"}`}
+                                  >
+                                    <div className="px-4 pt-2.5 pb-1 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[var(--brand-primary)]">
+                                      <Link2 size={12} />
+                                      <span>{block.blockTitle}</span>
+                                      <span className="text-[#6B7A8D] font-normal">({block.blockCodesJoined})</span>
+                                    </div>
+                                    {block.items.map((it) => {
+                                      const { obj: activeObj, variantId: activeVarId } = getVariantObj(it.ex);
+                                      const exPR = getExercisePRData(it.ex, activeVarId, activeObj);
+                                      const isSaved = ["original", "alt_0", "alt_1"].some((vid) => progreso[`${it.ex.id}-${wi}-0-reps-${vid}`] !== undefined);
+                                      const isSelectedItem = desktopExIdx === it.index;
+                                      return (
+                                        <button
+                                          key={it.ex.id || it.index}
+                                          type="button"
+                                          onClick={() => setExpandedEx(it.index)}
+                                          className="w-full px-4 py-2.5 flex items-center gap-2.5 text-left cursor-pointer"
+                                        >
+                                          <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-mono font-bold shrink-0 ${
+                                            isSelectedItem ? "bg-[var(--brand-primary)] text-white" : "bg-[var(--brand-secondary)] text-[var(--brand-primary)]"
+                                          }`}>
+                                            {it.meta.codeLabel}
+                                          </span>
+                                          <div className="min-w-0 flex-1">
+                                            <p className={`text-xs font-semibold truncate ${isSelectedItem ? "text-[var(--brand-primary)]" : "text-[#0B1929]"}`}>
+                                              {activeObj.nombre}
+                                            </p>
+                                            <p className="text-[10px] text-[#6B7A8D] truncate">
+                                              {GRUPO_LABELS[normalizeMuscleGroup(resolveCanonicalGroup(activeObj))] || resolveCanonicalGroup(activeObj) || "General"}
+                                            </p>
+                                          </div>
+                                          {exPR.isPR && (
+                                            <span className="inline-flex items-center gap-0.5 text-[10px] bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full font-bold border border-amber-200 whitespace-nowrap shrink-0">
+                                              <Trophy size={10} className="text-amber-500" /> Nuevo PR
+                                            </span>
+                                          )}
+                                          {isSaved && <Check size={14} className="text-emerald-600 shrink-0" />}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                );
+                              }
+
+                              const singleItem = block.items[0];
+                              const ex = singleItem.ex;
+                              const i = singleItem.index;
+                              const { obj: activeObj, variantId: activeVarId } = getVariantObj(ex);
+                              const exPR = getExercisePRData(ex, activeVarId, activeObj);
+                              const restSeg = activeObj?.descanso_seg ?? ex.descanso_seg;
+                              const restLabel = restSeg && parseInt(restSeg, 10) > 0 ? formatRestLabel(restSeg) : "";
+                              const isSaved = ["original", "alt_0", "alt_1"].some((vid) => progreso[`${ex.id}-${wi}-0-reps-${vid}`] !== undefined);
+                              const isSel = desktopExIdx === i;
+
+                              return (
+                                <button
+                                  key={ex.id || i}
+                                  type="button"
+                                  onClick={() => setExpandedEx(i)}
+                                  className={`w-full px-4 py-3 flex items-center gap-3 text-left transition-colors cursor-pointer ${
+                                    isSel
+                                      ? "bg-[#F0F7FF]/85 border-l-4 border-l-[var(--brand-primary)]"
+                                      : "hover:bg-[#F8FAFC]"
+                                  }`}
+                                >
+                                  <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-mono font-bold shrink-0 ${
+                                    isSel ? "bg-[var(--brand-primary)] text-white" : "bg-[#E8F1FB] text-[var(--brand-primary)]"
+                                  }`}>
+                                    {i + 1}
+                                  </span>
+                                  <div className="min-w-0 flex-1">
+                                    <p className={`text-sm font-semibold truncate ${isSel ? "text-[var(--brand-primary)]" : "text-[#0B1929]"}`}>
+                                      {activeObj.nombre}
+                                    </p>
+                                    <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[#6B7A8D]">
+                                      <span>{GRUPO_LABELS[normalizeMuscleGroup(resolveCanonicalGroup(activeObj))] || resolveCanonicalGroup(activeObj) || "General"}</span>
+                                      {restLabel && <span>· {restLabel}</span>}
+                                    </div>
+                                  </div>
+                                  {exPR.isPR && (
+                                    <span className="inline-flex items-center gap-1 text-[10px] bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full font-bold border border-amber-200 whitespace-nowrap shrink-0">
+                                      <Trophy size={10} className="text-amber-500" /> Nuevo PR
+                                    </span>
+                                  )}
+                                  {isSaved && <Check size={15} className="text-emerald-600 shrink-0" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {renderSummaryActionBtn()}
+                    </div>
+
+                    {/* Panel Derecho (7 cols): Tarjeta compacta de 4 columnas + Gráfica 1RM */}
+                    <div className="col-span-7 sticky top-20">
+                      {!desktopSelectedBlock || ejercicios.length === 0 ? (
+                        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-10 text-center text-sm text-[#6B7A8D]">
+                          Selecciona un ejercicio de la lista para registrar tus series.
+                        </div>
+                      ) : desktopSelectedBlock.type === "superset" ? (() => {
+                        const blockKey = `${rutinaActiva?.id || "rut"}_${desktopSelectedBlock.groupCode}_${desktopBlockIndex}`;
+                        const mode = supersetMode[blockKey] || "rondas";
+                        return (
+                          <div className="bg-white rounded-2xl border border-[var(--brand-primary)]/40 border-l-4 border-l-[var(--brand-primary)] shadow-sm overflow-hidden max-w-2xl">
+                            <div className="px-5 py-3 bg-[var(--brand-secondary)]/75 border-b border-[var(--brand-primary)]/20 flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Link2 size={15} className="text-[var(--brand-primary)] shrink-0" />
+                                <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--brand-primary)]">
+                                  {desktopSelectedBlock.blockTitle}
+                                </span>
+                                <span className="text-xs text-[#475569] font-medium">
+                                  · {desktopSelectedBlock.blockCodesJoined}
+                                </span>
+                              </div>
+                              <div className="inline-flex items-center p-0.5 bg-white/90 rounded-lg border border-[var(--brand-primary)]/25 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => setSupersetMode((prev) => ({ ...prev, [blockKey]: "rondas" }))}
+                                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                                    mode === "rondas"
+                                      ? "bg-[var(--brand-primary)] text-white"
+                                      : "text-[#475569] hover:text-[var(--brand-primary)]"
+                                  }`}
+                                >
+                                  Rondas
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setSupersetMode((prev) => ({ ...prev, [blockKey]: "detalle" }))}
+                                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                                    mode === "detalle"
+                                      ? "bg-[var(--brand-primary)] text-white"
+                                      : "text-[#475569] hover:text-[var(--brand-primary)]"
+                                  }`}
+                                >
+                                  Detalle
+                                </button>
+                              </div>
+                            </div>
+
+                            {mode === "rondas" ? (
+                              renderSupersetRoundsView(desktopSelectedBlock, blockKey)
+                            ) : (
+                              <div className="divide-y divide-[#E2E8F0]">
+                                {desktopSelectedBlock.items.map((it) =>
+                                  renderAccordionExerciseRow({
+                                    ex: it.ex,
+                                    index: it.index,
+                                    codeLabel: it.meta.codeLabel,
+                                    isSupersetMember: true,
+                                    allowExpand: true,
+                                  })
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })() : (() => {
+                        const singleItem = desktopSelectedBlock.items[0];
+                        const ex = singleItem.ex;
+                        const i = singleItem.index;
+                        const { obj: activeObj, variantId: activeVarId } = getVariantObj(ex);
+                        const exPR = getExercisePRData(ex, activeVarId, activeObj);
+                        return (
+                          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm overflow-hidden max-w-2xl">
+                            <div className="px-5 py-4 flex items-center justify-between gap-3 bg-white">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-9 h-9 rounded-xl bg-[#E8F1FB] flex items-center justify-center shrink-0">
+                                  <span className="text-xs font-mono font-bold text-[var(--brand-primary)]">{i + 1}</span>
+                                </div>
+                                <div className="min-w-0">
+                                  <h2 className="text-base font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
+                                    {activeObj.nombre}
+                                  </h2>
+                                  <p className="text-xs text-[#6B7A8D]">
+                                    {GRUPO_LABELS[normalizeMuscleGroup(resolveCanonicalGroup(activeObj))] || resolveCanonicalGroup(activeObj) || "General"}
+                                  </p>
+                                </div>
+                              </div>
+                              {exPR.isPR && (
+                                <span className="inline-flex items-center gap-1 text-[11px] bg-amber-50 text-amber-700 px-2.5 py-0.5 rounded-full font-bold border border-amber-200 whitespace-nowrap shrink-0">
+                                  <Trophy size={12} className="text-amber-500" /> Nuevo PR
+                                </span>
+                              )}
+                            </div>
+                            {renderSingleExerciseDetails(ex, i)}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  </div>
+                );
+
+                return (
+                  <>
+                    {mobileAccordions}
+                    {desktopSplitView}
+                  </>
+                );
+              })()}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Modal de Recompensa al Terminar de Entrenar */}
