@@ -1,53 +1,9 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useMemo } from "react";
 import { Footprints, Flame, MapPin, Clock, Trophy, Smartphone, Check, Lock, Activity, TrendingUp } from "lucide-react";
-import { normalizeSexo } from "../../lib/bodyComposition";
-import {
-  DEFAULT_STEP_GOAL,
-  STEP_LEVELS,
-  normalizeStepGoal,
-  getStepsPlatform,
-  isNativeStepsAvailable,
-  nativeStepsSupported,
-  nativeStepsPermission,
-  nativeStepsPermissionBlocked,
-  openNativeAppSettings,
-  requestNativeStepsPermission,
-  startNativeSteps,
-  nativeLiveStepsSupported,
-  startNativeLiveSteps,
-  stopNativeLiveSteps,
-  refreshNativeSteps,
-  setNativeStepsOwner,
-  mergeNativeCloudHistory,
-  getNativeHistory,
-  getNativeEstimatedDays,
-  fetchCloudSteps,
-  syncStepsToCloud,
-  mergeStepHistories,
-  computeStepMetrics,
-  classifySteps,
-  averageSteps,
-  computeStreak,
-  toDateKey,
-  fromDateKey,
-  addDays,
-} from "../../lib/steps";
+import { STEP_LEVELS, toDateKey, fromDateKey, addDays } from "../../lib/steps";
+import { useStepsTracker } from "../../lib/useStepsTracker";
 
-const DAY_LABELS = ["DOM", "LUN", "MAR", "MIE", "JUE", "VIE", "SAB"];
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString("es-MX");
-
-const sameMap = (a, b) => {
-  const ka = Object.keys(a || {});
-  const kb = Object.keys(b || {});
-  if (ka.length !== kb.length) return false;
-  return ka.every((k) => (a || {})[k] === (b || {})[k]);
-};
-
-/** Conserva la referencia previa si el contenido no cambió, para evitar redibujados y resincronizaciones. */
-const nextSnapshot = (prev, ownerId, days, est = {}) =>
-  prev && prev.ownerId === ownerId && sameMap(prev.days, days) && sameMap(prev.est, est)
-    ? prev
-    : { ownerId, days, est };
 
 function StepRing({ steps, goal }) {
   const size = 188;
@@ -110,287 +66,45 @@ export default function Pasos({
   sexoFallback = null,
   metaPasos = null,
   isSelfManaged = false,
+  embedded = false,
 }) {
-  const clienteId = cliente?.id;
-  const platform = useMemo(() => getStepsPlatform(), []);
-  const native = isNativeStepsAvailable();
-  const [supported, setSupported] = useState(() => (native ? nativeStepsSupported() : false));
-  const [permission, setPermission] = useState(() => (native ? nativeStepsPermission() : false));
-  const [permissionBlocked, setPermissionBlocked] = useState(() => (native ? nativeStepsPermissionBlocked() : false));
-  const [nativeSnapshot, setNativeSnapshot] = useState(() => {
-    if (!native || !clienteId) return { ownerId: null, days: {}, est: {} };
-    setNativeStepsOwner(clienteId);
-    return { ownerId: clienteId, days: getNativeHistory(), est: getNativeEstimatedDays() };
+  const {
+    native,
+    platform,
+    supported,
+    permission,
+    permissionBlocked,
+    requesting,
+    handleRequestPermission,
+    history,
+    todayKey,
+    todaySteps,
+    goal,
+    specialistGoal,
+    hasSpecialist,
+    metrics,
+    week,
+    hasEstimatedInWeek,
+    weekMax,
+    avg7,
+    daysWithData,
+    avgLevel,
+    streak,
+    daysHitGoal,
+    bestDay,
+    hasAnyData,
+    showTracking,
+  } = useStepsTracker({
+    cliente,
+    isActive,
+    pollActive: isActive,
+    autoRequestPermission: true,
+    ultimoPeso,
+    ultimaEstatura,
+    sexoFallback,
+    metaPasos,
+    isSelfManaged,
   });
-  const [cloudSnapshot, setCloudSnapshot] = useState({ ownerId: null, days: {} });
-  const [requesting, setRequesting] = useState(false);
-  const [todayKey, setTodayKey] = useState(() => toDateKey());
-  const pollRef = useRef(null);
-  const autoRequestedRef = useRef(false);
-
-  const nativeHistory = useMemo(
-    () => (clienteId && nativeSnapshot.ownerId === clienteId ? nativeSnapshot.days : {}),
-    [clienteId, nativeSnapshot]
-  );
-  const estimatedDays = useMemo(
-    () => (clienteId && nativeSnapshot.ownerId === clienteId ? nativeSnapshot.est : {}),
-    [clienteId, nativeSnapshot]
-  );
-  const cloudHistory = useMemo(
-    () => (clienteId && cloudSnapshot.ownerId === clienteId ? cloudSnapshot.days : {}),
-    [clienteId, cloudSnapshot]
-  );
-
-  const effectiveSelfManaged = Boolean(
-    isSelfManaged ||
-      !cliente?.nutriologo_id ||
-      cliente?.objetivo === "Mi entrenamiento personal" ||
-      (cliente?.auth_id && cliente?.nutriologo_id && String(cliente.auth_id) === String(cliente.nutriologo_id))
-  );
-  const hasSpecialist = Boolean(cliente?.nutriologo_id) && !effectiveSelfManaged;
-  const specialistGoal = normalizeStepGoal(metaPasos);
-  const goal = specialistGoal || DEFAULT_STEP_GOAL;
-
-  const history = useMemo(() => mergeStepHistories(cloudHistory, nativeHistory), [cloudHistory, nativeHistory]);
-
-  // Detectar cambio de día al cruzar medianoche mientras la pestaña permanece abierta
-  useEffect(() => {
-    const checkDate = () => {
-      const next = toDateKey();
-      setTodayKey((prev) => (prev === next ? prev : next));
-    };
-    checkDate();
-    const timer = setInterval(checkDate, 30000);
-    const onVis = () => {
-      if (document.visibilityState === "visible") checkDate();
-    };
-    window.addEventListener("focus", checkDate);
-    window.addEventListener("visibilitychange", onVis);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener("focus", checkDate);
-      window.removeEventListener("visibilitychange", onVis);
-    };
-  }, []);
-
-  // Historial en la nube (120 días para empatar con Android) y aislamiento por cuenta activa
-  useEffect(() => {
-    let active = true;
-    if (!clienteId) return undefined;
-    if (native) {
-      setNativeStepsOwner(clienteId);
-    }
-    const loadCloud = (forceFetch) => {
-      fetchCloudSteps(clienteId, 120, { force: forceFetch }).then((h) => {
-        if (!active) return;
-        setCloudSnapshot((prev) => nextSnapshot(prev, clienteId, h));
-        if (native) {
-          if (h && Object.keys(h).length > 0) {
-            mergeNativeCloudHistory(clienteId, h);
-          }
-          setNativeSnapshot((prev) =>
-            nextSnapshot(prev, clienteId, getNativeHistory(), getNativeEstimatedDays())
-          );
-        }
-      });
-    };
-    loadCloud(isActive);
-
-    const onCacheOrSync = (e) => {
-      const table = e?.detail?.table;
-      if (table && table !== "pasos_diarios" && table !== "*") return;
-      if (isActive) loadCloud(false);
-    };
-    window.addEventListener("flux:cache-updated", onCacheOrSync);
-    window.addEventListener("flux:synced", onCacheOrSync);
-    return () => {
-      active = false;
-      window.removeEventListener("flux:cache-updated", onCacheOrSync);
-      window.removeEventListener("flux:synced", onCacheOrSync);
-    };
-  }, [clienteId, isActive, native]);
-
-  // Contador nativo: programar worker + alarma nocturna y escuchar actualizaciones del sensor
-  useEffect(() => {
-    if (!native || !supported || !permission || !clienteId) return undefined;
-    startNativeSteps();
-    const onUpdated = () => {
-      setNativeSnapshot((prev) =>
-        nextSnapshot(prev, clienteId, getNativeHistory(), getNativeEstimatedDays())
-      );
-    };
-    window.addEventListener("flux:steps-updated", onUpdated);
-    return () => window.removeEventListener("flux:steps-updated", onUpdated);
-  }, [native, supported, permission, clienteId]);
-
-  // Sensor en tiempo real mientras la pestaña Pasos está abierta + respaldo periódico
-  useEffect(() => {
-    if (!native || !supported || !permission || !isActive) return undefined;
-    const hasLive = nativeLiveStepsSupported();
-    if (hasLive) {
-      startNativeLiveSteps();
-    }
-    refreshNativeSteps();
-    const retryAfterGap = !hasLive
-      ? setTimeout(() => {
-          if (document.visibilityState === "visible") refreshNativeSteps();
-        }, 5200)
-      : null;
-    const t = setInterval(
-      () => {
-        if (document.visibilityState === "visible") refreshNativeSteps();
-      },
-      hasLive ? 30000 : 8000
-    );
-    return () => {
-      if (hasLive) stopNativeLiveSteps();
-      if (retryAfterGap) clearTimeout(retryAfterGap);
-      clearInterval(t);
-    };
-  }, [native, supported, permission, isActive]);
-
-  // Respaldar en la nube lo registrado por el sensor solo cuando ambos historiales pertenecen al cliente activo
-  useEffect(() => {
-    if (
-      !native ||
-      !permission ||
-      !clienteId ||
-      nativeSnapshot.ownerId !== clienteId ||
-      cloudSnapshot.ownerId !== clienteId ||
-      Object.keys(nativeHistory).length === 0
-    ) {
-      return undefined;
-    }
-    const t = setTimeout(() => syncStepsToCloud(clienteId, nativeHistory, cloudHistory), 1500);
-    return () => clearTimeout(t);
-  }, [native, permission, clienteId, nativeSnapshot.ownerId, cloudSnapshot.ownerId, nativeHistory, cloudHistory]);
-
-  useEffect(() => () => pollRef.current && clearInterval(pollRef.current), []);
-
-  // Escuchar respuesta inmediata del diálogo de permiso nativo y re-verificación en onResume
-  useEffect(() => {
-    if (!native) return undefined;
-    const onPermResult = (e) => {
-      if (pollRef.current) {
-        clearInterval(pollRef.current);
-        pollRef.current = null;
-      }
-      const granted = Boolean(e?.detail?.granted);
-      const permanentlyDenied = Boolean(e?.detail?.permanentlyDenied);
-      setRequesting(false);
-      setPermission(granted);
-      setPermissionBlocked(!granted && permanentlyDenied);
-      if (granted && clienteId) {
-        setNativeSnapshot((prev) =>
-          nextSnapshot(prev, clienteId, getNativeHistory(), getNativeEstimatedDays())
-        );
-      }
-    };
-    const onPermSync = (e) => {
-      const granted = Boolean(e?.detail?.granted);
-      const blocked = Boolean(e?.detail?.blocked);
-      if (typeof e?.detail?.supported === "boolean") {
-        setSupported(e.detail.supported);
-      } else {
-        setSupported(nativeStepsSupported());
-      }
-      setRequesting(false);
-      setPermission(granted);
-      setPermissionBlocked(!granted && blocked);
-      if (granted && clienteId) {
-        setNativeSnapshot((prev) =>
-          nextSnapshot(prev, clienteId, getNativeHistory(), getNativeEstimatedDays())
-        );
-      }
-    };
-    window.addEventListener("flux:steps-permission-result", onPermResult);
-    window.addEventListener("flux:steps-permission-sync", onPermSync);
-    return () => {
-      window.removeEventListener("flux:steps-permission-result", onPermResult);
-      window.removeEventListener("flux:steps-permission-sync", onPermSync);
-    };
-  }, [native, clienteId]);
-
-  const handleRequestPermission = useCallback(() => {
-    if (permissionBlocked) {
-      openNativeAppSettings();
-      return;
-    }
-    setRequesting(true);
-    requestNativeStepsPermission();
-    let tries = 0;
-    if (pollRef.current) clearInterval(pollRef.current);
-    pollRef.current = setInterval(() => {
-      tries++;
-      if (nativeStepsPermission()) {
-        clearInterval(pollRef.current);
-        pollRef.current = null;
-        setPermission(true);
-        setPermissionBlocked(false);
-        setRequesting(false);
-        if (clienteId) {
-          setNativeSnapshot((prev) =>
-            nextSnapshot(prev, clienteId, getNativeHistory(), getNativeEstimatedDays())
-          );
-        }
-      } else if (tries >= 15) {
-        clearInterval(pollRef.current);
-        pollRef.current = null;
-        setPermissionBlocked(nativeStepsPermissionBlocked());
-        setRequesting(false);
-      }
-    }, 1000);
-  }, [permissionBlocked, clienteId]);
-
-  // Al entrar a la pestaña de Pasos en app nativa sin permiso concedido, solicitar permiso directo al sistema operativo
-  useEffect(() => {
-    if (!isActive || !native || !supported || permission || permissionBlocked || autoRequestedRef.current) return;
-    autoRequestedRef.current = true;
-    handleRequestPermission();
-  }, [isActive, native, supported, permission, permissionBlocked, handleRequestPermission]);
-
-  // ── Datos derivados ──
-  const todaySteps = history[todayKey] || 0;
-  const sexo = normalizeSexo(cliente?.genero || cliente?.sexo || sexoFallback || "M");
-  const metrics = computeStepMetrics({
-    steps: todaySteps,
-    pesoKg: ultimoPeso || cliente?.peso,
-    estaturaCm: ultimaEstatura || cliente?.estatura,
-    sexo,
-  });
-
-  const week = useMemo(() => {
-    const out = [];
-    const baseDate = fromDateKey(todayKey);
-    for (let i = 6; i >= 0; i--) {
-      const d = addDays(baseDate, -i);
-      const key = toDateKey(d);
-      out.push({
-        key,
-        label: DAY_LABELS[d.getDay()],
-        steps: history[key] || 0,
-        isToday: key === todayKey,
-        isEstimated: Boolean(estimatedDays[key]),
-      });
-    }
-    return out;
-  }, [history, todayKey, estimatedDays]);
-
-  const hasEstimatedInWeek = week.some((d) => d.isEstimated && d.steps > 0);
-  const weekMax = Math.max(goal, ...week.map((d) => d.steps), 1);
-
-  // Si aún no hay días previos cerrados pero hoy ya registró pasos, incluir hoy para no mostrar "Sin datos" el día 1
-  const { avg: avg7, daysWithData } = useMemo(() => {
-    const closedStats = averageSteps(history, 7, false, todayKey);
-    return closedStats.daysWithData > 0 ? closedStats : averageSteps(history, 7, true, todayKey);
-  }, [history, todayKey]);
-  const avgLevel = classifySteps(avg7);
-  const streak = useMemo(() => computeStreak(history, goal, todayKey), [history, goal, todayKey]);
-  const daysHitGoal = week.filter((d) => d.steps >= goal).length;
-  const bestDay = Object.entries(history).reduce(
-    (best, [k, v]) => (v > best.steps ? { key: k, steps: v } : best),
-    { key: null, steps: 0 }
-  );
 
   const calendar = useMemo(() => {
     const today = fromDateKey(todayKey);
@@ -411,9 +125,6 @@ export default function Pasos({
     return cells;
   }, [history, todayKey]);
 
-  const hasAnyData = useMemo(() => Object.values(history).some((v) => Number(v) > 0), [history]);
-  const showTracking = native && supported && permission;
-
   const cellStyle = (c) => {
     if (c.future) return { background: "transparent", border: "1px dashed #E2E8F0", color: "#CBD5E1" };
     if (c.steps >= goal) return { background: "#10B981", color: "#fff" };
@@ -423,42 +134,69 @@ export default function Pasos({
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#F7F9FC] min-h-full">
-      {/* ── Header Estándar FLUX (Escritorio con subtítulo + Móvil compacto) ── */}
-      <div className="px-4 sm:px-6 md:px-8 py-3 md:pt-8 md:pb-6 bg-white border-b border-[#F0F4FA] shrink-0">
-        <div className="flex items-center justify-between gap-3 sm:gap-4">
+    <div className={embedded ? "flex flex-col w-full space-y-0 md:space-y-4" : "flex-1 flex flex-col bg-[#F7F9FC] min-h-full"}>
+      {embedded ? (
+        <div className="px-4 md:px-0 py-3 md:py-0 bg-white md:bg-transparent border-t md:border-t-0 border-b md:border-b-0 border-[#E2E8F0] flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1 whitespace-nowrap">
-              Actividad Diaria • NEAT
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B7A8D]">
+              Actividad diaria · NEAT
             </p>
-            <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] whitespace-nowrap" style={{ fontFamily: "DM Sans" }}>
-              Pasos y Actividad
-            </h1>
-            <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
+            <p className="text-xs text-[#6B7A8D] truncate">
               {hasSpecialist && specialistGoal
-                ? `Meta diaria sugerida por tu especialista: ${fmt(goal)} pasos · Cualquier paso extra sigue sumando`
-                : `Meta diaria sugerida: ${fmt(goal)} pasos · Tu movimiento cotidiano suma a tu gasto energético`}
+                ? `Meta sugerida por tu especialista: ${fmt(goal)} pasos`
+                : `Meta diaria sugerida: ${fmt(goal)} pasos`}
             </p>
           </div>
-
           {(showTracking || hasAnyData) && (
-            <div className="bg-[#FFF7ED] border border-[#FED7AA] rounded-xl px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-2 shrink-0">
-              <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-orange-500 shrink-0" />
-              <div className="text-right sm:text-left">
-                <p className="text-[9px] sm:text-[10px] text-[#9A3412] font-mono font-semibold uppercase tracking-wider leading-none">
-                  Racha Activa
+            <div className="bg-[#FFF7ED] border border-[#FED7AA] rounded-xl px-3 py-1.5 flex items-center gap-2 shrink-0">
+              <Flame className="w-4 h-4 text-orange-500 shrink-0" />
+              <div className="text-right">
+                <p className="text-[9px] text-[#9A3412] font-mono font-semibold uppercase tracking-wider leading-none">
+                  Racha
                 </p>
-                <p className="text-sm sm:text-lg font-bold text-[#C2410C] font-mono leading-none mt-0.5 whitespace-nowrap">
-                  {streak} <span className="text-[10px] sm:text-xs font-sans font-semibold">{streak === 1 ? "día" : "días"}</span>
+                <p className="text-sm font-bold text-[#C2410C] font-mono leading-none mt-0.5 whitespace-nowrap">
+                  {streak} <span className="text-[10px] font-sans font-semibold">{streak === 1 ? "día" : "días"}</span>
                 </p>
               </div>
             </div>
           )}
         </div>
-      </div>
+      ) : (
+        <div className="px-4 sm:px-6 md:px-8 py-3 md:pt-8 md:pb-6 bg-white border-b border-[#F0F4FA] shrink-0">
+          <div className="flex items-center justify-between gap-3 sm:gap-4">
+            <div className="min-w-0">
+              <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1 whitespace-nowrap">
+                Actividad Diaria • NEAT
+              </p>
+              <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] whitespace-nowrap" style={{ fontFamily: "DM Sans" }}>
+                Pasos y Actividad
+              </h1>
+              <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
+                {hasSpecialist && specialistGoal
+                  ? `Meta diaria sugerida por tu especialista: ${fmt(goal)} pasos · Cualquier paso extra sigue sumando`
+                  : `Meta diaria sugerida: ${fmt(goal)} pasos · Tu movimiento cotidiano suma a tu gasto energético`}
+              </p>
+            </div>
+
+            {(showTracking || hasAnyData) && (
+              <div className="bg-[#FFF7ED] border border-[#FED7AA] rounded-xl px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-2 shrink-0">
+                <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-orange-500 shrink-0" />
+                <div className="text-right sm:text-left">
+                  <p className="text-[9px] sm:text-[10px] text-[#9A3412] font-mono font-semibold uppercase tracking-wider leading-none">
+                    Racha Activa
+                  </p>
+                  <p className="text-sm sm:text-lg font-bold text-[#C2410C] font-mono leading-none mt-0.5 whitespace-nowrap">
+                    {streak} <span className="text-[10px] sm:text-xs font-sans font-semibold">{streak === 1 ? "día" : "días"}</span>
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ── Contenido Principal (Sin huecos ni bordes dobles en móvil, tarjetas espaciadas en escritorio) ── */}
-      <div className="px-0 md:px-8 py-0 md:py-6 pb-28 md:pb-8 max-w-5xl w-full mx-auto space-y-0 md:space-y-4">
+      <div className={embedded ? "w-full space-y-0 md:space-y-4" : "px-0 md:px-8 py-0 md:py-6 pb-28 md:pb-8 max-w-5xl w-full mx-auto space-y-0 md:space-y-4"}>
         {/* Dispositivo sin sensor */}
         {native && !supported && (
           <div className="bg-amber-50 rounded-none md:rounded-2xl border-b md:border border-amber-200 px-4 py-3.5 text-xs text-amber-900 flex items-start gap-2">

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { 
-  Users, Folder, CalendarDays, UsersRound, Building2, 
+  Home, Users, Folder, CalendarDays, UsersRound, Building2, 
   Search, Plus, Activity, Edit2, MessageCircle, AlertCircle, X, ShoppingBag, Banknote 
 , UserCheck, Dumbbell, BarChart2, User, CheckCircle2, UtensilsCrossed, Camera, Trash2, Check,
   Clock, Sparkles, ChevronDown,
@@ -56,7 +56,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
   const brand = useBrand();
   const { setBrandColor } = brand;
   
-  const defaultPrimaryTab = isCivil ? "mi_plan" : "clientes";
+  const defaultPrimaryTab = isCivil ? "inicio" : "clientes";
 
   const [tab, setTab] = useState(() => {
     if (typeof window !== "undefined" && window.location.hash === "#membresia") {
@@ -65,7 +65,14 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
     const saved = sessionStorage.getItem("flux_admin_tab");
     if (saved === "membresia") return isSuperadmin ? "pagos" : "perfil";
     if (saved === "comisiones") return (role === "staff" || role === "administrativo") ? "perfil" : defaultPrimaryTab;
+    if (saved === "pasos" && isCivil) return "progreso_atleta";
+    if (saved === "inicio" && !isCivil) return defaultPrimaryTab;
     return saved || defaultPrimaryTab;
+  });
+
+  const [progresoSectionReq, setProgresoSectionReq] = useState(() => {
+    const saved = sessionStorage.getItem("flux_admin_tab");
+    return isCivil && saved === "pasos" ? { view: "actividad", nonce: 1 } : { view: "metricas", nonce: 0 };
   });
 
   const [ajustesSection, setAjustesSection] = useState(() => {
@@ -83,8 +90,9 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
   const handleSetTab = useCallback((nextTabOrUpdater) => {
     const prev = tabRef.current;
-    const resolved = typeof nextTabOrUpdater === "function" ? nextTabOrUpdater(prev) : nextTabOrUpdater;
-    if (!resolved) return;
+    const rawResolved = typeof nextTabOrUpdater === "function" ? nextTabOrUpdater(prev) : nextTabOrUpdater;
+    if (!rawResolved) return;
+    const resolved = rawResolved === "deporte" ? "entrenamiento" : rawResolved;
 
     if (resolved === "membresia") {
       if (isSuperadmin) {
@@ -116,8 +124,19 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       return;
     }
 
+    if (isCivil && (resolved === "pasos" || resolved === "actividad")) {
+      setProgresoSectionReq((p) => ({ view: "actividad", nonce: (p?.nonce || 0) + 1 }));
+      setTab("progreso_atleta");
+      return;
+    }
+
+    if (isCivil && resolved === "progreso") {
+      setTab("progreso_atleta");
+      return;
+    }
+
     setTab(resolved);
-  }, [isSuperadmin, role, defaultPrimaryTab]);
+  }, [isSuperadmin, isCivil, role, defaultPrimaryTab]);
 
   const handleSetTabRef = useRef(handleSetTab);
 
@@ -368,11 +387,14 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
   const hasLoadedClientesRef = useRef(_peekClientes !== null);
   const myShadowClientRef = useRef(myShadowClient);
   myShadowClientRef.current = myShadowClient;
-  const lastAthleteTabRef = useRef("nutricion");
-  if (tab === "entrenamiento") lastAthleteTabRef.current = "deporte";
-  else if (tab === "pasos") lastAthleteTabRef.current = "pasos";
-  else if (tab === "progreso_atleta") lastAthleteTabRef.current = "progreso";
-  else if (tab === "nutricion") lastAthleteTabRef.current = "nutricion";
+  const [lastAthleteTab, setLastAthleteTab] = useState(() => (isCivil ? "inicio" : "nutricion"));
+  useEffect(() => {
+    if (tab === "inicio") setLastAthleteTab("inicio");
+    else if (tab === "entrenamiento") setLastAthleteTab("deporte");
+    else if (tab === "pasos") setLastAthleteTab("pasos");
+    else if (tab === "progreso_atleta") setLastAthleteTab("progreso");
+    else if (tab === "nutricion") setLastAthleteTab("nutricion");
+  }, [tab]);
 
   // ── VERIFICACIÓN DE MORA (Nutriólogos y Civiles) ──
   useEffect(() => {
@@ -1376,11 +1398,11 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
   ];
 
   const SIDEBAR_ITEMS = isCivil ? [
-    { id:"mi_plan",         label:"Mi Plan",       icon: <Activity size={18} strokeWidth={1.5} /> },
+    { id:"inicio",          label:"Inicio",        icon: <Home size={18} strokeWidth={1.5} /> },
     ...(personalServices.nutricion ? [{ id:"nutricion",     label:"Nutrición",     icon: <UtensilsCrossed size={18} strokeWidth={1.5} /> }] : []),
-    ...(personalServices.entrenamiento ? [{ id:"entrenamiento", label:"Entrenamiento", icon: <Dumbbell size={18} strokeWidth={1.5} /> }] : []),
-    { id:"pasos",           label:"Pasos",         icon: <Footprints size={18} strokeWidth={1.5} /> },
+    ...(personalServices.entrenamiento ? [{ id:"entrenamiento", label:"Entrenamiento", mobileLabel:"Entreno", icon: <Dumbbell size={18} strokeWidth={1.5} /> }] : []),
     { id:"progreso_atleta", label:"Progreso",      icon: <Camera size={18} strokeWidth={1.5} /> },
+    { id:"mi_plan",         label:"Mi Plan",       icon: <Activity size={18} strokeWidth={1.5} /> },
   ]
   : role ==="staff"
     ? [
@@ -1432,13 +1454,22 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
   useEffect(() => {
     if (role === "administrativo") {
-      if (["mi_entrenamiento", "nutricion", "entrenamiento", "pasos", "progreso_atleta"].includes(tab)) {
+      if (["inicio", "mi_entrenamiento", "nutricion", "entrenamiento", "pasos", "progreso_atleta"].includes(tab)) {
         setTab("clientes");
       }
       return;
     }
+    if (!isCivil && tab === "inicio") {
+      setTab("clientes");
+      return;
+    }
+    if (isCivil && tab === "pasos") {
+      setProgresoSectionReq((p) => ({ view: "actividad", nonce: (p?.nonce || 0) + 1 }));
+      setTab("progreso_atleta");
+      return;
+    }
     if (!personalCycleLoaded) return;
-    const fallbackTab = staffHasMiPlan ? (isCivil ? "mi_plan" : "mi_entrenamiento") : "progreso_atleta";
+    const fallbackTab = isCivil ? "inicio" : (staffHasMiPlan ? "mi_entrenamiento" : "progreso_atleta");
     if (tab === "nutricion" && !canShowPersonalNutri) {
       setTab(canShowPersonalEntreno ? "entrenamiento" : fallbackTab);
     } else if (tab === "entrenamiento" && !canShowPersonalEntreno) {
@@ -1474,6 +1505,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       brand={brand}
       onLogout={onLogout}
       session={session}
+      showMobileAjustesTab={!isCivil}
       userAvatar={myProfile?.avatar_url || session?.data?.avatar_url || session?.avatar_url}
     >
       {diasGracia && !isCivil && (
@@ -2487,17 +2519,33 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       {/* ════════════ END CIVIL PREMIUM TABS ════════════ */}
 
     
-      {role !== "administrativo" && ((tab === 'nutricion' || tab === 'entrenamiento' || tab === 'pasos' || tab === 'progreso_atleta') ||
-        visitedTabs.has('nutricion') || visitedTabs.has('entrenamiento') || visitedTabs.has('pasos') || visitedTabs.has('progreso_atleta')) && (
-        <div className={(tab === 'nutricion' || tab === 'entrenamiento' || tab === 'pasos' || tab === 'progreso_atleta') ? "flex-1 flex flex-col" : "hidden"}>
+      {role !== "administrativo" && ((tab === 'inicio' || tab === 'nutricion' || tab === 'entrenamiento' || tab === 'pasos' || tab === 'progreso_atleta') ||
+        visitedTabs.has('inicio') || visitedTabs.has('nutricion') || visitedTabs.has('entrenamiento') || visitedTabs.has('pasos') || visitedTabs.has('progreso_atleta')) && (
+        <div className={(tab === 'inicio' || tab === 'nutricion' || tab === 'entrenamiento' || tab === 'pasos' || tab === 'progreso_atleta') ? "flex-1 flex flex-col" : "hidden"}>
           {(isCivil ? clienteData : myShadowClient) ? (
             <Suspense fallback={<div className="p-6 md:p-8 max-w-5xl w-full mx-auto"><ListSkeleton rows={4} /></div>}>
               <ClienteView 
                 session={{ role:'cliente', data: isCivil ? clienteData : myShadowClient, token:session?.token, profileId: session?.profileId, adminRole: session?.role }}
                 isAtletaMode={false}
                 isEmbedded={true}
-                embeddedTab={lastAthleteTabRef.current}
-                isEmbeddedVisible={tab === 'nutricion' || tab === 'entrenamiento' || tab === 'pasos' || tab === 'progreso_atleta'}
+                isCivilHost={isCivil}
+                multiRoles={multiRoles}
+                embeddedTab={
+                  tab === "inicio"
+                    ? "inicio"
+                    : tab === "entrenamiento"
+                    ? "deporte"
+                    : tab === "pasos"
+                    ? "pasos"
+                    : tab === "progreso_atleta"
+                    ? "progreso"
+                    : tab === "nutricion"
+                    ? "nutricion"
+                    : lastAthleteTab
+                }
+                progresoReq={progresoSectionReq}
+                isEmbeddedVisible={tab === 'inicio' || tab === 'nutricion' || tab === 'entrenamiento' || tab === 'pasos' || tab === 'progreso_atleta'}
+                onNavigateExternalTab={(next) => handleSetTab(next)}
                 onLogout={onLogout}
               />
             </Suspense>

@@ -237,90 +237,106 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
           BOTTOM NAV BAR — sólo visible en mobile (< md)
           Fija en la parte inferior de la pantalla.
       ══════════════════════════════════════════════ */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-[#E2E8F0] shadow-[0_-2px_10px_rgba(0,0,0,0.02)]" style={{ paddingBottom:"env(safe-area-inset-bottom)" }}>
-        {/* Left Indicator */}
-        <div 
-          className="absolute left-0 top-0 bottom-0 w-10 pointer-events-none transition-opacity duration-300 z-10" 
-          style={{ 
-            background:"linear-gradient(to right, var(--brand-primary), transparent)", 
-            opacity: canScrollLeft ? 0.35 : 0 
-          }} 
-        />
-        
-        {/* Right Indicator */}
-        <div 
-          className="absolute right-0 top-0 bottom-0 w-10 pointer-events-none transition-opacity duration-300 z-10" 
-          style={{ 
-            background:"linear-gradient(to left, var(--brand-primary), transparent)", 
-            opacity: canScrollRight ? 0.35 : 0 
-          }} 
-        />
+      {(() => {
+        const mobileItemCount = nav.length + (showMobileAjustesTab ? 1 : 0);
+        const isFixedMobileBar = mobileItemCount > 0 && mobileItemCount <= 5;
+        return (
+          <div className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-white border-t border-[#E2E8F0] shadow-[0_-2px_10px_rgba(0,0,0,0.02)]" style={{ paddingBottom:"env(safe-area-inset-bottom)" }}>
+            {!isFixedMobileBar && (
+              <>
+                {/* Left Indicator */}
+                <div 
+                  className="absolute left-0 top-0 bottom-0 w-10 pointer-events-none transition-opacity duration-300 z-10" 
+                  style={{ 
+                    background:"linear-gradient(to right, var(--brand-primary), transparent)", 
+                    opacity: canScrollLeft ? 0.35 : 0 
+                  }} 
+                />
+                {/* Right Indicator */}
+                <div 
+                  className="absolute right-0 top-0 bottom-0 w-10 pointer-events-none transition-opacity duration-300 z-10" 
+                  style={{ 
+                    background:"linear-gradient(to left, var(--brand-primary), transparent)", 
+                    opacity: canScrollRight ? 0.35 : 0 
+                  }} 
+                />
+              </>
+            )}
 
-        <nav 
-          ref={navRef}
-          onScroll={checkScroll}
-          className="overflow-x-auto scroll-hide w-full relative z-20"
-        >
-        <div className="flex items-stretch justify-center min-w-full w-max">
-        {nav.map(({ id, label, icon }) => {
-          const isActive = active === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                setActive(id);
-              }}
-              className={`flex-1 min-w-[70px] max-w-[88px] flex-shrink-0 flex flex-col items-center justify-center gap-0.5 py-2.5 transition-all ${isActive ?"text-[var(--brand-primary)]" :"text-[#9BA5B0]"}`}
+            <nav 
+              ref={navRef}
+              onScroll={checkScroll}
+              className={`${isFixedMobileBar ? "overflow-hidden" : "overflow-x-auto scroll-hide"} w-full relative z-20`}
             >
-              {/* Indicador activo encima del ícono */}
-              <span
-                className="block h-0.5 w-5 rounded-full mb-1 transition-all"
-                style={{ background: isActive ?"var(--brand-primary)" :"transparent" }}
-              />
-              <span className={`transition-transform ${isActive ?"scale-110" :"scale-100"}`}>
-                {icon}
-              </span>
-              <span className={`text-[10px] font-medium leading-none mt-0.5 ${isActive ?"font-semibold" :""}`}>
-                {label}
-              </span>
-            </button>
-          );
-        })}
-        {showMobileAjustesTab && (() => {
-          const isPerfilActive = active === "perfil";
-          return (
-            <button
-              key="perfil"
-              type="button"
-              onClick={() => setActive("perfil")}
-              className={`flex-1 min-w-[70px] max-w-[88px] flex-shrink-0 flex flex-col items-center justify-center gap-0.5 py-2.5 transition-all ${isPerfilActive ? "text-[var(--brand-primary)]" : "text-[#9BA5B0]"}`}
-            >
-              <span
-                className="block h-0.5 w-5 rounded-full mb-1 transition-all"
-                style={{ background: isPerfilActive ? "var(--brand-primary)" : "transparent" }}
-              />
-              <span className={`transition-transform flex items-center justify-center ${isPerfilActive ? "scale-110" : "scale-100"}`}>
-                {liveAvatar ? (
-                  <CachedImage
-                    src={liveAvatar}
-                    alt={userName}
-                    className={`w-[20px] h-[20px] rounded-full object-cover border ${isPerfilActive ? "border-[var(--brand-primary)] ring-2 ring-[var(--brand-primary)]/25" : "border-[#CBD5E1]"}`}
-                    fallback={<User size={18} strokeWidth={1.5} />}
-                  />
-                ) : (
-                  <User size={18} strokeWidth={1.5} />
-                )}
-              </span>
-              <span className={`text-[10px] font-medium leading-none mt-0.5 ${isPerfilActive ? "font-semibold" : ""}`}>
-                Ajustes
-              </span>
-            </button>
-          );
-        })()}
-        </div>
-      </nav>
-      </div>
+              <div className={isFixedMobileBar ? "flex items-stretch justify-around w-full" : "flex items-stretch justify-center min-w-full w-max"}>
+                {nav.map(({ id, label, mobileLabel, icon }) => {
+                  const isActive = active === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setActive(id);
+                      }}
+                      className={`${
+                        isFixedMobileBar
+                          ? "flex-1 min-w-0 px-1"
+                          : "flex-1 min-w-[70px] max-w-[88px] flex-shrink-0"
+                      } flex flex-col items-center justify-center gap-0.5 py-2.5 transition-all ${isActive ? "text-[var(--brand-primary)]" : "text-[#9BA5B0]"}`}
+                    >
+                      <span
+                        className="block h-0.5 w-5 rounded-full mb-1 transition-all"
+                        style={{ background: isActive ? "var(--brand-primary)" : "transparent" }}
+                      />
+                      <span className={`transition-transform ${isActive ? "scale-110" : "scale-100"}`}>
+                        {icon}
+                      </span>
+                      <span className={`text-[10px] font-medium leading-none mt-0.5 truncate max-w-full ${isActive ? "font-semibold" : ""}`}>
+                        {mobileLabel || label}
+                      </span>
+                    </button>
+                  );
+                })}
+                {showMobileAjustesTab && (() => {
+                  const isPerfilActive = active === "perfil";
+                  return (
+                    <button
+                      key="perfil"
+                      type="button"
+                      onClick={() => setActive("perfil")}
+                      className={`${
+                        isFixedMobileBar
+                          ? "flex-1 min-w-0 px-1"
+                          : "flex-1 min-w-[70px] max-w-[88px] flex-shrink-0"
+                      } flex flex-col items-center justify-center gap-0.5 py-2.5 transition-all ${isPerfilActive ? "text-[var(--brand-primary)]" : "text-[#9BA5B0]"}`}
+                    >
+                      <span
+                        className="block h-0.5 w-5 rounded-full mb-1 transition-all"
+                        style={{ background: isPerfilActive ? "var(--brand-primary)" : "transparent" }}
+                      />
+                      <span className={`transition-transform flex items-center justify-center ${isPerfilActive ? "scale-110" : "scale-100"}`}>
+                        {liveAvatar ? (
+                          <CachedImage
+                            src={liveAvatar}
+                            alt={userName}
+                            className={`w-[20px] h-[20px] rounded-full object-cover border ${isPerfilActive ? "border-[var(--brand-primary)] ring-2 ring-[var(--brand-primary)]/25" : "border-[#CBD5E1]"}`}
+                            fallback={<User size={18} strokeWidth={1.5} />}
+                          />
+                        ) : (
+                          <User size={18} strokeWidth={1.5} />
+                        )}
+                      </span>
+                      <span className={`text-[10px] font-medium leading-none mt-0.5 truncate max-w-full ${isPerfilActive ? "font-semibold" : ""}`}>
+                        Ajustes
+                      </span>
+                    </button>
+                  );
+                })()}
+              </div>
+            </nav>
+          </div>
+        );
+      })()}
 
     </div>
   );

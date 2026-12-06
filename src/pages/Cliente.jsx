@@ -7,7 +7,7 @@ import { useBrand } from "../components/BrandContext";
 import { getCurrentCycleWeekInfo, getCycleServices } from "../utils/helpers";
 import { fetchClientExerciseHistoryData } from "../utils/routineHelpers";
 import BloqueadoPaciente from "../components/BloqueadoPaciente";
-import { UtensilsCrossed, Dumbbell, User, CalendarDays, Camera, ShoppingBag, MapPin, Trophy, Activity, ClipboardList, X, Footprints } from "lucide-react";
+import { UtensilsCrossed, Dumbbell, User, CalendarDays, Camera, ShoppingBag, MapPin, Trophy, Activity, ClipboardList, X, Home } from "lucide-react";
 import { enrichMetrica, linkMetricasToCiclos } from "../lib/bodyComposition";
 import { extractCycleStepGoal, normalizeStepGoal } from "../lib/steps";
 import { ListSkeleton } from "../components/ui/Skeleton";
@@ -16,6 +16,7 @@ import { peekClinicalRecord, fetchClinicalRecord } from "../lib/clinicalRecord";
 import { lazyWithRetry as lazyRetry } from "../lib/chunkRecovery";
 
 const CitasCliente = lazyRetry(() => import("../components/CitasCliente").then((m) => ({ default: m.CitasCliente })));
+const InicioAtleta = lazyRetry(() => import("../components/cliente/InicioAtleta"));
 const Nutrition = lazyRetry(() => import("../components/cliente/Nutrition"));
 const Training = lazyRetry(() => import("../components/cliente/Training"));
 const Progreso = lazyRetry(() => import("../components/cliente/Progreso"));
@@ -96,7 +97,21 @@ const resolveActiveStepGoal = (ciclosList, rawMetricasList) => {
   return null;
 };
 
-export default function ClienteView({ session, onLogout, isAtletaMode, onBackToAdmin, onChangeRole, onRolesUpdated, multiRoles, isEmbedded, embeddedTab, isEmbeddedVisible = true }) {
+export default function ClienteView({
+  session,
+  onLogout,
+  isAtletaMode,
+  onBackToAdmin,
+  onChangeRole,
+  onRolesUpdated,
+  multiRoles,
+  isEmbedded,
+  embeddedTab,
+  isEmbeddedVisible = true,
+  isCivilHost = false,
+  progresoReq: externalProgresoReq = null,
+  onNavigateExternalTab = null,
+}) {
   const { data: cliente } = session;
   const brand = useBrand();
 
@@ -104,11 +119,17 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
   
   const [tabState, setTab] = useState(() => {
     const saved = sessionStorage.getItem("flux_cliente_tab");
-    return saved ? saved : "nutricion";
+    if (saved === "pasos") return "progreso";
+    return saved ? saved : "inicio";
+  });
+
+  const [internalProgresoReq, setInternalProgresoReq] = useState(() => {
+    const saved = sessionStorage.getItem("flux_cliente_tab");
+    return saved === "pasos" ? { view: "actividad", nonce: 1 } : { view: "metricas", nonce: 0 };
   });
 
   const tab = isEmbedded ? embeddedTab : tabState;
-  const prevTabRef = useRef("nutricion");
+  const prevTabRef = useRef("inicio");
   useEffect(() => {
     if (tab && tab !== "perfil") {
       prevTabRef.current = tab;
@@ -116,14 +137,16 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
   }, [tab]);
 
   useBackButton(!isEmbedded && tab === "perfil", () => {
-    setTab(prevTabRef.current || "nutricion");
+    setTab(prevTabRef.current || "inicio");
   }, 5);
 
   const [visitedTabs, setVisitedTabs] = useState(() => new Set([tab]));
 
   useEffect(() => {
     if (tab) {
-      sessionStorage.setItem("flux_cliente_tab", tab);
+      if (!isEmbedded) {
+        sessionStorage.setItem("flux_cliente_tab", tab);
+      }
       setVisitedTabs(prev => {
         if (prev.has(tab)) return prev;
         const next = new Set(prev);
@@ -131,13 +154,23 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
         return next;
       });
     }
-  }, [tab]);
+  }, [tab, isEmbedded]);
 
   useEffect(() => {
     if (isEmbedded) return;
     const onNavigateTab = (e) => {
       const nextTab = e?.detail?.tab;
-      if (nextTab) setTab(nextTab);
+      const nextView = e?.detail?.view;
+      if (!nextTab) return;
+      if (nextTab === "pasos" || nextTab === "actividad") {
+        setInternalProgresoReq((prev) => ({ view: "actividad", nonce: (prev?.nonce || 0) + 1 }));
+        setTab("progreso");
+        return;
+      }
+      if (nextTab === "progreso" && nextView) {
+        setInternalProgresoReq((prev) => ({ view: nextView, nonce: (prev?.nonce || 0) + 1 }));
+      }
+      setTab(nextTab);
     };
     window.addEventListener("flux:navigate-tab", onNavigateTab);
     return () => window.removeEventListener("flux:navigate-tab", onNavigateTab);
@@ -147,6 +180,7 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
   // para que el cambio de pestañas (y el uso en sótanos/gimnasios sin señal) sea en 0 ms
   useEffect(() => {
     const t = setTimeout(() => {
+      import("../components/cliente/InicioAtleta").catch(() => {});
       import("../components/cliente/Nutrition").catch(() => {});
       import("../components/cliente/Training").catch(() => {});
       import("../components/cliente/Progreso").catch(() => {});
@@ -488,8 +522,8 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
   // o el cliente navega a Nutrición, Entrenamiento, Pasos o Progreso, mantener sincronizados los datos con la caché inteligente
   useEffect(() => {
     if (
-      (isEmbedded && (embeddedTab === "nutricion" || embeddedTab === "deporte" || embeddedTab === "pasos" || embeddedTab === "progreso")) ||
-      (!isEmbedded && (tab === "nutricion" || tab === "deporte" || tab === "pasos" || tab === "progreso"))
+      (isEmbedded && (embeddedTab === "inicio" || embeddedTab === "nutricion" || embeddedTab === "deporte" || embeddedTab === "pasos" || embeddedTab === "progreso")) ||
+      (!isEmbedded && (tab === "inicio" || tab === "nutricion" || tab === "deporte" || tab === "pasos" || tab === "progreso"))
     ) {
       loadData({ silent: true, forceFresh: false });
     }
@@ -609,9 +643,9 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
   );
 
   const SIDEBAR_ITEMS = [
+    { id:"inicio",   label:"Inicio",          icon: <Home size={18} strokeWidth={1.5} /> },
     ...(hasNutriService ? [{ id:"nutricion",label:"Nutrición",       icon: <UtensilsCrossed size={18} strokeWidth={1.5} /> }] : []),
-    ...(hasEntrenamientoService ? [{ id:"deporte",  label:"Entrenamiento",   icon: <Dumbbell size={18} strokeWidth={1.5} /> }] : []),
-    { id:"pasos",    label:"Pasos",           icon: <Footprints size={18} strokeWidth={1.5} /> },
+    ...(hasEntrenamientoService ? [{ id:"deporte",  label:"Entrenamiento", mobileLabel:"Entreno", icon: <Dumbbell size={18} strokeWidth={1.5} /> }] : []),
     { id:"progreso", label:"Progreso",        icon: <Camera size={18} strokeWidth={1.5} /> },
     ...((!isActuallyCivil && cliente?.objetivo !=="Mi entrenamiento personal") ? [
       { id:"citas",    label:"Citas",           icon: <CalendarDays size={18} strokeWidth={1.5} /> }
@@ -620,13 +654,18 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
 
   // Si aún no hay plan o el servicio activo desactiva la pestaña actual, redirigir a una pestaña activa
   useEffect(() => {
+    if (!isEmbedded && tab === "pasos") {
+      setInternalProgresoReq((prev) => ({ view: "actividad", nonce: (prev?.nonce || 0) + 1 }));
+      setTab("progreso");
+      return;
+    }
     if (!cicloLoaded) return;
     if (tab === "nutricion" && !hasNutriService) {
-      setTab(hasEntrenamientoService ? "deporte" : "progreso");
+      setTab(hasEntrenamientoService ? "deporte" : (isEmbedded ? "progreso" : "inicio"));
     } else if (tab === "deporte" && !hasEntrenamientoService) {
-      setTab(hasNutriService ? "nutricion" : "progreso");
+      setTab(hasNutriService ? "nutricion" : (isEmbedded ? "progreso" : "inicio"));
     }
-  }, [tab, hasNutriService, hasEntrenamientoService, cicloLoaded]);
+  }, [isEmbedded, tab, hasNutriService, hasEntrenamientoService, cicloLoaded]);
 
   // Cálculo de semana actual en zona horaria local del dispositivo (sin desfase UTC)
   const startStr = cicloActivo?.fecha_inicio || cicloActivo?.created_at || (rutinas.length > 0 ? rutinas[0].created_at : (nutri?.updated_at || null));
@@ -647,6 +686,12 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
     !isAtletaMode &&
     Boolean(cliente?.nutriologo_id) &&
     clinicalRec?.solicitud_activa === "historia_inicial";
+
+  const hasMultipleRolesCliente = (multiRoles || []).filter(
+    (r) => (r.data?.objetivo || "").trim() !== "Mi entrenamiento personal"
+  ).length > 1;
+
+  const activeProgresoReq = isEmbedded ? externalProgresoReq : internalProgresoReq;
 
   const innerContent = (
     <>
@@ -751,7 +796,56 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
             </>
           )}
 
-          {(tab === "pasos" || visitedTabs.has("pasos")) && (
+          {(tab === "inicio" || visitedTabs.has("inicio")) && (!isEmbedded || isCivilHost || tab === "inicio") && (
+            <div className={tab === "inicio" ? "flex-1 flex flex-col" : "hidden"}>
+              <InicioAtleta
+                session={session}
+                cliente={cliente}
+                nutri={nutri}
+                dias={dias}
+                rutinas={rutinas}
+                progreso={progreso}
+                finalizedSessions={finalizedSessions}
+                nutriProgreso={nutriProgreso}
+                onNutriProgressChange={handleNutriProgressChange}
+                semanaActualCiclo={currentCycleWeek}
+                ultimoPeso={ultimoPeso}
+                ultimaEstatura={ultimaEstatura}
+                clinicalRec={clinicalRec}
+                metaPasos={metaPasos}
+                cicloActivo={cicloActivo}
+                hasNutriService={hasNutriService}
+                hasEntrenamientoService={hasEntrenamientoService}
+                isSelfManaged={cliente?.nutriologo_id === null || isAtletaMode || isEmbedded}
+                isActuallyCivil={isActuallyCivil}
+                isCivil={isCivilHost}
+                hasMultipleRoles={hasMultipleRolesCliente}
+                isFinished={isFinished}
+                isActive={(!isEmbedded || isEmbeddedVisible) && tab === "inicio"}
+                onNavigateTab={(target) => {
+                  if (isEmbedded && typeof onNavigateExternalTab === "function") {
+                    onNavigateExternalTab(target);
+                    return;
+                  }
+                  if (target === "actividad") {
+                    setInternalProgresoReq((prev) => ({ view: "actividad", nonce: (prev?.nonce || 0) + 1 }));
+                    setTab("progreso");
+                    return;
+                  }
+                  setTab(target);
+                }}
+                onOpenAjustes={() => {
+                  if (isEmbedded && typeof onNavigateExternalTab === "function") {
+                    onNavigateExternalTab("perfil");
+                    return;
+                  }
+                  setTab("perfil");
+                }}
+              />
+            </div>
+          )}
+
+          {isEmbedded && (tab === "pasos" || visitedTabs.has("pasos")) && (
             <div className={tab === "pasos" ? "flex-1 flex flex-col" : "hidden"}>
               <Pasos
                 cliente={cliente}
@@ -767,7 +861,16 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
 
           {(tab === "progreso" || visitedTabs.has("progreso")) && (
             <div className={tab === "progreso" ? "flex-1 flex flex-col" : "hidden"}>
-              <Progreso cliente={cliente} isActive={(!isEmbedded || isEmbeddedVisible) && tab === "progreso"} isSelfManaged={cliente?.nutriologo_id === null || isAtletaMode || isEmbedded} />
+              <Progreso
+                cliente={cliente}
+                isActive={(!isEmbedded || isEmbeddedVisible) && tab === "progreso"}
+                isSelfManaged={cliente?.nutriologo_id === null || isAtletaMode || isEmbedded}
+                requestedView={activeProgresoReq}
+                ultimoPeso={ultimoPeso || parseFloat(clinicalRec?.anamnesis?.peso) || null}
+                ultimaEstatura={ultimaEstatura || parseFloat(clinicalRec?.anamnesis?.estatura) || null}
+                sexoFallback={clinicalRec?.anamnesis?.genero || clinicalRec?.anamnesis?.sexo || null}
+                metaPasos={metaPasos}
+              />
             </div>
           )}
 
@@ -826,6 +929,7 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
       brand={brand}
       session={session}
       onLogout={onLogout}
+      showMobileAjustesTab={false}
     >
       {innerContent}
     </AppLayout>

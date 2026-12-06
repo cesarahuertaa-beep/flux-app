@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from "react";
 import Model from "@phelian/react-body-highlighter";
 import { dbPeek, dbGet, dbGetFresh, storageUpload, storageListFolder, storageDelete } from "../../lib/supabase";
 import {
@@ -27,6 +27,8 @@ import {
 import { GRUPOS, normalizeMuscleGroup } from "../../lib/constants";
 import { normalizeSeriesDetalle } from "../../utils/routineHelpers";
 import { generateProgresoPDF } from "../../utils/pdf";
+
+const Pasos = lazy(() => import("./Pasos"));
 
 const EXACT_GROUPS = GRUPOS;
 
@@ -85,7 +87,16 @@ const getNextRank = (xp) => {
 
 const PHOTOS_PER_PAGE = 24;
 
-export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
+export default function Progreso({
+  cliente,
+  isSelfManaged,
+  isActive = true,
+  requestedView = null,
+  ultimoPeso = null,
+  ultimaEstatura = null,
+  sexoFallback = null,
+  metaPasos = null,
+}) {
   const _peekMetricas = cliente?.id ? dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc`) : null;
   const [metricas, setMetricas] = useState(() => Array.isArray(_peekMetricas) ? _peekMetricas.map(enrichMetrica) : []);
   const _peekCiclos = cliente?.id ? dbPeek(`ciclos?cliente_id=eq.${cliente.id}&order=created_at.desc`) : null;
@@ -107,7 +118,20 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
     setPaywallOpen(true);
   };
   
-  const [view, setView] = useState('metricas'); // 'metricas' | 'muscular' | 'galeria'
+  const [viewState, setViewState] = useState(() => {
+    const req = requestedView?.view;
+    const initial = req === "actividad" || req === "muscular" || req === "galeria" || req === "metricas" ? req : "metricas";
+    return { view: initial, nonce: requestedView?.nonce || 0 };
+  }); // 'metricas' | 'actividad' | 'muscular' | 'galeria'
+
+  const reqView = requestedView?.view;
+  const isValidReqView = reqView === "actividad" || reqView === "muscular" || reqView === "galeria" || reqView === "metricas";
+  const view =
+    isValidReqView && requestedView?.nonce && requestedView.nonce > viewState.nonce
+      ? reqView
+      : viewState.view;
+  const setView = (nextView) =>
+    setViewState({ view: nextView, nonce: requestedView?.nonce || viewState.nonce });
   const [kpiCompareMode, setKpiCompareMode] = useState('prev'); // 'prev' | 'initial'
   const [expandedPlans, setExpandedPlans] = useState({});
   const [showXpHelp, setShowXpHelp] = useState(false);
@@ -854,13 +878,13 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
           )}
         </div>
 
-        {/* Fila 2: Switch 3 pestañas + Controles contextuales */}
+        {/* Fila 2: Switch 4 pestañas + Controles contextuales */}
         <div className="mt-3 md:mt-5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 md:gap-3">
-          <div className="grid grid-cols-3 sm:inline-flex bg-[#F0F4FA] p-1 rounded-xl h-[42px] w-full sm:w-max">
+          <div className="grid grid-cols-4 sm:inline-flex bg-[#F0F4FA] p-1 rounded-xl h-[42px] w-full sm:w-max">
             <button
               type="button"
               onClick={() => setView('metricas')}
-              className={`px-3 sm:px-5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center ${
+              className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center truncate ${
                 view === 'metricas' ? 'bg-white text-[var(--brand-primary)] shadow-sm' : 'text-[#6B7A8D] hover:text-[#0B1929]'
               }`}
             >
@@ -868,18 +892,27 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
             </button>
             <button
               type="button"
+              onClick={() => setView('actividad')}
+              className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center truncate ${
+                view === 'actividad' ? 'bg-white text-[var(--brand-primary)] shadow-sm' : 'text-[#6B7A8D] hover:text-[#0B1929]'
+              }`}
+            >
+              Actividad
+            </button>
+            <button
+              type="button"
               onClick={() => setView('muscular')}
-              className={`px-3 sm:px-5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
+              className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1 truncate ${
                 view === 'muscular' ? 'bg-white text-[var(--brand-primary)] shadow-sm' : 'text-[#6B7A8D] hover:text-[#0B1929]'
               }`}
             >
-              <span>Muscular</span>
+              <span className="truncate">Muscular</span>
               {isEstandar && <Lock className="w-3 h-3 text-amber-500 shrink-0" />}
             </button>
             <button
               type="button"
               onClick={() => setView('galeria')}
-              className={`px-3 sm:px-5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center ${
+              className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center truncate ${
                 view === 'galeria' ? 'bg-white text-[var(--brand-primary)] shadow-sm' : 'text-[#6B7A8D] hover:text-[#0B1929]'
               }`}
             >
@@ -1841,6 +1874,21 @@ export default function Progreso({ cliente, isSelfManaged, isActive = true }) {
               </div>
             )}
           </div>
+        )}
+
+        {view === 'actividad' && (
+          <Suspense fallback={<div className="p-4 md:p-0"><MetricsSkeleton /></div>}>
+            <Pasos
+              cliente={cliente}
+              isActive={isActive && view === 'actividad'}
+              ultimoPeso={ultimoPeso ?? (parseFloat(current?.peso) || null)}
+              ultimaEstatura={ultimaEstatura ?? (parseFloat(current?.estatura) || null)}
+              sexoFallback={sexoFallback}
+              metaPasos={metaPasos}
+              isSelfManaged={isSelfManaged}
+              embedded={true}
+            />
+          </Suspense>
         )}
       </div>
 
