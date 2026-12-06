@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, User } from "lucide-react";
+import { ChevronLeft, ChevronRight, Settings, User } from "lucide-react";
 import { useBrand } from "../BrandContext";
 import { Capacitor } from "@capacitor/core";
 import { CachedImage } from "../../lib/mediaCache";
@@ -18,7 +18,7 @@ import { CachedImage } from "../../lib/mediaCache";
  * @param {Function} setActive - Función para cambiar tab
  * @param {Object}   session  - Objeto de sesión (para nombre/rol)
  */
-export function AppLayout({ children, nav, active, setActive, session, userAvatar: userAvatarProp }) {
+export function AppLayout({ children, nav, active, setActive, session, userAvatar: userAvatarProp, showMobileAjustesTab = true }) {
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
   const brand = useBrand();
@@ -108,35 +108,47 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
           )}
         </div>
 
-        {/* User Pill */}
+        {/* User Pill -> Ajustes y Cambio de Perfil */}
         {!collapsed ? (
           <div className="mx-3 mt-4 mb-1 flex items-center justify-between">
-            <button onClick={() => setActive("perfil")} className={`flex-1 min-w-0 px-3 py-2.5 rounded-xl border flex items-center gap-2.5 transition-all text-left ${active ==="perfil" ?"bg-white border-[var(--brand-primary)] shadow-sm" :"bg-white border-[#E2E5EA] shadow-sm hover:border-[var(--brand-primary)]"}`}>
+            <button
+              type="button"
+              onClick={() => setActive("perfil")}
+              title="Ajustes y Cambiar Perfil"
+              className={`flex-1 min-w-0 px-3 py-2.5 rounded-xl border flex items-center gap-2.5 transition-all text-left cursor-pointer ${active ==="perfil" ?"bg-white border-[var(--brand-primary)] shadow-sm" :"bg-white border-[#E2E5EA] shadow-sm hover:border-[var(--brand-primary)]"}`}
+            >
               {liveAvatar ? (
                 <CachedImage
                   src={liveAvatar}
                   alt={userName}
-                  className="w-7 h-7 rounded-lg object-cover flex-shrink-0 border border-slate-200"
+                  className="w-7 h-7 rounded-full object-cover flex-shrink-0 border border-slate-200"
                   fallback={
-                    <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background:"var(--brand-primary)" }}>
+                    <div className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0" style={{ background:"var(--brand-primary)" }}>
                       <User size={13} strokeWidth={2} className="text-white" />
                     </div>
                   }
                 />
               ) : (
-                <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background:"var(--brand-primary)" }}>
+                <div className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0" style={{ background:"var(--brand-primary)" }}>
                   <User size={13} strokeWidth={2} className="text-white" />
                 </div>
               )}
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-[#0B1929] truncate leading-tight">{userName}</p>
                 <p className="text-[10px] text-[#6B7A8D] leading-tight truncate">{subtitle}</p>
               </div>
+              <Settings size={14} className={`shrink-0 transition-colors ${active === "perfil" ? "text-[var(--brand-primary)]" : "text-[#94A3B8]"}`} />
             </button>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2 mt-4 mb-1">
-            <button onClick={() => setActive("perfil")} className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all overflow-hidden ${active ==="perfil" ?"ring-2 ring-offset-2 ring-[var(--brand-primary)]" :"hover:scale-105"}`} style={{ background:"var(--brand-primary)" }}>
+            <button
+              type="button"
+              onClick={() => setActive("perfil")}
+              title="Ajustes y Cambiar Perfil"
+              className={`w-8 h-8 rounded-full flex items-center justify-center transition-all overflow-hidden cursor-pointer ${active ==="perfil" ?"ring-2 ring-offset-2 ring-[var(--brand-primary)]" :"hover:scale-105"}`}
+              style={{ background:"var(--brand-primary)" }}
+            >
               {liveAvatar ? (
                 <CachedImage
                   src={liveAvatar}
@@ -250,48 +262,62 @@ export function AppLayout({ children, nav, active, setActive, session, userAvata
           className="overflow-x-auto scroll-hide w-full relative z-20"
         >
         <div className="flex items-stretch justify-center min-w-full w-max">
-        {nav.map(({ id, label, icon }, index) => {
+        {nav.map(({ id, label, icon }) => {
           const isActive = active === id;
-          const isMid = index === Math.ceil(nav.length / 2);
-          const isPerfilActive = active ==="perfil";
-          
           return (
-            <React.Fragment key={id}>
-              {isMid && (
-                <button
-                  onClick={() => setActive("perfil")}
-                  className={`flex-1 min-w-[72px] max-w-[88px] flex-shrink-0 flex flex-col items-center justify-center gap-0.5 py-2.5 transition-all ${isPerfilActive ?"text-[var(--brand-primary)]" :"text-[#9BA5B0]"}`}
-                >
-                  <span className="block h-0.5 w-5 rounded-full mb-1 transition-all" style={{ background: isPerfilActive ?"var(--brand-primary)" :"transparent" }} />
-                  <span className={`transition-transform ${isPerfilActive ?"scale-110" :"scale-100"}`}>
-                    <User size={18} strokeWidth={1.5} />
-                  </span>
-                  <span className={`text-[10px] font-medium leading-none mt-0.5 ${isPerfilActive ?"font-semibold" :""}`}>
-                    Perfil
-                  </span>
-                </button>
-              )}
-              <button
-                onClick={() => {
-                  setActive(id);
-                }}
-                className={`flex-1 min-w-[72px] max-w-[88px] flex-shrink-0 flex flex-col items-center justify-center gap-0.5 py-2.5 transition-all ${isActive ?"text-[var(--brand-primary)]" :"text-[#9BA5B0]"}`}
-              >
-                {/* Indicador activo encima del ícono */}
-                <span
-                  className="block h-0.5 w-5 rounded-full mb-1 transition-all"
-                  style={{ background: isActive ?"var(--brand-primary)" :"transparent" }}
-                />
-                <span className={`transition-transform ${isActive ?"scale-110" :"scale-100"}`}>
-                  {icon}
-                </span>
-                <span className={`text-[10px] font-medium leading-none mt-0.5 ${isActive ?"font-semibold" :""}`}>
-                  {label}
-                </span>
-              </button>
-            </React.Fragment>
+            <button
+              key={id}
+              type="button"
+              onClick={() => {
+                setActive(id);
+              }}
+              className={`flex-1 min-w-[70px] max-w-[88px] flex-shrink-0 flex flex-col items-center justify-center gap-0.5 py-2.5 transition-all ${isActive ?"text-[var(--brand-primary)]" :"text-[#9BA5B0]"}`}
+            >
+              {/* Indicador activo encima del ícono */}
+              <span
+                className="block h-0.5 w-5 rounded-full mb-1 transition-all"
+                style={{ background: isActive ?"var(--brand-primary)" :"transparent" }}
+              />
+              <span className={`transition-transform ${isActive ?"scale-110" :"scale-100"}`}>
+                {icon}
+              </span>
+              <span className={`text-[10px] font-medium leading-none mt-0.5 ${isActive ?"font-semibold" :""}`}>
+                {label}
+              </span>
+            </button>
           );
         })}
+        {showMobileAjustesTab && (() => {
+          const isPerfilActive = active === "perfil";
+          return (
+            <button
+              key="perfil"
+              type="button"
+              onClick={() => setActive("perfil")}
+              className={`flex-1 min-w-[70px] max-w-[88px] flex-shrink-0 flex flex-col items-center justify-center gap-0.5 py-2.5 transition-all ${isPerfilActive ? "text-[var(--brand-primary)]" : "text-[#9BA5B0]"}`}
+            >
+              <span
+                className="block h-0.5 w-5 rounded-full mb-1 transition-all"
+                style={{ background: isPerfilActive ? "var(--brand-primary)" : "transparent" }}
+              />
+              <span className={`transition-transform flex items-center justify-center ${isPerfilActive ? "scale-110" : "scale-100"}`}>
+                {liveAvatar ? (
+                  <CachedImage
+                    src={liveAvatar}
+                    alt={userName}
+                    className={`w-[20px] h-[20px] rounded-full object-cover border ${isPerfilActive ? "border-[var(--brand-primary)] ring-2 ring-[var(--brand-primary)]/25" : "border-[#CBD5E1]"}`}
+                    fallback={<User size={18} strokeWidth={1.5} />}
+                  />
+                ) : (
+                  <User size={18} strokeWidth={1.5} />
+                )}
+              </span>
+              <span className={`text-[10px] font-medium leading-none mt-0.5 ${isPerfilActive ? "font-semibold" : ""}`}>
+                Ajustes
+              </span>
+            </button>
+          );
+        })()}
         </div>
       </nav>
       </div>

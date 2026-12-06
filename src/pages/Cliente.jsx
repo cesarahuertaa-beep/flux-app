@@ -104,10 +104,20 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
   
   const [tabState, setTab] = useState(() => {
     const saved = sessionStorage.getItem("flux_cliente_tab");
-    return saved ? saved : "perfil";
+    return saved ? saved : "nutricion";
   });
 
   const tab = isEmbedded ? embeddedTab : tabState;
+  const prevTabRef = useRef("nutricion");
+  useEffect(() => {
+    if (tab && tab !== "perfil") {
+      prevTabRef.current = tab;
+    }
+  }, [tab]);
+
+  useBackButton(!isEmbedded && tab === "perfil", () => {
+    setTab(prevTabRef.current || "nutricion");
+  }, 5);
 
   const [visitedTabs, setVisitedTabs] = useState(() => new Set([tab]));
 
@@ -770,7 +780,7 @@ export default function ClienteView({ session, onLogout, isAtletaMode, onBackToA
           {(tab === "perfil" || visitedTabs.has("perfil")) && (
             <div className={tab === "perfil" ? "flex-1 flex flex-col" : "hidden"}>
               {isAtletaMode ? (
-                <PerfilNutriologo profileId={session.profileId} onLogout={onLogout} role={session.adminRole} onChangeRole={onChangeRole} onRolesUpdated={onRolesUpdated} multiRoles={multiRoles} />
+                <PerfilNutriologo profileId={session.profileId} onLogout={onLogout} role={session.adminRole} onChangeRole={onChangeRole} onRolesUpdated={onRolesUpdated} multiRoles={multiRoles} hideExtraSections={true} />
               ) : (
                 <UserProfile session={session} onLogout={onLogout} onChangeRole={onChangeRole} onRolesUpdated={onRolesUpdated} multiRoles={multiRoles} />
               )}

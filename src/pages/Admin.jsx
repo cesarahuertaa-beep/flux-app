@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { 
   Users, Folder, CalendarDays, UsersRound, Building2, 
-  Search, Plus, Activity, Edit2, MessageCircle, AlertCircle, X, ShoppingBag, CreditCard, Banknote 
+  Search, Plus, Activity, Edit2, MessageCircle, AlertCircle, X, ShoppingBag, Banknote 
 , UserCheck, Dumbbell, BarChart2, User, CheckCircle2, UtensilsCrossed, Camera, Trash2, Check,
   Clock, Sparkles, ChevronDown,
   Mail, Phone, Target, ClipboardList, Footprints, Bookmark
@@ -25,7 +25,6 @@ import { lazyWithRetry as lazyRetry } from "../lib/chunkRecovery";
 const Biblioteca = lazyRetry(() => import("../components/admin/Biblioteca").then((m) => ({ default: m.Biblioteca })));
 const ProgramarCliente = lazyRetry(() => import("../components/admin/ProgramarCliente").then((m) => ({ default: m.ProgramarCliente })));
 const MisPlantillas = lazyRetry(() => import("../components/admin/MisPlantillas").then((m) => ({ default: m.MisPlantillas })));
-const MiMembresiaCivil = lazyRetry(() => import("../components/admin/MiMembresiaCivil"));
 const GestionEquipo = lazyRetry(() => import("../components/admin/GestionEquipo").then((m) => ({ default: m.GestionEquipo })));
 const AgendaAdmin = lazyRetry(() => import("../components/admin/AgendaAdmin").then((m) => ({ default: m.AgendaAdmin })));
 const ClienteView = lazyRetry(() => import("./Cliente"));
@@ -33,9 +32,7 @@ const UserProfile = lazyRetry(() => import("../components/UserProfile"));
 const PerfilNutriologo = lazyRetry(() => import("../components/admin/PerfilNutriologo"));
 const Aprobaciones = lazyRetry(() => import("../components/admin/Aprobaciones"));
 const GestorTienda = lazyRetry(() => import("../components/admin/GestorTienda"));
-const MiMembresia = lazyRetry(() => import("../components/admin/MiMembresia"));
 const ControlPagos = lazyRetry(() => import("../components/admin/ControlPagos"));
-const MisComisiones = lazyRetry(() => import("../components/admin/MisComisiones"));
 const DirectorioSuperadmin = lazyRetry(() => import("../components/admin/DirectorioSuperadmin").then((m) => ({ default: m.DirectorioSuperadmin })));
 const ExpedienteClinicoModal = lazyRetry(() => import("../components/clinical/ExpedienteClinicoModal"));
 
@@ -54,37 +51,86 @@ const sanitizeWhatsAppPhone = (phone) => {
   return clean;
 };
 
-const SubComponentWrapper = ({ children, title, subtitle, eyebrow = "Panel de Administración", action }) => (
-  <div className="flex-1 min-h-full flex flex-col w-full min-w-0 max-w-full text-[#0B1929] bg-white md:bg-[#F7F9FC]">
-    {title && (
-      <div className="px-4 md:px-8 pt-3 pb-2.5 md:pt-8 md:pb-6 bg-white border-b-0 md:border-b border-[#E2E8F0] flex items-center justify-between gap-2 md:gap-4 shrink-0 min-w-0 max-w-full">
-        <div className="min-w-0">
-          <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
-            {eyebrow}
-          </p>
-          <h1 className="text-lg md:text-2xl font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>{title}</h1>
-          {subtitle && <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">{subtitle}</p>}
-        </div>
-        {action}
-      </div>
-    )}
-    <div className="flex-1 w-full min-w-0 max-w-full relative p-0 md:p-8 flex flex-col">
-      <Suspense fallback={<ListSkeleton rows={4} />}>
-        {children}
-      </Suspense>
-    </div>
-  </div>
-);
-
 export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoAtleta, onChangeRole, onRolesUpdated, multiRoles, clienteData, session }) {
   const isCivil = role ==="civil";
   const brand = useBrand();
   const { setBrandColor } = brand;
   
+  const defaultPrimaryTab = isCivil ? "mi_plan" : "clientes";
+
   const [tab, setTab] = useState(() => {
+    if (typeof window !== "undefined" && window.location.hash === "#membresia") {
+      return isSuperadmin ? "pagos" : "perfil";
+    }
     const saved = sessionStorage.getItem("flux_admin_tab");
-    return saved ? saved :"perfil";
+    if (saved === "membresia") return isSuperadmin ? "pagos" : "perfil";
+    if (saved === "comisiones") return (role === "staff" || role === "administrativo") ? "perfil" : defaultPrimaryTab;
+    return saved || defaultPrimaryTab;
   });
+
+  const [ajustesSection, setAjustesSection] = useState(() => {
+    if (typeof window !== "undefined" && window.location.hash === "#membresia") {
+      return (!isSuperadmin && role !== "staff" && role !== "administrativo") ? "membresia" : "cuenta";
+    }
+    const saved = sessionStorage.getItem("flux_admin_tab");
+    if (saved === "membresia" && !isSuperadmin && role !== "staff" && role !== "administrativo") return "membresia";
+    if (saved === "comisiones" && (role === "staff" || role === "administrativo")) return "comisiones";
+    return "cuenta";
+  });
+
+  const tabRef = useRef(tab);
+  const prevTabRef = useRef(defaultPrimaryTab);
+
+  const handleSetTab = useCallback((nextTabOrUpdater) => {
+    const prev = tabRef.current;
+    const resolved = typeof nextTabOrUpdater === "function" ? nextTabOrUpdater(prev) : nextTabOrUpdater;
+    if (!resolved) return;
+
+    if (resolved === "membresia") {
+      if (isSuperadmin) {
+        if (prev !== "pagos") prevTabRef.current = prev || defaultPrimaryTab;
+        setTab("pagos");
+        return;
+      }
+      if (prev !== "perfil") prevTabRef.current = prev || defaultPrimaryTab;
+      if (role !== "staff" && role !== "administrativo") {
+        setAjustesSection("membresia");
+      }
+      setTab("perfil");
+      return;
+    }
+
+    if (resolved === "comisiones") {
+      if (prev !== "perfil") prevTabRef.current = prev || defaultPrimaryTab;
+      setAjustesSection((role === "staff" || role === "administrativo") ? "comisiones" : "cuenta");
+      setTab("perfil");
+      return;
+    }
+
+    if (resolved === "perfil") {
+      if (prev !== "perfil") {
+        prevTabRef.current = prev || defaultPrimaryTab;
+        setAjustesSection("cuenta");
+      }
+      setTab("perfil");
+      return;
+    }
+
+    setTab(resolved);
+  }, [isSuperadmin, role, defaultPrimaryTab]);
+
+  const handleSetTabRef = useRef(handleSetTab);
+
+  useEffect(() => {
+    tabRef.current = tab;
+    if (tab && tab !== "perfil") {
+      prevTabRef.current = tab;
+    }
+  }, [tab]);
+
+  useEffect(() => {
+    handleSetTabRef.current = handleSetTab;
+  }, [handleSetTab]);
 
   const [visitedTabs, setVisitedTabs] = useState(() => new Set([tab]));
 
@@ -101,12 +147,32 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
   }, [tab]);
 
   useEffect(() => {
+    const clearMembresiaHash = () => {
+      if (window.location.hash === "#membresia") {
+        try {
+          window.history.replaceState({}, "", window.location.pathname + window.location.search);
+        } catch {
+          // ignore
+        }
+      }
+    };
+    clearMembresiaHash();
     const onNavigateTab = (e) => {
       const nextTab = e?.detail?.tab;
-      if (nextTab) setTab(nextTab);
+      if (nextTab) handleSetTabRef.current(nextTab);
+    };
+    const onHashChange = () => {
+      if (window.location.hash === "#membresia") {
+        handleSetTabRef.current("membresia");
+        clearMembresiaHash();
+      }
     };
     window.addEventListener("flux:navigate-tab", onNavigateTab);
-    return () => window.removeEventListener("flux:navigate-tab", onNavigateTab);
+    window.addEventListener("hashchange", onHashChange);
+    return () => {
+      window.removeEventListener("flux:navigate-tab", onNavigateTab);
+      window.removeEventListener("hashchange", onHashChange);
+    };
   }, []);
 
   // Precargar pasivamente en segundo plano los módulos correspondientes al rol tras el primer pintado
@@ -116,7 +182,6 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       import("./Cliente").catch(() => {});
       if (isCivil) {
         import("../components/UserProfile").catch(() => {});
-        import("../components/admin/MiMembresiaCivil").catch(() => {});
       } else {
         import("../components/admin/PerfilNutriologo").catch(() => {});
         import("../components/clinical/ExpedienteClinicoModal").catch(() => {});
@@ -186,7 +251,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
         invalidateCache("clientes");
         hasCheckedPagoRef.current = false;
         setBloqueado(false);
-        setTab("membresia");
+        handleSetTabRef.current("membresia");
         setMsg("✓ ¡Pago con tarjeta confirmado! Tu membresía se está actualizando.");
         url.searchParams.delete("pago");
         window.history.replaceState({}, "", url.toString());
@@ -323,6 +388,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
         const updateBloqueado = async (shouldBlock, inGrace = false) => {
           setBloqueado(shouldBlock);
           setDiasGracia(inGrace);
+          if (shouldBlock) setAjustesSection("membresia");
           try {
             const current = await dbGet(`profiles?id=eq.${myId}&select=bloqueado`);
             if (current && current.length > 0 && current[0]?.bloqueado !== shouldBlock) {
@@ -765,10 +831,10 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
   }, [loadClientes, loadBiblioteca]);
 
   useEffect(() => {
-    if (tab === "membresia" && isSuperadmin) {
-      setTab("pagos");
+    if (tab === "membresia" || tab === "comisiones") {
+      handleSetTabRef.current(tab);
     }
-  }, [tab, isSuperadmin]);
+  }, [tab]);
 
   useEffect(() => {
     if (!isSuperadmin) return;
@@ -790,6 +856,9 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
     setSelected(null);
     setTab("clientes");
   }, 16);
+  useBackButton(tab === "perfil" && !bloqueado, () => {
+    handleSetTabRef.current(prevTabRef.current || defaultPrimaryTab);
+  }, 5);
 
   useEffect(() => {
     if (tab === "programar" && !selected) {
@@ -1312,7 +1381,6 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
     ...(personalServices.entrenamiento ? [{ id:"entrenamiento", label:"Entrenamiento", icon: <Dumbbell size={18} strokeWidth={1.5} /> }] : []),
     { id:"pasos",           label:"Pasos",         icon: <Footprints size={18} strokeWidth={1.5} /> },
     { id:"progreso_atleta", label:"Progreso",      icon: <Camera size={18} strokeWidth={1.5} /> },
-    { id:"membresia",       label:"Membresía",     icon: <CreditCard size={18} strokeWidth={1.5} /> },
   ]
   : role ==="staff"
     ? [
@@ -1325,22 +1393,17 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
           if (item.id === "entrenamiento") return personalServices.entrenamiento;
           return true;
         }),
-        { id:"comisiones", label:"Mis Comisiones", icon: <Banknote size={18} strokeWidth={1.5} /> }
       ]
     : role ==="administrativo"
       ? [
           { id:"clientes",   label:"Clientes", icon: <Users size={18} strokeWidth={1.5} /> },
           { id:"agenda",     label:"Agenda",   icon: <CalendarDays size={18} strokeWidth={1.5} /> },
-          { id:"comisiones", label:"Mis Comisiones", icon: <Banknote size={18} strokeWidth={1.5} /> }
         ]
       : [
           { id:"clientes",   label: isSuperadmin ?"Directorio" :"Clientes",   icon: <Users size={18} strokeWidth={1.5} /> },
           { id:"agenda",     label:"Agenda",     icon: <CalendarDays size={18} strokeWidth={1.5} /> },
           { id:"plantillas", label:"Mis Plantillas", icon: <Bookmark size={18} strokeWidth={1.5} /> },
           { id:"equipo",     label:"Mi Equipo",  icon: <UsersRound size={18} strokeWidth={1.5} /> },
-          ...(!isSuperadmin ? [
-            { id:"membresia",  label:"Membresía",  icon: <CreditCard size={18} strokeWidth={1.5} /> }
-          ] : []),
           ...(isSuperadmin ? [
             { id:"aprobaciones", label:"Aprobaciones", icon: <UserCheck size={18} strokeWidth={1.5} /> },
             { id:"biblioteca", label:"Biblioteca", icon: <Folder size={18} strokeWidth={1.5} /> },
@@ -1353,6 +1416,15 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
           { id:"pasos",           label:"Pasos",         icon: <Footprints size={18} strokeWidth={1.5} /> },
           { id:"progreso_atleta", label:"Progreso",      icon: <Camera size={18} strokeWidth={1.5} /> }
         ];
+
+  const firstStaffTab = role === "staff" ? (SIDEBAR_ITEMS[0]?.id || "perfil") : null;
+  const isStaffTabAllowed = role !== "staff" || tab === "perfil" || tab === "programar" || SIDEBAR_ITEMS.some((item) => item.id === tab);
+
+  useEffect(() => {
+    if (role === "staff" && !isStaffTabAllowed && firstStaffTab) {
+      setTab(firstStaffTab);
+    }
+  }, [role, isStaffTabAllowed, firstStaffTab]);
 
   const staffHasMiPlan = isCivil || role !== "staff" || staffModules.includes("mi_entrenamiento");
   const canShowPersonalNutri = personalServices.nutricion && (isCivil || role !== "staff" || staffModules.includes("nutricion"));
@@ -1390,25 +1462,29 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
   };
 
 
-  if (bloqueado && tab !=="membresia") {
-    return <BloqueadoNutriologo onLogout={onLogout} onGoToMembresia={() => setTab("membresia")} />;
+  if (bloqueado && tab !== "perfil") {
+    return <BloqueadoNutriologo onLogout={onLogout} onGoToMembresia={() => handleSetTab("membresia")} />;
   }
 
   return (
     <AppLayout
       nav={SIDEBAR_ITEMS}
       active={tab === "programar" ? "clientes" : tab}
-      setActive={setTab}
+      setActive={handleSetTab}
       brand={brand}
       onLogout={onLogout}
       session={session}
       userAvatar={myProfile?.avatar_url || session?.data?.avatar_url || session?.avatar_url}
     >
       {diasGracia && !isCivil && (
-        <div className="bg-red-500 text-white p-3 text-center text-sm font-bold animate-pulse z-50 relative shrink-0 flex items-center justify-center gap-2">
+        <button
+          type="button"
+          onClick={() => handleSetTab("membresia")}
+          className="w-full bg-red-500 hover:bg-red-600 transition-colors text-white p-3 text-center text-sm font-bold animate-pulse z-50 relative shrink-0 flex items-center justify-center gap-2 cursor-pointer"
+        >
           <AlertCircle className="w-4 h-4 shrink-0 text-yellow-200" />
-          <span>Tu suscripción vence pronto. Sube tu comprobante en "Mi Membresía" antes de 48 horas para evitar la suspensión.</span>
-        </div>
+          <span>Tu suscripción vence pronto. Sube tu comprobante en Ajustes → Mi Membresía antes de 48 horas para evitar la suspensión.</span>
+        </button>
       )}
       {/* Toast Notification (visible en móvil y escritorio, respeta áreas seguras) */}
       {msg && (
@@ -1919,27 +1995,11 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
         </div>
       )}
 
-      {!isCivil && (role === "nutriologo" || role === "nutriologo_estudiante") && (tab === "membresia" || visitedTabs.has("membresia")) && (
-        <div className={tab === "membresia" ? "flex-1 flex flex-col bg-[#F7F9FC]" : "hidden"}>
-          <SubComponentWrapper title="Mi Membresía" subtitle="Consulta el estado de tu suscripción y sube tus comprobantes de pago">
-            <MiMembresia role={role} clientes={clientes} profileId={myId} setMsg={setMsg} onPaymentUploaded={handlePaymentUploaded} />
-          </SubComponentWrapper>
-        </div>
-      )}
-
       {(isSuperadmin || (role === "staff" && staffModules.includes("pagos"))) && (tab === "pagos" || visitedTabs.has("pagos")) && (
         <div className={tab === "pagos" ? "flex-1 flex flex-col bg-white md:bg-[#F7F9FC]" : "hidden"}>
           <Suspense fallback={<div className="p-6 md:p-8 max-w-5xl w-full mx-auto"><ListSkeleton rows={4} /></div>}>
             <ControlPagos setMsg={setMsg} />
           </Suspense>
-        </div>
-      )}
-
-      {(role === "staff" || role === "administrativo") && (tab === "comisiones" || visitedTabs.has("comisiones")) && (
-        <div className={tab === "comisiones" ? "flex-1 flex flex-col bg-[#F7F9FC]" : "hidden"}>
-          <SubComponentWrapper title="Mis Comisiones" subtitle="Resumen de tus comisiones generadas y estado de pago">
-            <MisComisiones myId={myId} setMsg={setMsg} />
-          </SubComponentWrapper>
         </div>
       )}
 
@@ -2359,7 +2419,20 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       {!isCivil && (tab === "perfil" || visitedTabs.has("perfil")) && (
         <div className={tab === "perfil" ? "flex-1 flex flex-col bg-[#F7F9FC]" : "hidden"}>
           <Suspense fallback={<div className="p-6 md:p-8 max-w-5xl w-full mx-auto"><ListSkeleton rows={4} /></div>}>
-            <PerfilNutriologo profileId={myId} onLogout={onLogout} role={role} onChangeRole={onChangeRole} onRolesUpdated={onRolesUpdated} multiRoles={multiRoles} />
+            <PerfilNutriologo
+              profileId={myId}
+              onLogout={onLogout}
+              role={role}
+              onChangeRole={onChangeRole}
+              onRolesUpdated={onRolesUpdated}
+              multiRoles={multiRoles}
+              clientes={clientes}
+              onPaymentUploaded={handlePaymentUploaded}
+              setMsg={setMsg}
+              activeSection={ajustesSection}
+              onSectionChange={setAjustesSection}
+              isLocked={bloqueado}
+            />
           </Suspense>
         </div>
       )}
@@ -2395,18 +2468,6 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
         </div>
       )}
 
-      {isCivil && (tab === "membresia" || visitedTabs.has("membresia")) && (
-        <div className={tab === "membresia" ? "min-h-full flex-1 flex flex-col bg-[#F7F9FC]" : "hidden"}>
-          <SubComponentWrapper
-            title="Mi Membresía"
-            subtitle="Gestiona tu suscripción mensual y sube tus comprobantes de pago"
-            eyebrow="Atleta Independiente"
-          >
-            <MiMembresiaCivil clienteData={clienteData} setMsg={setMsg} />
-          </SubComponentWrapper>
-        </div>
-      )}
-
       {isCivil && (tab === "perfil" || visitedTabs.has("perfil")) && (
         <div className={tab === "perfil" ? "min-h-full flex-1 flex flex-col bg-[#F7F9FC]" : "hidden"}>
           <Suspense fallback={<div className="p-6 md:p-8 max-w-5xl w-full mx-auto"><ListSkeleton rows={4} /></div>}>
@@ -2416,6 +2477,9 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
               onChangeRole={onChangeRole}
               onRolesUpdated={onRolesUpdated}
               multiRoles={multiRoles}
+              activeSection={ajustesSection}
+              onSectionChange={setAjustesSection}
+              setMsg={setMsg}
             />
           </Suspense>
         </div>

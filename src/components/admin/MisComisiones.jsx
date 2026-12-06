@@ -4,7 +4,7 @@ import { Banknote, CheckCircle2, Clock, Calendar, CheckSquare } from"lucide-reac
 import { getRatesForCutoff, getReceiptChargeMonthKey } from"../../utils/tarifas";
 import { CustomSelect } from "../ui/CustomSelect";
 
-export default function MisComisiones({ myId, setMsg }) {
+export default function MisComisiones({ myId, setMsg, embedded = false }) {
   const _peekMe = myId ? (dbPeek(`profiles?id=eq.${myId}&select=nombre`) || dbPeek(`profiles?id=eq.${myId}`)) : null;
   const _peekCfg = dbPeek("configuracion_plataforma?id=eq.1");
   const [myName, setMyName] = useState(() => Array.isArray(_peekMe) && _peekMe.length > 0 ? (_peekMe[0].nombre || "") : null);
@@ -147,7 +147,7 @@ export default function MisComisiones({ myId, setMsg }) {
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto space-y-4 md:space-y-6 animate-fade-in pb-28 md:pb-8 pt-2 md:pt-0">
+    <div className={embedded ? "w-full space-y-4 md:space-y-6 animate-fade-in pb-4 md:pb-6" : "w-full max-w-4xl mx-auto space-y-4 md:space-y-6 animate-fade-in pb-28 md:pb-8 pt-2 md:pt-0"}>
       
       {/* Encabezado */}
       <div className="bg-white p-5 md:p-6 rounded-none md:rounded-2xl shadow-none md:shadow-sm border-y md:border border-[#E2E8F0] flex flex-col md:flex-row justify-between md:items-center gap-4">

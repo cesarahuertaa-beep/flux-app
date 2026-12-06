@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import { dbPatch, dbGet, dbGetFresh, dbPost, dbDel, storageListFolder, storageRemoveMany } from "../lib/supabase";
-import { LogOut, ShoppingBag, RefreshCw, CheckCircle2, MapPin, User, Mail, Phone, Trash2, AlertTriangle, X } from "lucide-react";
+import { LogOut, ShoppingBag, RefreshCw, CheckCircle2, MapPin, User, Mail, Phone, Trash2, AlertTriangle, X, CreditCard } from "lucide-react";
 import { Capacitor } from "@capacitor/core";
 import DatosPersonalesCard from "./admin/DatosPersonalesCard";
 import { syncPersonalData } from "../lib/supabase";
@@ -11,12 +11,33 @@ import { CachedImage } from "../lib/mediaCache";
 import { showFluxAlert } from "./ui/ConfirmModal";
 import { refreshUserRoles, deletePatientAccount, deleteNutriologoAccount, deleteCollaboratorAccount } from "../lib/authRoles";
 import { peekClinicalRecord, saveClinicalRecord } from "../lib/clinicalRecord";
+import { lazyWithRetry as lazyRetry } from "../lib/chunkRecovery";
+import { ListSkeleton } from "./ui/Skeleton";
 
-export default function UserProfile({ session, onLogout, onChangeRole, onRolesUpdated, multiRoles }) {
+const MiMembresiaCivil = lazyRetry(() => import("./admin/MiMembresiaCivil"));
+
+export default function UserProfile({
+  session,
+  onLogout,
+  onChangeRole,
+  onRolesUpdated,
+  multiRoles,
+  activeSection,
+  onSectionChange,
+  setMsg,
+}) {
   const navigate = useNavigate();
   const user = session?.data || session; // Cliente o Admin
   const isCliente = session?.role === "cliente" || session?.role === "civil";
+  const isCivilAccount = session?.role === "civil";
   const isSuperadmin = session?.role === "superadmin" || user?.role === "superadmin";
+
+  const [internalSection, setInternalSection] = useState("cuenta");
+  const currentSection = activeSection || internalSection;
+  const setCurrentSection = (sec) => {
+    if (typeof onSectionChange === "function") onSectionChange(sec);
+    else setInternalSection(sec);
+  };
   
   const [currentMultiRoles, setCurrentMultiRoles] = useState(multiRoles || []);
   const hasMultipleRoles = (currentMultiRoles || []).filter(
@@ -246,18 +267,58 @@ export default function UserProfile({ session, onLogout, onChangeRole, onRolesUp
   return (
     <div className="w-full flex-1 flex flex-col bg-[#F7F9FC]">
       <div className="px-4 md:px-8 py-3.5 md:pt-8 md:pb-6 bg-white border-b border-[#E2E8F0]">
-        <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
-          Mi Cuenta
-        </p>
-        <h1 className="text-lg md:text-2xl font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
-          Ajustes y Perfil
-        </h1>
-        <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
-          Gestiona tu información personal, cambio de perfil e identidad en la plataforma.
-        </p>
+        <div className="max-w-5xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-3">
+          <div>
+            <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
+              Mi Cuenta
+            </p>
+            <h1 className="text-lg md:text-2xl font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
+              Ajustes
+            </h1>
+            <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
+              {currentSection === "membresia" && isCivilAccount
+                ? "Consulta tu suscripción actual y gestiona tu plan."
+                : "Gestiona tu información personal, cambio de perfil e identidad en la plataforma."}
+            </p>
+          </div>
+
+          {isCivilAccount && (
+            <div className="inline-flex p-1 bg-[#F0F4FA] rounded-xl border border-[#E2E8F0] self-start md:self-auto w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={() => setCurrentSection("cuenta")}
+                className={`flex-1 sm:flex-initial h-[36px] md:h-[38px] px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  currentSection !== "membresia"
+                    ? "bg-white text-[var(--brand-primary)] shadow-2xs"
+                    : "text-[#6B7A8D] hover:text-[#0B1929]"
+                }`}
+              >
+                <User size={14} />
+                <span>Mi Perfil</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurrentSection("membresia")}
+                className={`flex-1 sm:flex-initial h-[36px] md:h-[38px] px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  currentSection === "membresia"
+                    ? "bg-white text-[var(--brand-primary)] shadow-2xs"
+                    : "text-[#6B7A8D] hover:text-[#0B1929]"
+                }`}
+              >
+                <CreditCard size={14} />
+                <span>Mi Membresía</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="max-w-5xl mx-auto w-full pb-28 md:pb-10 px-0 md:px-8 pt-0 md:pt-6 overflow-x-hidden">
+        {isCivilAccount && currentSection === "membresia" ? (
+          <Suspense fallback={<div className="p-6 md:p-8"><ListSkeleton rows={4} /></div>}>
+            <MiMembresiaCivil clienteData={user} setMsg={setMsg} />
+          </Suspense>
+        ) : (
         <div className="flex flex-col lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
           {hasMultipleRoles && (
             <div className="order-1 lg:col-span-5 lg:col-start-8 lg:row-start-1">
@@ -418,6 +479,7 @@ export default function UserProfile({ session, onLogout, onChangeRole, onRolesUp
             )}
           </div>
         </div>
+        )}
 
       {/* Modal de Confirmación de Eliminación de Cuenta */}
       {showDeleteModal && (

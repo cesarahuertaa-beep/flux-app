@@ -1,8 +1,8 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import { dbPeek, dbGet, dbGetFresh, dbPatch, dbPost } from "../../lib/supabase";
 import { peekClinicalRecord, saveClinicalRecord } from "../../lib/clinicalRecord";
-import { User, LogOut, CheckCircle2, RefreshCw, ShoppingBag, CreditCard, Loader2, XCircle, Trash2, AlertTriangle, X } from"lucide-react";
+import { User, LogOut, CheckCircle2, RefreshCw, ShoppingBag, CreditCard, Loader2, XCircle, Trash2, AlertTriangle, X, Banknote } from"lucide-react";
 import { useBrand } from"../BrandContext";
 import DatosPersonalesCard from"./DatosPersonalesCard";
 import IdentidadEmpresarialCard from"./IdentidadEmpresarialCard";
@@ -11,8 +11,27 @@ import { syncPersonalData } from"../../lib/supabase";
 import { isNativePlayApp } from "../../lib/playBilling";
 import { useBackButton } from "../../lib/backButtonHandler";
 import { refreshUserRoles, deleteNutriologoAccount, deleteCollaboratorAccount } from "../../lib/authRoles";
+import { lazyWithRetry as lazyRetry } from "../../lib/chunkRecovery";
+import { ListSkeleton } from "../ui/Skeleton";
 
-export default function PerfilNutriologo({ profileId, onLogout, role, onChangeRole, onRolesUpdated, multiRoles }) {
+const MiMembresia = lazyRetry(() => import("./MiMembresia"));
+const MisComisiones = lazyRetry(() => import("./MisComisiones"));
+
+export default function PerfilNutriologo({
+  profileId,
+  onLogout,
+  role,
+  onChangeRole,
+  onRolesUpdated,
+  multiRoles,
+  clientes = [],
+  onPaymentUploaded,
+  setMsg: setParentMsg,
+  activeSection,
+  onSectionChange,
+  isLocked = false,
+  hideExtraSections = false,
+}) {
   const navigate = useNavigate();
   const isPlayApp = isNativePlayApp();
   const _peekRows = profileId ? dbPeek(`profiles?id=eq.${profileId}`) : null;
@@ -31,6 +50,21 @@ export default function PerfilNutriologo({ profileId, onLogout, role, onChangeRo
   const isSuperadmin = effectiveRole === "superadmin";
   const isTeam = effectiveRole === "staff" || effectiveRole === "administrativo";
   const isEstudiante = effectiveRole === "nutriologo_estudiante";
+  const hasMembresiaTab = !hideExtraSections && (effectiveRole === "nutriologo" || effectiveRole === "nutriologo_estudiante");
+  const hasComisionesTab = !hideExtraSections && isTeam;
+
+  const [internalSection, setInternalSection] = useState("cuenta");
+  const rawSection = isLocked && hasMembresiaTab ? "membresia" : (activeSection || internalSection);
+  const currentSection =
+    (rawSection === "membresia" && hasMembresiaTab) || (rawSection === "comisiones" && hasComisionesTab)
+      ? rawSection
+      : "cuenta";
+
+  const setCurrentSection = (sec) => {
+    if (isLocked && sec !== "membresia") return;
+    if (typeof onSectionChange === "function") onSectionChange(sec);
+    else setInternalSection(sec);
+  };
 
   const [currentMultiRoles, setCurrentMultiRoles] = useState(multiRoles || []);
 
@@ -327,18 +361,100 @@ export default function PerfilNutriologo({ profileId, onLogout, role, onChangeRo
     <div className="w-full flex-1 flex flex-col bg-[#F7F9FC]">
       {/* Header estandarizado */}
       <div className="px-4 md:px-8 py-3.5 md:pt-8 md:pb-6 bg-white border-b border-[#E2E8F0]">
-        <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
-          Mi Cuenta
-        </p>
-        <h1 className="text-lg md:text-2xl font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
-          Ajustes y Perfil
-        </h1>
-        <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
-          Gestiona tu información personal, cambio de perfil e identidad en la plataforma.
-        </p>
+        <div className="max-w-5xl mx-auto flex flex-col md:flex-row md:items-end justify-between gap-3">
+          <div>
+            <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
+              Mi Cuenta
+            </p>
+            <h1 className="text-lg md:text-2xl font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
+              Ajustes
+            </h1>
+            <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
+              {currentSection === "membresia"
+                ? "Consulta el estado de tu suscripción y gestiona tu plan."
+                : currentSection === "comisiones"
+                ? "Resumen de tus comisiones generadas y estado de transferencia."
+                : "Gestiona tu información personal, cambio de perfil e identidad en la plataforma."}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 self-start md:self-auto w-full sm:w-auto">
+            {(hasMembresiaTab || hasComisionesTab) && !isLocked && (
+              <div className="inline-flex p-1 bg-[#F0F4FA] rounded-xl border border-[#E2E8F0] w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => setCurrentSection("cuenta")}
+                  className={`flex-1 sm:flex-initial h-[36px] md:h-[38px] px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                    currentSection === "cuenta"
+                      ? "bg-white text-[var(--brand-primary)] shadow-2xs"
+                      : "text-[#6B7A8D] hover:text-[#0B1929]"
+                  }`}
+                >
+                  <User size={14} />
+                  <span>Mi Perfil</span>
+                </button>
+                {hasMembresiaTab && (
+                  <button
+                    type="button"
+                    onClick={() => setCurrentSection("membresia")}
+                    className={`flex-1 sm:flex-initial h-[36px] md:h-[38px] px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                      currentSection === "membresia"
+                        ? "bg-white text-[var(--brand-primary)] shadow-2xs"
+                        : "text-[#6B7A8D] hover:text-[#0B1929]"
+                    }`}
+                  >
+                    <CreditCard size={14} />
+                    <span>Mi Membresía</span>
+                  </button>
+                )}
+                {hasComisionesTab && (
+                  <button
+                    type="button"
+                    onClick={() => setCurrentSection("comisiones")}
+                    className={`flex-1 sm:flex-initial h-[36px] md:h-[38px] px-4 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                      currentSection === "comisiones"
+                        ? "bg-white text-[var(--brand-primary)] shadow-2xs"
+                        : "text-[#6B7A8D] hover:text-[#0B1929]"
+                    }`}
+                  >
+                    <Banknote size={14} />
+                    <span>Mis Comisiones</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {isLocked && onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="h-[38px] px-4 rounded-xl text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+              >
+                <LogOut size={14} />
+                <span>Salir</span>
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       <div className="max-w-5xl mx-auto w-full pb-28 md:pb-10 px-0 md:px-8 pt-0 md:pt-6 overflow-x-hidden">
+        {currentSection === "membresia" && hasMembresiaTab ? (
+          <Suspense fallback={<div className="p-6 md:p-8"><ListSkeleton rows={4} /></div>}>
+            <MiMembresia
+              role={effectiveRole}
+              clientes={clientes}
+              profileId={profileId}
+              setMsg={setParentMsg || setMsg}
+              onPaymentUploaded={onPaymentUploaded}
+            />
+          </Suspense>
+        ) : currentSection === "comisiones" && hasComisionesTab ? (
+          <Suspense fallback={<div className="p-6 md:p-8"><ListSkeleton rows={4} /></div>}>
+            <MisComisiones myId={profileId} setMsg={setParentMsg || setMsg} embedded />
+          </Suspense>
+        ) : (
+        <>
         {err && <div className="mx-4 md:mx-0 mt-4 md:mt-0 mb-4 bg-red-50 text-red-600 p-4 rounded-xl border border-red-200">{err}</div>}
         {msg && <div className="mx-4 md:mx-0 mt-4 md:mt-0 mb-4 bg-green-50 text-green-600 p-4 rounded-xl border border-green-200">{msg}</div>}
 
@@ -491,6 +607,8 @@ export default function PerfilNutriologo({ profileId, onLogout, role, onChangeRo
             )}
           </div>
         </div>
+        </>
+        )}
 
       {showDeleteModal && (
         <div className="fixed inset-0 z-[200] bg-[#0B1929]/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in">
