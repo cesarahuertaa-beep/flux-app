@@ -134,9 +134,9 @@ export function AppLayout({
           )}
         </div>
 
-        {/* User Pill -> Ajustes + Botón inferior de Switch Rápido de Perfil (solo Escritorio) */}
+        {/* User Pill -> Ajustes (solo Escritorio) */}
         {!collapsed ? (
-          <div className="mx-3 mt-3.5 mb-1 flex flex-col gap-1.5">
+          <div className="mx-3 mt-3.5 mb-1">
             <button
               type="button"
               onClick={() => setActive("perfil")}
@@ -169,18 +169,6 @@ export function AppLayout({
               </div>
               <Settings size={14} className={`shrink-0 transition-colors ${active === "perfil" ? "text-[var(--brand-primary)]" : "text-[#94A3B8]"}`} />
             </button>
-            {canQuickSwitchRole && (
-              <button
-                type="button"
-                onClick={() => setShowRoleModal(true)}
-                title="Cambiar de perfil o clínica"
-                aria-label="Cambiar de perfil"
-                className="w-full h-8 px-2.5 rounded-xl bg-[#F7F9FC] hover:bg-[var(--brand-primary)]/[0.08] text-[#475569] hover:text-[var(--brand-primary)] text-[11px] font-semibold flex items-center justify-between transition-colors cursor-pointer"
-              >
-                <span>Cambiar perfil</span>
-                <ArrowLeftRight size={13} className="shrink-0" />
-              </button>
-            )}
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2 mt-3.5 mb-1">
@@ -202,17 +190,6 @@ export function AppLayout({
                 <User size={13} strokeWidth={2} className="text-white" />
               )}
             </button>
-            {canQuickSwitchRole && (
-              <button
-                type="button"
-                onClick={() => setShowRoleModal(true)}
-                title="Cambiar de perfil"
-                aria-label="Cambiar de perfil"
-                className="w-8 h-8 rounded-lg bg-[#F7F9FC] hover:bg-[var(--brand-primary)]/[0.1] text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors cursor-pointer"
-              >
-                <ArrowLeftRight size={13} />
-              </button>
-            )}
           </div>
         )}
 
