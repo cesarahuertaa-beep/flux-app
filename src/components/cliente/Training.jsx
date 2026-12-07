@@ -9,7 +9,7 @@ import { ConfirmModal } from "../ui/ConfirmModal";
 import { dbPeek } from "../../lib/supabase";
 import { getSeriesSuggestion, lookupExerciseHistory, getSeriesVisualLabels, getEffectiveSeriesIndices, isWarmupSeries, groupExercisesIntoBlocks, formatRestLabel, parseRawWeightToKg, evaluateRoutineWeekStatus } from "../../utils/routineHelpers";
 
-function TimerCard({ brandColor }) {
+function TimerCard({ brandColor, embedded = false }) {
   const [tState, setTState] = useState(() => timerStore.getState());
   const [editingField, setEditingField] = useState(null); // "min" | "sec" | null
   const [editText, setEditText] = useState("");
@@ -271,10 +271,12 @@ function TimerCard({ brandColor }) {
 
   return (
     <div
-      className={`border-b md:border shadow-none md:shadow-sm rounded-none md:rounded-xl p-4 flex items-center gap-4 mb-0 md:mb-3 transition-all duration-200 ${
-        isProgrammingPreset
-          ? "bg-amber-50/40 border-amber-400 ring-2 ring-amber-400/20"
-          : "bg-white border-[#E2E8F0]"
+      className={`${
+        embedded
+          ? `pt-3.5 flex items-center gap-4 transition-all duration-200 ${isProgrammingPreset ? "rounded-xl bg-amber-50/40 px-2 py-2" : ""}`
+          : `flux-card rounded-2xl p-4 flex items-center gap-4 mb-3 transition-all duration-200 ${
+              isProgrammingPreset ? "bg-amber-50/40 border-amber-400 ring-2 ring-amber-400/20" : ""
+            }`
       }`}
     >
       <div>
@@ -643,9 +645,25 @@ export default function Training({
         <h2 className="text-xl font-bold text-[#0B1929] mb-2" style={{ fontFamily:"DM Sans" }}>
           Rutina en preparación
         </h2>
-        <p className="text-sm text-[#6B7A8D]">
-          {isSelfManaged ?"Aún no has diseñado tu plan de entrenamiento." :"Tu nutriólogo está diseñando tu plan de entrenamiento."}
+        <p className="text-sm text-[#6B7A8D] max-w-sm">
+          {isSelfManaged ? "Aún no has diseñado tu plan de entrenamiento." : "Tu nutriólogo está diseñando tu plan de entrenamiento."}
         </p>
+        {isSelfManaged && (
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                sessionStorage.setItem("flux_programar_subtab", "deporte");
+              } catch {}
+              window.dispatchEvent(new CustomEvent("flux:programar-subtab", { detail: { subtab: "deporte" } }));
+              window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "mi_plan" } }));
+            }}
+            className="mt-5 h-[42px] px-5 rounded-xl bg-[var(--brand-primary)] text-white text-sm font-bold hover:opacity-90 transition-opacity inline-flex items-center gap-2 cursor-pointer"
+          >
+            <span>Diseñar mi rutina</span>
+            <ChevronRight size={16} />
+          </button>
+        )}
       </div>
     );
   }
@@ -919,6 +937,10 @@ export default function Training({
             <h1 className="text-lg md:text-2xl font-bold text-[#0B1929]" style={{ fontFamily: "DM Sans" }}>
               Entrenamiento
             </h1>
+            <p className="md:hidden text-[11px] flux-num text-[#6B7A8D] mt-0.5 truncate">
+              <span className="font-bold text-[var(--brand-primary)]">{ejercicios.length} ejercicios</span>
+              {totalSetsDay > 0 && ` · ${completedSetsDay}/${totalSetsDay} series`}
+            </p>
             {isSelfManaged ? (
               <p className="hidden md:block text-sm text-[#6B7A8D] mt-0.5">
                 Tu rutina activa — Semana {semanaActualCiclo}
@@ -934,7 +956,7 @@ export default function Training({
       </div>
 
       {/* ── Day tabs (las rutinas/días del cliente) ── */}
-      <div className="sticky top-0 z-30 bg-[#F7F9FC]/95 backdrop-blur-md px-4 sm:px-6 md:px-8 py-2.5 flux-hairline-b shrink-0">
+      <div className="sticky top-0 z-30 bg-[#F7F9FC]/95 backdrop-blur-md px-4 sm:px-6 md:px-8 py-2.5 shrink-0">
         <div className="max-w-6xl mx-auto">
           <div className="flex gap-1.5 overflow-x-auto scroll-hide">
             {rutinasValidas.map((r, i) => {
@@ -982,19 +1004,6 @@ export default function Training({
         </div>
       </div>
 
-      {/* ✨ Subtítulo del día activo ✨ */}
-      <div className="lg:hidden py-2.5 px-4 md:px-8 bg-[#F8FAFC] md:bg-transparent border-b md:border-b-0 border-[#E2E8F0] shrink-0 mb-0 md:mb-3">
-        <p className="text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase">
-          {(() => {
-            const nombre = rutinaActiva?.nombre;
-            if (!nombre) return `Rutina — Semana ${semanaActualCiclo}`;
-            const parts = String(nombre).split('|');
-            const title = parts.length > 1 ? parts.slice(1).join('|') : parts[0];
-            return `${title} — Semana ${semanaActualCiclo}`;
-          })()}
-        </p>
-      </div>
-
       {/* ── Lista de ejercicios y workspace dual ── */}
       <div
         className="px-0 md:px-8 lg:py-6 flex-1 pb-28 md:pb-10 min-h-0 max-w-6xl w-full mx-auto"
@@ -1002,10 +1011,16 @@ export default function Training({
       >
         {/* Bloque de builders compartidos + layout Móvil (< lg) y Split Escritorio (>= lg) */}
         {(() => {
-          const renderProgressAndSeal = () => (
-            <div className="space-y-0 md:space-y-3">
+          const renderProgressAndSeal = (embedded = false) => (
+            <div className={embedded ? "space-y-3" : "space-y-0 md:space-y-3"}>
               {/* Barra de Progreso de la Sesión del Día */}
-              <div className="bg-white flux-hairline-b md:border md:border-[rgba(15,23,42,0.08)] md:shadow-[var(--shadow-card)] rounded-none md:rounded-2xl px-4 py-3.5 flex flex-col gap-2">
+              <div
+                className={
+                  embedded
+                    ? "pb-3.5 flux-hairline-b flex flex-col gap-2"
+                    : "flux-card rounded-2xl px-4 py-3.5 flex flex-col gap-2"
+                }
+              >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-[#0B1929]">
                     Progreso del Día: {completedSetsDay}/{totalSetsDay} series
@@ -1099,9 +1114,11 @@ export default function Training({
 
           return (
             <div className="space-y-0 md:space-y-3 lg:space-y-0">
-              <div className="lg:hidden space-y-0 md:space-y-3">
-                {renderProgressAndSeal()}
-                <TimerCard brandColor="var(--brand-primary)" />
+              <div className="lg:hidden px-4 sm:px-6 md:px-0 pt-1.5 pb-3.5">
+                <div className="flux-card rounded-2xl p-4">
+                  {renderProgressAndSeal(true)}
+                  <TimerCard brandColor="var(--brand-primary)" embedded />
+                </div>
               </div>
 
               {(() => {
@@ -1376,7 +1393,7 @@ export default function Training({
                 const seriesColors = ["#0ea5e9", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444", "#14b8a6"];
 
                 return (
-                  <div className="px-4 md:px-5 pb-4 md:pb-5 border-t border-[#F0F4FA] pt-4">
+                  <div className="px-4 md:px-5 pb-4 md:pb-5 bg-[#FAFBFD] lg:bg-white border-t border-[#F0F4FA] pt-4">
                     {/* Fila superior: Miniatura GIF + Alternativas */}
                     <div className="flex items-start gap-4 mb-4">
                       <button
@@ -1813,14 +1830,29 @@ export default function Training({
                   exerciseBlocks.find((b) => b.items.some((it) => it.index === desktopExIdx)) || exerciseBlocks[0];
                 const desktopBlockIndex = exerciseBlocks.indexOf(desktopSelectedBlock);
 
+                const mobileRoutineTitle = (() => {
+                  const nombre = rutinaActiva?.nombre;
+                  if (!nombre) return `Rutina — Semana ${semanaActualCiclo}`;
+                  const parts = String(nombre).split("|");
+                  const title = parts.length > 1 ? parts.slice(1).join("|") : parts[0];
+                  return `${title} — Semana ${semanaActualCiclo}`;
+                })();
+
                 const mobileAccordions = (
                   <div className="lg:hidden">
-                    {ejercicios.length === 0 ? (
-                      <div className="bg-white border-b md:border border-[#E2E8F0] rounded-none md:rounded-xl p-6 text-center">
-                        <p className="text-sm text-[#6B7A8D] italic">No hay ejercicios registrados para este día.</p>
+                    <div className="bg-white md:bg-transparent flux-hairline-t flux-hairline-b md:border-t-0 md:border-b-0">
+                      <div className="px-4 md:px-0 pt-3.5 pb-3 flex items-center justify-between gap-2 flux-hairline-b md:border-b-0">
+                        <p className="text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase truncate">
+                          {mobileRoutineTitle}
+                        </p>
+                        <span className="text-[11px] flux-num text-[#6B7A8D] shrink-0">{ejercicios.length} ej.</span>
                       </div>
-                    ) : (
-                      <div className="bg-white md:bg-transparent rounded-none md:rounded-xl border-b md:border-b-0 border-[#E2E8F0] divide-y divide-[#E2E8F0] md:divide-y-0 md:space-y-3">
+                      {ejercicios.length === 0 ? (
+                        <div className="bg-white md:border border-[#E2E8F0] rounded-none md:rounded-xl p-6 text-center">
+                          <p className="text-sm text-[#6B7A8D] italic">No hay ejercicios registrados para este día.</p>
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-[rgba(15,23,42,0.06)] md:divide-y-0 md:space-y-3">
                         {exerciseBlocks.map((block, bIdx) => {
                           if (block.type === "superset") {
                             const blockKey = `${rutinaActiva?.id || "rut"}_${block.groupCode}_${bIdx}`;
@@ -1940,8 +1972,9 @@ export default function Training({
                             </div>
                           );
                         })}
-                      </div>
-                    )}
+                        </div>
+                      )}
+                    </div>
                     {renderSummaryActionBtn()}
                   </div>
                 );
