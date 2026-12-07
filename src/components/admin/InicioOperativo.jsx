@@ -450,7 +450,7 @@ export default function InicioOperativo({
                 </div>
               )}
               <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border border-[rgba(15,23,42,0.1)] shadow-xs flex items-center justify-center text-[#0B1929] group-hover:text-[var(--brand-primary)]">
-                {hasMultipleRoles ? <ArrowLeftRight size={10} /> : <Settings size={10} />}
+                <Settings size={10} />
               </span>
             </button>
 
@@ -787,7 +787,11 @@ export default function InicioOperativo({
                               <p className="text-xs sm:text-sm font-bold text-[#0B1929] truncate">{shortName}</p>
                               <p className="text-[11px] text-[#6B7A8D] truncate">
                                 {ret.isVenciendo
-                                  ? `Plan por vencer (${ret.daysToExpire}d)`
+                                  ? (ret.isVencido || (ret.daysToExpire ?? 0) < 0)
+                                    ? `Plan vencido (hace ${Math.abs(ret.daysToExpire || 0)}d)`
+                                    : ret.daysToExpire === 0
+                                    ? "Plan vence hoy"
+                                    : `Plan por vencer (${ret.daysToExpire}d)`
                                   : ret.isInactivo
                                   ? `Inactivo (${ret.daysInactive || ""}d)`
                                   : "Cuestionario pendiente"}

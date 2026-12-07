@@ -1459,13 +1459,13 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
     : role === "administrativo"
       ? [
           { id:"inicio",   label:"Inicio",    mobileLabel:"Inicio",    group:"Recepción", icon: <Home size={18} strokeWidth={1.5} /> },
-          { id:"clientes", label:"Clientes",  mobileLabel:"Pacientes", group:"Recepción", activeAliases: ["programar"], icon: <Users size={18} strokeWidth={1.5} /> },
+          { id:"clientes", label:"Pacientes", mobileLabel:"Pacientes", group:"Recepción", activeAliases: ["programar"], icon: <Users size={18} strokeWidth={1.5} /> },
           { id:"agenda",   label:"Agenda",    mobileLabel:"Agenda",    group:"Recepción", icon: <CalendarDays size={18} strokeWidth={1.5} /> },
         ]
       : isNutriRole
         ? [
             { id:"inicio",           label:"Inicio",         mobileLabel:"Inicio",     group:"Consultorio", icon: <Home size={18} strokeWidth={1.5} /> },
-            { id:"clientes",         label:"Clientes",       mobileLabel:"Pacientes",  group:"Consultorio", activeAliases: ["programar"], icon: <Users size={18} strokeWidth={1.5} /> },
+            { id:"clientes",         label:"Pacientes",      mobileLabel:"Pacientes",  group:"Consultorio", activeAliases: ["programar"], icon: <Users size={18} strokeWidth={1.5} /> },
             { id:"agenda",           label:"Agenda",         mobileLabel:"Agenda",     group:"Consultorio", icon: <CalendarDays size={18} strokeWidth={1.5} /> },
             { id:"plantillas",       label:"Mis Plantillas", mobileLabel:"Plantillas", group:"Consultorio", icon: <Bookmark size={18} strokeWidth={1.5} /> },
             {
@@ -1483,7 +1483,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
           ]
       : [
           { id:"inicio",           label:"Inicio",              mobileLabel:"Inicio",     group:"Plataforma",  icon: <Home size={18} strokeWidth={1.5} /> },
-          { id:"clientes",         label: isSuperadmin ? "Directorio" : "Clientes", mobileLabel: isSuperadmin ? "Directorio" : "Pacientes", group:"Plataforma", activeAliases: ["programar"], icon: <Users size={18} strokeWidth={1.5} /> },
+          { id:"clientes",         label: isSuperadmin ? "Directorio" : "Pacientes", mobileLabel: isSuperadmin ? "Directorio" : "Pacientes", group:"Plataforma", activeAliases: ["programar"], icon: <Users size={18} strokeWidth={1.5} /> },
           ...(isSuperadmin ? [
             { id:"aprobaciones",   label:"Aprobaciones",        mobileLabel:"Altas",      group:"Plataforma",  icon: <UserCheck size={18} strokeWidth={1.5} /> },
             { id:"pagos",          label:"Control de Ingresos", mobileLabel:"Ingresos",   group:"Plataforma",  icon: <Banknote size={18} strokeWidth={1.5} /> },
