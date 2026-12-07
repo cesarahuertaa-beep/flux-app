@@ -447,16 +447,6 @@ export default function InicioAtleta({
                 <span>Perfil</span>
               </button>
             )}
-            {isCivil && (
-              <button
-                type="button"
-                onClick={() => onNavigateTab?.("mi_plan")}
-                className="hidden md:inline-flex h-[40px] px-3.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)]/[0.1] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/[0.16] items-center gap-1.5 transition-colors cursor-pointer"
-              >
-                <Activity size={14} />
-                <span>Mi Plan</span>
-              </button>
-            )}
           </div>
         </div>
       </div>
@@ -483,7 +473,7 @@ export default function InicioAtleta({
                   </div>
                 </div>
 
-                {hasNutriService && diaActual ? (
+                {hasNutriService && diaActual && (
                   <button
                     type="button"
                     onClick={() => onNavigateTab?.("nutricion")}
@@ -492,16 +482,7 @@ export default function InicioAtleta({
                     <span>Menú</span>
                     <ChevronRight size={14} />
                   </button>
-                ) : isCivil ? (
-                  <button
-                    type="button"
-                    onClick={() => onNavigateTab?.("mi_plan")}
-                    className="text-xs font-semibold text-white/85 hover:text-white bg-white/10 hover:bg-white/15 px-3 py-1.5 rounded-xl inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
-                  >
-                    <span>Diseñar</span>
-                    <ChevronRight size={14} />
-                  </button>
-                ) : null}
+                )}
               </div>
 
               {hasNutriService && diaActual && !isFinished ? (
@@ -582,12 +563,28 @@ export default function InicioAtleta({
                   )}
                 </>
               ) : (
-                <div className="px-3.5 py-3 rounded-xl bg-white/[0.06] text-xs text-white/75">
-                  {isFinished
-                    ? "Completaste todas las semanas de tu ciclo actual."
-                    : isSelfManaged
-                    ? "Aún no tienes un plan alimenticio activo para hoy. Puedes seguir registrando tu agua aquí debajo."
-                    : "Tu especialista está preparando o actualizando tu plan alimenticio. Mientras tanto puedes registrar tu agua diaria."}
+                <div className="px-3.5 py-3 rounded-xl bg-white/[0.06] text-xs text-white/75 space-y-2">
+                  <p>
+                    {isFinished
+                      ? "Completaste todas las semanas de tu ciclo actual."
+                      : isSelfManaged
+                      ? "Aún no tienes un plan alimenticio activo para hoy. Puedes seguir registrando tu agua aquí debajo."
+                      : "Tu especialista está preparando o actualizando tu plan alimenticio. Mientras tanto puedes registrar tu agua diaria."}
+                  </p>
+                  {isCivil && !isFinished && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        try { sessionStorage.setItem("flux_programar_subtab", "nutri"); } catch {}
+                        window.dispatchEvent(new CustomEvent("flux:programar-subtab", { detail: { subtab: "nutri" } }));
+                        onNavigateTab?.("mi_plan");
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-white hover:underline cursor-pointer"
+                    >
+                      <span>Diseñar mi dieta</span>
+                      <ChevronRight size={14} />
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -911,7 +908,7 @@ export default function InicioAtleta({
                       Editor de Mi Plan
                     </p>
                     <p className="text-xs text-[#6B7A8D] truncate">
-                      Ajusta tu dieta SMAE, rutinas semanales y evaluaciones
+                      Dieta SMAE, rutinas y evaluaciones
                     </p>
                   </div>
                 </div>

@@ -185,6 +185,18 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     if (subtab) sessionStorage.setItem("flux_programar_subtab", subtab);
   }, [subtab, isTemplateMode]);
 
+  useEffect(() => {
+    if (isTemplateMode) return;
+    const onSubtabReq = (e) => {
+      const nextSub = e?.detail?.subtab;
+      if (nextSub && ["nutri", "deporte", "progreso"].includes(nextSub)) {
+        setSubtab(nextSub);
+      }
+    };
+    window.addEventListener("flux:programar-subtab", onSubtabReq);
+    return () => window.removeEventListener("flux:programar-subtab", onSubtabReq);
+  }, [isTemplateMode]);
+
   const [searchProg, setSearchProg] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(null);
 
