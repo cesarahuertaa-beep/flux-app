@@ -341,7 +341,7 @@ export default function Nutrition({
         </div>
 
         {(meal.proteina > 0 || meal.carbohidratos > 0 || meal.grasas > 0) && (
-          <div className="grid grid-cols-3 divide-x divide-[rgba(15,23,42,0.08)] bg-[#F7F9FC] rounded-xl py-2.5 mt-4 text-center max-w-sm">
+          <div className="grid grid-cols-3 divide-x divide-[rgba(15,23,42,0.08)] bg-white border border-[rgba(15,23,42,0.06)] lg:bg-[#F7F9FC] lg:border-0 rounded-xl py-2.5 mt-4 text-center max-w-sm">
             <div className="px-2">
               <span className="block text-[10px] uppercase tracking-wider text-[#6B7A8D] font-semibold">Prot</span>
               <span className="text-sm flux-num font-bold text-[#0B1929]">{meal.proteina || 0}g</span>
@@ -425,16 +425,12 @@ export default function Nutrition({
           style={{ width: `${pctComidas}%` }}
         />
       </div>
-      <p className="text-[11px] text-[#6B7A8D] flex items-center gap-1.5">
-        {pctComidas === 100 && comidas.length > 0 ? (
-          <>
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            <span>¡Excelente! Cumpliste todas las comidas hoy.</span>
-          </>
-        ) : (
-          <span>Marca cada comida cumplida con el botón de verificación.</span>
-        )}
-      </p>
+      {pctComidas === 100 && comidas.length > 0 && (
+        <p className="text-[11px] text-emerald-700 font-medium flex items-center gap-1.5">
+          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+          <span>¡Excelente! Cumpliste todas las comidas hoy.</span>
+        </p>
+      )}
     </div>
   );
 
@@ -648,7 +644,7 @@ export default function Nutrition({
                 </div>
 
                 {isExpanded && (
-                  <div className="px-4 md:px-5 pb-4 md:pb-5 flux-hairline-t">
+                  <div className="px-4 md:px-5 pb-4 md:pb-5 bg-[#FAFBFD] flux-hairline-t">
                     {renderMealOptionsAndRecipe(meal, idx, false)}
                   </div>
                 )}
