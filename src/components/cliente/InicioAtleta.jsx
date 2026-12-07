@@ -729,21 +729,26 @@ export default function InicioAtleta({
                   </button>
                 </>
               ) : (
-                <div className="flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-[#F7F9FC]">
-                  <span className="text-xs text-[#6B7A8D]">
+                <div className="px-3.5 py-3 rounded-xl bg-[#F7F9FC] text-xs text-[#6B7A8D] space-y-2">
+                  <p>
                     {isFinished
                       ? "Ciclo de entrenamiento concluido."
                       : isCivil
                       ? "Configura tus rutinas para registrar series y cargas."
                       : "Consulta tu pestaña de Entrenamiento cuando tu rutina esté lista."}
-                  </span>
+                  </p>
                   {isCivil && (
                     <button
                       type="button"
-                      onClick={() => onNavigateTab?.("mi_plan")}
-                      className="text-xs font-bold text-[var(--brand-primary)] shrink-0 cursor-pointer hover:underline"
+                      onClick={() => {
+                        try { sessionStorage.setItem("flux_programar_subtab", "deporte"); } catch {}
+                        window.dispatchEvent(new CustomEvent("flux:programar-subtab", { detail: { subtab: "deporte" } }));
+                        onNavigateTab?.("mi_plan");
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[var(--brand-primary)] hover:underline cursor-pointer"
                     >
-                      Mi Plan
+                      <span>{isFinished ? "Diseñar nuevo ciclo" : "Diseñar mi rutina"}</span>
+                      <ChevronRight size={14} />
                     </button>
                   )}
                 </div>
