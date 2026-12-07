@@ -932,8 +932,8 @@ export default function InicioOperativo({
               </section>
             )}
 
-            {/* Tarjeta Comisiones (Staff / Administrativo) */}
-            {(isAdminStaff || isRecepcion) && (
+            {/* Tarjeta Comisiones (Staff FLUX) */}
+            {isAdminStaff && (
               <section
                 onClick={() => onOpenAjustes?.("comisiones")}
                 className="flux-card hover:border-[var(--brand-primary)]/35 rounded-2xl p-4 md:p-5 cursor-pointer transition-all flex items-center justify-between gap-3"

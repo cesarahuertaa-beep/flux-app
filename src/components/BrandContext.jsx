@@ -104,12 +104,13 @@ export function BrandProvider({ children, session }) {
       const targetId = resolveTargetProfileId();
       if (targetId) {
         const profPeek =
+          dbPeek(`profiles?id=eq.${targetId}&select=nombre,nombre_marca,color_primario,logo_url`) ||
           dbPeek(`profiles?id=eq.${targetId}&select=nombre_marca,color_primario,logo_url`) ||
           dbPeek(`profiles?id=eq.${targetId}`);
         if (Array.isArray(profPeek) && profPeek.length > 0) {
           const p = profPeek[0];
           applyResolvedBrand({
-            nombre_marca: p.nombre_marca?.trim() || baseBrand.nombre_marca,
+            nombre_marca: p.nombre_marca?.trim() || p.nombre?.trim() || baseBrand.nombre_marca,
             color_primario: p.color_primario?.trim() || baseBrand.color_primario,
             logo_url: p.logo_url?.trim() || baseBrand.logo_url,
           });
@@ -154,11 +155,11 @@ export function BrandProvider({ children, session }) {
 
         // 3. Si hay perfil asignado a consultar
         if (profileIdToFetch) {
-          const res = await dbGet(`profiles?id=eq.${profileIdToFetch}&select=nombre_marca,color_primario,logo_url`);
+          const res = await dbGet(`profiles?id=eq.${profileIdToFetch}&select=nombre,nombre_marca,color_primario,logo_url`);
           if (active && res && res.length > 0) {
             const p = res[0];
             applyResolvedBrand({
-              nombre_marca: p.nombre_marca?.trim() || superadminBrand.nombre_marca,
+              nombre_marca: p.nombre_marca?.trim() || p.nombre?.trim() || superadminBrand.nombre_marca,
               color_primario: p.color_primario?.trim() || superadminBrand.color_primario,
               logo_url: p.logo_url?.trim() || superadminBrand.logo_url,
             });

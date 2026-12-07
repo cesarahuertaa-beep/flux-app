@@ -49,7 +49,7 @@ serve(async (req) => {
     }
 
     // ── Procesar la invitación ──
-    const { email, role, nombre, nombre_marca, color_primario, telefono, nutriologo_id, cedula, mapa_url } = await req.json();
+    const { email, role, nombre, apellidos, nombre_marca, color_primario, telefono, nutriologo_id, cedula, mapa_url } = await req.json();
 
     if (!email) throw new Error("Email requerido");
 
@@ -64,17 +64,24 @@ serve(async (req) => {
     // Usamos upsert para que si el trigger lo insertó, solo lo actualice.
     // Si el trigger falló, esto lo insertará y si ESTO falla, veremos el error exacto.
     if (data.user) {
+      const resolvedRole = role || 'nutriologo';
+      const resolvedNutriId = nutriologo_id || (resolvedRole === 'administrativo' ? caller.id : null);
       const profileData: Record<string, unknown> = {
         id: data.user.id,
         email: data.user.email,
-        role: role || 'nutriologo',
+        role: resolvedRole,
         nombre: nombre || email.split('@')[0],
-        nombre_marca: nombre_marca || nombre || email.split('@')[0],
         color_primario: color_primario,
         activo: true,
       };
+      if (resolvedRole !== 'administrativo') {
+        profileData.nombre_marca = nombre_marca || nombre || email.split('@')[0];
+      } else if (nombre_marca) {
+        profileData.nombre_marca = nombre_marca;
+      }
+      if (apellidos) profileData.apellidos = apellidos;
       if (telefono) profileData.telefono = telefono;
-      if (nutriologo_id) profileData.nutriologo_id = nutriologo_id;
+      if (resolvedNutriId) profileData.nutriologo_id = resolvedNutriId;
       if (cedula) profileData.cedula = cedula;
       if (mapa_url) profileData.mapa_url = mapa_url;
 

@@ -658,6 +658,7 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role, onBack = 
       const authUser = await authInvite(cleanEmail, {
         role: targetRole,
         nombre: cleanNombre,
+        apellidos: cleanApellidos || null,
         telefono: form.telefono,
         nutriologo_id: myId
       });

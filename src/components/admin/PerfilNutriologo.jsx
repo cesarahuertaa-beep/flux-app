@@ -89,7 +89,7 @@ export default function PerfilNutriologo({
   const isRecepcion = effectiveRole === "administrativo";
   const isEstudiante = effectiveRole === "nutriologo_estudiante";
   const hasMembresiaTab = !hideExtraSections && (effectiveRole === "nutriologo" || effectiveRole === "nutriologo_estudiante");
-  const hasComisionesTab = !hideExtraSections && isTeam;
+  const hasComisionesTab = !hideExtraSections && isTeam && !isRecepcion;
 
   // Sub-vistas internas estilo ajustes nativos: null (hub) | "personal" | "marca" | "spei" | "membresia" | "comisiones"
   const [subView, setSubView] = useState(() => {
