@@ -397,7 +397,7 @@ export default function Nutrition({
           className="flex-1 h-[40px] flex items-center justify-center gap-1 px-3.5 rounded-xl bg-[#F3F6FA] text-[#0B1929] hover:bg-[#E8EEF6] font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
         >
           <Plus size={13} className="shrink-0 text-[var(--brand-primary)]" />
-          <span>+250 ml</span>
+          <span>250 ml</span>
         </button>
         <button
           type="button"
@@ -405,7 +405,7 @@ export default function Nutrition({
           className="flex-1 h-[40px] flex items-center justify-center gap-1 px-3.5 rounded-xl bg-[var(--brand-primary)] text-white hover:opacity-90 font-semibold text-xs transition-opacity cursor-pointer whitespace-nowrap"
         >
           <Plus size={13} className="shrink-0" />
-          <span>+500 ml</span>
+          <span>500 ml</span>
         </button>
       </div>
     </div>
