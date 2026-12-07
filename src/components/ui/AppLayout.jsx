@@ -4,6 +4,7 @@ import { ArrowLeftRight, ChevronLeft, ChevronRight, Settings, User, X } from "lu
 import { useBrand } from "../BrandContext";
 import { CachedImage } from "../../lib/mediaCache";
 import { useBackButton } from "../../lib/backButtonHandler";
+import { formatShortName } from "../../utils/helpers";
 import RoleSwitcher from "../RoleSwitcher";
 
 
@@ -74,7 +75,8 @@ export function AppLayout({
     return () => window.removeEventListener("resize", checkScroll);
   }, [nav]);
 
-  const userName = session?.data?.nombre || session?.nombre || "Usuario";
+  const rawUserName = session?.data?.nombre || session?.nombre || "Usuario";
+  const userName = formatShortName(rawUserName, session?.data?.apellidos) || rawUserName;
   const navList = Array.isArray(nav) ? nav : [];
   const desktopNav = navList.filter((item) => !item.mobileOnly);
   const mobileNav = navList.filter((item) => !item.hideOnMobile);
@@ -132,14 +134,14 @@ export function AppLayout({
           )}
         </div>
 
-        {/* User Pill -> Ajustes + Switch Rápido de Perfil en 1 clic */}
+        {/* User Pill -> Ajustes + Botón inferior de Switch Rápido de Perfil (solo Escritorio) */}
         {!collapsed ? (
-          <div className="mx-3 mt-3.5 mb-1 flex items-center gap-1.5">
+          <div className="mx-3 mt-3.5 mb-1 flex flex-col gap-1.5">
             <button
               type="button"
               onClick={() => setActive("perfil")}
               title="Abrir Ajustes y Cuenta"
-              className={`flex-1 min-w-0 px-2.5 py-2 rounded-xl flex items-center gap-2.5 transition-all text-left cursor-pointer ${
+              className={`w-full min-w-0 px-2.5 py-2 rounded-xl flex items-center gap-2.5 transition-all text-left cursor-pointer ${
                 active === "perfil"
                   ? "bg-[var(--brand-primary)]/[0.09] text-[var(--brand-primary)]"
                   : "bg-[#F7F9FC] hover:bg-[#F0F4FA]"
@@ -162,7 +164,7 @@ export function AppLayout({
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-[#0B1929] truncate leading-tight">{userName}</p>
+                <p className="text-xs font-semibold text-[#0B1929] truncate leading-tight" title={rawUserName}>{userName}</p>
                 <p className="text-[10px] text-[#6B7A8D] leading-tight truncate">{subtitle}</p>
               </div>
               <Settings size={14} className={`shrink-0 transition-colors ${active === "perfil" ? "text-[var(--brand-primary)]" : "text-[#94A3B8]"}`} />
@@ -173,9 +175,10 @@ export function AppLayout({
                 onClick={() => setShowRoleModal(true)}
                 title="Cambiar de perfil o clínica"
                 aria-label="Cambiar de perfil"
-                className="w-9 h-9 rounded-xl bg-[#F7F9FC] hover:bg-[var(--brand-primary)]/[0.1] text-[#6B7A8D] hover:text-[var(--brand-primary)] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                className="w-full h-8 px-2.5 rounded-xl bg-[#F7F9FC] hover:bg-[var(--brand-primary)]/[0.08] text-[#475569] hover:text-[var(--brand-primary)] text-[11px] font-semibold flex items-center justify-between transition-colors cursor-pointer"
               >
-                <ArrowLeftRight size={14} />
+                <span>Cambiar perfil</span>
+                <ArrowLeftRight size={13} className="shrink-0" />
               </button>
             )}
           </div>

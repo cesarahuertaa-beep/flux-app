@@ -425,8 +425,8 @@ export default function InicioAtleta({
                 <span>{todayFormatted}</span>
                 {cicloNombreLimpio && (
                   <>
-                    <span>·</span>
-                    <span className="hidden sm:inline truncate max-w-[160px] text-[#475569] font-medium">
+                    <span className="hidden sm:inline">·</span>
+                    <span className="hidden sm:inline truncate max-w-[260px] text-[#475569] font-medium">
                       {cicloNombreLimpio} <span className="flux-num">S{semanaActualCiclo}</span>
                     </span>
                   </>
@@ -655,8 +655,10 @@ export default function InicioAtleta({
                         : "Entrenamiento de Hoy"}
                     </h2>
                     <p className="text-xs text-[#6B7A8D] truncate">
-                      {todayRoutineSummary
+                      {todayRoutineSummary && !isFinished
                         ? `${todayRoutineSummary.eval.completedSets}/${todayRoutineSummary.eval.expectedSets} series · Semana ${semanaActualCiclo}`
+                        : isFinished && rutinas.length > 0
+                        ? "Ciclo finalizado"
                         : hasEntrenamientoService
                         ? "Sin ejercicios asignados aún"
                         : "Módulo de entrenamiento inactivo"}
