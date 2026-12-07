@@ -233,6 +233,22 @@ export default function Nutrition({
         <p className="text-sm text-[#6B7A8D] max-w-sm">
           {isSelfManaged ? "Aún no has diseñado tu plan alimenticio." : "Tu nutriólogo está diseñando tu plan alimenticio."}
         </p>
+        {isSelfManaged && (
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                sessionStorage.setItem("flux_programar_subtab", "nutri");
+              } catch {}
+              window.dispatchEvent(new CustomEvent("flux:programar-subtab", { detail: { subtab: "nutri" } }));
+              window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "mi_plan" } }));
+            }}
+            className="mt-5 h-[42px] px-5 rounded-xl bg-[var(--brand-primary)] text-white text-sm font-bold hover:opacity-90 transition-opacity inline-flex items-center gap-2 cursor-pointer"
+          >
+            <span>Diseñar mi dieta</span>
+            <ChevronRight size={16} />
+          </button>
+        )}
       </div>
     );
   }
@@ -271,7 +287,7 @@ export default function Nutrition({
 
     return (
       <>
-        <div className={`flex ${showTitleInBody ? "mt-4" : "mt-1"} gap-3 sm:gap-4`}>
+        <div className={`flex ${showTitleInBody ? "mt-4" : "mt-3"} gap-3 sm:gap-4`}>
           {(meal.foto_url || meal.imagen_url) && (
             <div className="w-24 h-24 sm:w-32 sm:h-32 flex-shrink-0 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl overflow-hidden shadow-xs relative flex items-center justify-center">
               <CachedImage
@@ -378,7 +394,7 @@ export default function Nutrition({
         <button
           type="button"
           onClick={() => addAgua(250)}
-          className="flex-1 sm:flex-initial h-[40px] flex items-center justify-center gap-1 px-3.5 rounded-xl bg-[#F3F6FA] text-[#0B1929] hover:bg-[#E8EEF6] font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
+          className="flex-1 h-[40px] flex items-center justify-center gap-1 px-3.5 rounded-xl bg-[#F3F6FA] text-[#0B1929] hover:bg-[#E8EEF6] font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
         >
           <Plus size={13} className="shrink-0 text-[var(--brand-primary)]" />
           <span>+250 ml</span>
@@ -386,7 +402,7 @@ export default function Nutrition({
         <button
           type="button"
           onClick={() => addAgua(500)}
-          className="flex-1 sm:flex-initial h-[40px] flex items-center justify-center gap-1 px-3.5 rounded-xl bg-[var(--brand-primary)] text-white hover:opacity-90 font-semibold text-xs transition-opacity cursor-pointer whitespace-nowrap"
+          className="flex-1 h-[40px] flex items-center justify-center gap-1 px-3.5 rounded-xl bg-[var(--brand-primary)] text-white hover:opacity-90 font-semibold text-xs transition-opacity cursor-pointer whitespace-nowrap"
         >
           <Plus size={13} className="shrink-0" />
           <span>+500 ml</span>
@@ -642,7 +658,7 @@ export default function Nutrition({
 
                 {isExpanded && (
                   <div className="px-4 md:px-5 pb-4 md:pb-5 flux-hairline-t">
-                    {renderMealOptionsAndRecipe(meal, idx, true)}
+                    {renderMealOptionsAndRecipe(meal, idx, false)}
                   </div>
                 )}
               </div>
@@ -711,10 +727,10 @@ export default function Nutrition({
                           type="button"
                           onClick={(e) => toggleComidaDone(meal, idx, e)}
                           title={isDone ? "Comida cumplida (clic para desmarcar)" : "Marcar como comida realizada"}
-                          className={`w-10 h-10 rounded-xl border flex items-center justify-center transition-all cursor-pointer shrink-0 ${
+                          className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all cursor-pointer shrink-0 ${
                             isDone
-                              ? "bg-emerald-500 border-emerald-500 text-white shadow-xs"
-                              : "border-[#CBD5E1] bg-white hover:border-emerald-400 text-[#94A3B8] hover:text-emerald-500"
+                              ? "bg-emerald-500 text-white shadow-xs"
+                              : "bg-[#F3F6FA] hover:bg-emerald-50 text-[#94A3B8] hover:text-emerald-600"
                           }`}
                         >
                           <Check size={16} className="stroke-[3]" />
@@ -737,8 +753,8 @@ export default function Nutrition({
                         </button>
 
                         {meal.calorias > 0 && (
-                          <span className="text-xs font-mono font-bold text-orange-500 bg-[#FFF7ED] px-2 py-1 rounded-lg shrink-0">
-                            {meal.calorias}
+                          <span className="text-xs flux-num font-bold text-[#6B7A8D] bg-[#F3F6FA] px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">
+                            {meal.calorias} <span className="text-[10px] font-medium">kcal</span>
                           </span>
                         )}
                       </div>
