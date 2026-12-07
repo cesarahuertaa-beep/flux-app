@@ -21,19 +21,46 @@ export function isChunkLoadError(err) {
   );
 }
 
-/** Recarga la aplicación saltándose cachés obsoletas de HTML/SW sin tocar sesión ni caché multimedia. */
-export function reloadWithCacheBust() {
+/** Limpia Service Workers y cachés de código (conservando flux-media-v1) antes de recargar. */
+export async function clearCodeCachesAndSW() {
   if (typeof window === "undefined") return;
   try {
-    navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
-    if (window.caches) {
-      caches.keys().then((ks) =>
-        ks.forEach((k) => {
-          if (k !== "flux-media-v1") caches.delete(k);
-        })
+    const tasks = [];
+    if (navigator.serviceWorker?.getRegistrations) {
+      tasks.push(
+        navigator.serviceWorker.getRegistrations().then((rs) =>
+          Promise.all(rs.map((r) => r.unregister().catch(() => {})))
+        )
       );
     }
+    if (window.caches?.keys) {
+      tasks.push(
+        caches.keys().then((ks) =>
+          Promise.all(
+            ks
+              .filter((k) => k !== "flux-media-v1")
+              .map((k) => caches.delete(k).catch(() => {}))
+          )
+        )
+      );
+    }
+    if (tasks.length > 0) {
+      await Promise.race([Promise.allSettled(tasks), new Promise((r) => setTimeout(r, 700))]);
+    }
   } catch { /* ignore */ }
+}
+
+/** Recarga la aplicación saltándose cachés obsoletas de HTML/SW sin tocar sesión ni caché multimedia. */
+export async function reloadWithCacheBust({ preserveRetryState = false } = {}) {
+  if (typeof window === "undefined") return;
+  if (!preserveRetryState) {
+    try {
+      sessionStorage.removeItem(CHUNK_RETRY_AT_KEY);
+      sessionStorage.removeItem(CHUNK_RETRY_COUNT_KEY);
+    } catch { /* ignore */ }
+  }
+
+  await clearCodeCachesAndSW();
 
   if (
     Capacitor.isNativePlatform() ||
@@ -72,7 +99,7 @@ export async function tryAutoRecoverChunk(err) {
     if (prevCount === 0 || serverChanged) {
       sessionStorage.setItem(CHUNK_RETRY_AT_KEY, String(now));
       sessionStorage.setItem(CHUNK_RETRY_COUNT_KEY, String(prevCount + 1));
-      reloadWithCacheBust();
+      await reloadWithCacheBust({ preserveRetryState: true });
       return true;
     }
   } catch { /* ignore */ }

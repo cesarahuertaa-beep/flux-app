@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { hasOpenOverlay } from "./backButtonHandler";
 import { flushMutations } from "./supabase";
+import { clearCodeCachesAndSW } from "./chunkRecovery";
 
 /**
  * Auto-actualización de la versión web/PWA.
@@ -82,16 +83,7 @@ const applyWhenIdle = () => {
     }
     sessionStorage.setItem(RELOAD_GUARD_KEY, String(Date.now()));
     // Limpiar SW/cachés de código residuales (sin tocar sesión ni flux-media-v1) y navegar con cache-buster
-    try {
-      navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
-      if (window.caches) {
-        caches.keys().then((ks) =>
-          ks.forEach((k) => {
-            if (k !== "flux-media-v1") caches.delete(k);
-          })
-        );
-      }
-    } catch { /* ignore */ }
+    await clearCodeCachesAndSW();
     try {
       const nextUrl = new URL(window.location.href);
       nextUrl.searchParams.set("_cb", String(Date.now()));
