@@ -541,56 +541,61 @@ export default function Nutrition({
         </div>
       </div>
 
-      {/* ── Móvil & Tablet (< lg): tarjetas Minimal-Editorial respirables ── */}
-      <div className="lg:hidden px-4 sm:px-6 md:px-8 pt-1.5 flex-1 space-y-3.5 pb-28 md:pb-8 min-h-0">
-        <div className="flux-card rounded-2xl p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3.5 sm:gap-4">
-          {renderHydrationBlock(false)}
-          <div className="md:hidden flux-hairline-t" />
-          <div className="hidden md:block w-px h-12 bg-[rgba(15,23,42,0.08)]" />
-          {renderAdherenceBlock(false)}
-        </div>
+      {/* ── Móvil & Tablet (< lg): parte superior ligera + lista edge-to-edge ── */}
+      <div className="lg:hidden flex-1 pb-28 md:pb-8 min-h-0">
+        <div className="px-4 sm:px-6 md:px-8 pt-1.5 pb-3.5 space-y-3.5">
+          <div className="flux-card rounded-2xl p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3.5 sm:gap-4">
+            {renderHydrationBlock(false)}
+            <div className="md:hidden flux-hairline-t" />
+            <div className="hidden md:block w-px h-12 bg-[rgba(15,23,42,0.08)]" />
+            {renderAdherenceBlock(false)}
+          </div>
 
-        <div className="flex items-center justify-between gap-2 px-1 pt-0.5">
-          <p className="text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase">
-            {getDayFull(diaActual?.dia || diaActual?.nombre, safeActiveDay)}
-          </p>
-          <span className="text-[11px] flux-num text-[#6B7A8D]">{comidas.length} tiempos</span>
-        </div>
+          <div className="flex items-center justify-between gap-2 px-1 pt-0.5">
+            <p className="text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase">
+              {getDayFull(diaActual?.dia || diaActual?.nombre, safeActiveDay)}
+            </p>
+            <span className="text-[11px] flux-num text-[#6B7A8D]">{comidas.length} tiempos</span>
+          </div>
 
-        {metaDiaActual.suplementos && (
-          <div className="px-3.5 py-2.5 bg-purple-50/75 border border-purple-200/50 rounded-2xl flex items-center gap-2.5 text-xs text-purple-950">
-            <div className="w-7 h-7 rounded-xl bg-purple-100/90 flex items-center justify-center shrink-0">
-              <Pill className="w-3.5 h-3.5 text-purple-600" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-semibold text-purple-700 uppercase tracking-wider">Suplementación</div>
-              <div className="text-xs font-semibold text-purple-900 truncate" title={metaDiaActual.suplementos}>
-                {metaDiaActual.suplementos}
+          {metaDiaActual.suplementos && (
+            <div className="px-3.5 py-2.5 bg-purple-50/75 border border-purple-200/50 rounded-2xl flex items-center gap-2.5 text-xs text-purple-950">
+              <div className="w-7 h-7 rounded-xl bg-purple-100/90 flex items-center justify-center shrink-0">
+                <Pill className="w-3.5 h-3.5 text-purple-600" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[10px] font-semibold text-purple-700 uppercase tracking-wider">Suplementación</div>
+                <div className="text-xs font-semibold text-purple-900 truncate" title={metaDiaActual.suplementos}>
+                  {metaDiaActual.suplementos}
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
-        {comidas.length === 0 ? (
-          <div className="flux-card rounded-2xl p-5 text-sm text-[#6B7A8D] italic">
-            No hay comidas registradas para este día.
-          </div>
-        ) : (
-        <div className="flux-card rounded-2xl overflow-hidden divide-y divide-[rgba(15,23,42,0.06)]">
-          {comidas.map((meal, idx) => {
-            const isExpanded = expandedMeal === idx;
-            const isDone = isMealDone(meal, idx);
-            const mealName = (meal.nombre || "").trim() || `Comida ${idx + 1}`;
-            const hora = meal.hora || "";
-            const preview = meal.opcion1 ? stripSmaeTag(meal.opcion1).split("\n")[0].substring(0, 65) : "";
+        <div className="md:px-8">
+          {comidas.length === 0 ? (
+            <p className="text-sm text-[#6B7A8D] italic px-4 md:px-0 py-4">No hay comidas registradas para este día.</p>
+          ) : (
+          <div className="bg-white md:bg-transparent rounded-none md:rounded-xl flux-hairline-t flux-hairline-b md:border-t-0 md:border-b-0 divide-y divide-[rgba(15,23,42,0.06)] md:divide-y-0 md:space-y-3">
+            {comidas.map((meal, idx) => {
+              const isExpanded = expandedMeal === idx;
+              const isDone = isMealDone(meal, idx);
+              const mealName = (meal.nombre || "").trim() || `Comida ${idx + 1}`;
+              const hora = meal.hora || "";
+              const preview = meal.opcion1 ? stripSmaeTag(meal.opcion1).split("\n")[0].substring(0, 65) : "";
 
-            return (
-              <div
-                key={meal.id || idx}
-                className={`overflow-hidden transition-all ${
-                  isDone ? "bg-emerald-50/15" : "bg-white"
-                }`}
-              >
+              return (
+                <div
+                  key={meal.id || idx}
+                  className={`bg-white rounded-none md:rounded-2xl border-0 md:border overflow-hidden transition-all ${
+                    isDone
+                      ? "bg-emerald-50/15 md:border-emerald-200/70"
+                      : isExpanded
+                      ? "bg-white md:border-[var(--brand-primary)]/40"
+                      : "bg-white md:border-[rgba(15,23,42,0.08)]"
+                  }`}
+                >
                 <div className="w-full flex items-center gap-3 px-4 md:px-5 py-3.5 md:py-4">
                   <button
                     type="button"
@@ -652,6 +657,7 @@ export default function Nutrition({
           })}
         </div>
         )}
+        </div>
       </div>
 
       {/* ── Escritorio (>= lg): Workspace Dual 2 Columnas reales (Lista + Controles a la izq / Lector de Comida a la der) ── */}
