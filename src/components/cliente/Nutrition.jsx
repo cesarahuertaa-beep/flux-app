@@ -465,7 +465,7 @@ export default function Nutrition({
             ) : null}
           </div>
 
-          {/* Total Día Desktop + Presupuesto 1 + ⋮ (Lista del Súper + ⋮ PDF) */}
+          {/* Total Día Desktop + ⋮ (Lista del Súper + PDF) */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <div className="hidden md:flex bg-[#F7F9FC] rounded-xl px-4 py-2 flex-shrink-0 items-center gap-4 border border-[rgba(15,23,42,0.06)]">
               <div className="text-left">
@@ -492,15 +492,6 @@ export default function Nutrition({
                 </div>
               )}
             </div>
-
-            <button
-              type="button"
-              onClick={() => setShowGrocery(true)}
-              className="hidden md:flex h-[42px] items-center justify-center gap-1.5 bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] px-3.5 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <ShoppingBag size={15} className="text-[var(--brand-primary)] shrink-0" />
-              <span>Lista del Súper</span>
-            </button>
 
             <ActionMenu
               title="Opciones del plan"
