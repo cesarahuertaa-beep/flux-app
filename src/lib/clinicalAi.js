@@ -1945,7 +1945,11 @@ const MAPA_CODIGOS_DIA_SUPER = {
 };
 
 export function analizarDiaMenuSuper(diaRaw, totalDiasEnPlan = 1) {
-  const original = String(diaRaw || "").trim();
+  const original = String(diaRaw || "")
+    .replace(/\[(?:[^\]]*\|)?(?:AGUA|SUP):[^\]]*\]/gi, "")
+    .replace(/\[([^\]]*)\]/g, (_, inner) => (inner.includes("|") ? inner.split("|")[0].trim() : inner.trim()))
+    .replace(/\|+$/g, "")
+    .trim();
   const limpio = original.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
   if (/^(lun|mar|mie|jue|vie|sab|dom|s\/d)\|/i.test(limpio)) {

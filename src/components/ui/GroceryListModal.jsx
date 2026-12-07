@@ -504,9 +504,21 @@ export default function GroceryListModal({ dias = [], onClose, clienteNombre, se
     setCheckedItems({});
   };
 
+  const sanitizeResumenDias = (raw) => {
+    if (!raw) return "";
+    return String(raw)
+      .replace(/\[[^\]]*(?:AGUA|SUP):[^\]]*\]/gi, "")
+      .replace(/\s*\(x\d+\s*d[ií]as?\)/gi, "")
+      .replace(/\s{2,}/g, " ")
+      .replace(/\(\s*\)/g, "")
+      .trim();
+  };
+
+  const cleanResumenDias = useMemo(() => sanitizeResumenDias(resumenDias), [resumenDias]);
+
   const handleCopy = () => {
     // Generar formato limpio agrupado por categorías para WhatsApp / Notas
-    let text = `🛒 *LISTA DEL SÚPER — ${resumenDias ? resumenDias.toUpperCase() : `SEMANA ${semanaActualCiclo}`}*\n`;
+    let text = `🛒 *LISTA DEL SÚPER — ${cleanResumenDias ? cleanResumenDias.toUpperCase() : `SEMANA ${semanaActualCiclo}`}*\n`;
     if (clienteNombre) text += `👤 Paciente: ${clienteNombre}\n`;
     text += `━━━━━━━━━━━━━━━━━━━━\n\n`;
 
@@ -554,17 +566,18 @@ export default function GroceryListModal({ dias = [], onClose, clienteNombre, se
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-base sm:text-lg font-bold text-[#0B1929] leading-snug truncate" style={{ fontFamily: "DM Sans" }}>
-                  Lista de Compras del Súper
+                  <span className="sm:hidden">Lista del Súper</span>
+                  <span className="hidden sm:inline">Lista de Compras del Súper</span>
                 </h2>
                 {isAiGenerated && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200 shrink-0">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200/70 shrink-0">
                     <Sparkles size={10} className="text-purple-600" />
                     IA Activa
                   </span>
                 )}
               </div>
-              <p className="text-[11px] sm:text-xs text-[#6B7A8D] truncate">
-                {resumenDias || `Plan semanal • Semana ${semanaActualCiclo}`}
+              <p className="text-[11px] sm:text-xs text-[#6B7A8D] truncate mt-0.5">
+                {cleanResumenDias || `Plan semanal • Semana ${semanaActualCiclo}`}
               </p>
             </div>
           </div>
@@ -621,10 +634,11 @@ export default function GroceryListModal({ dias = [], onClose, clienteNombre, se
               <button
                 type="button"
                 onClick={handleCopy}
-                className="h-9 px-3.5 rounded-xl text-xs font-bold text-white bg-[var(--brand-primary)] hover:opacity-90 shadow-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                className="h-9 px-3.5 rounded-xl text-xs font-bold text-white bg-[var(--brand-primary)] hover:opacity-90 flex items-center justify-center gap-1.5 transition-opacity cursor-pointer"
               >
-                {copied ? <CheckCheck size={14} className="text-green-300 shrink-0" /> : <Copy size={14} className="shrink-0" />}
-                <span className="truncate">{copied ? "¡Copiado!" : "Copiar a WhatsApp"}</span>
+                {copied ? <CheckCheck size={14} className="text-green-200 shrink-0" /> : <Copy size={14} className="shrink-0" />}
+                <span className="sm:hidden">{copied ? "¡Copiado!" : "Copiar lista"}</span>
+                <span className="hidden sm:inline">{copied ? "¡Copiado!" : "Copiar a WhatsApp"}</span>
               </button>
             </div>
           </div>
@@ -663,7 +677,7 @@ export default function GroceryListModal({ dias = [], onClose, clienteNombre, se
               >
                 <Sparkles size={12} className={loadingAi ? "animate-spin text-purple-600" : "text-purple-600"} />
                 <span className="hidden sm:inline">{loadingAi ? "Analizando..." : "Reanalizar con IA"}</span>
-                <span className="sm:hidden">{loadingAi ? "..." : "IA"}</span>
+                <span className="sm:hidden">IA</span>
               </button>
 
               <label className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0] cursor-pointer select-none shrink-0 shadow-2xs">
@@ -745,19 +759,19 @@ export default function GroceryListModal({ dias = [], onClose, clienteNombre, se
                   onClick={() => toggleCheck(item.id)}
                   className={`p-3 sm:p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-2.5 sm:gap-3 cursor-pointer select-none ${
                     isChecked
-                      ? "bg-gray-50/80 border-[#E2E8F0] opacity-60"
-                      : "bg-white border-[#E2E8F0] hover:border-[var(--brand-primary)]/40 hover:shadow-sm"
+                      ? "bg-[#F8FAFC] border-[rgba(15,23,42,0.06)] opacity-60"
+                      : "bg-white border-[rgba(15,23,42,0.08)] hover:border-[var(--brand-primary)]/35"
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-5 h-5 sm:w-6 sm:h-6 rounded-lg border flex items-center justify-center transition-all shrink-0 ${
+                      className={`w-6 h-6 rounded-lg flex items-center justify-center transition-all shrink-0 ${
                         isChecked
-                          ? "bg-emerald-500 border-emerald-500 text-white"
-                          : "border-gray-300 bg-white"
+                          ? "bg-emerald-500 text-white"
+                          : "bg-[#F3F6FA] text-transparent"
                       }`}
                     >
-                      {isChecked && <Check size={13} className="stroke-[3]" />}
+                      <Check size={13} className="stroke-[3]" />
                     </div>
 
                     <div className="min-w-0">
@@ -783,7 +797,7 @@ export default function GroceryListModal({ dias = [], onClose, clienteNombre, se
 
                   {item.cantidadNum ? (
                     <div className="shrink-0 text-right">
-                      <span className="inline-block px-2.5 py-1 rounded-xl bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] border border-[var(--brand-primary)]/20 font-mono font-bold text-xs shadow-2xs">
+                      <span className="inline-block px-2.5 py-1 rounded-xl bg-[#F3F6FA] text-[var(--brand-primary)] font-mono font-bold text-xs">
                         {Math.round(item.cantidadNum * 10) / 10} {item.unidad}
                       </span>
                     </div>
