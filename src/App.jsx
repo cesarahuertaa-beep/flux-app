@@ -9,6 +9,7 @@ import { AppUpdater } from "./components/ui/AppUpdater";
 import FloatingTimerBubble from "./components/ui/FloatingTimerBubble";
 import NotificationManager from "./components/ui/NotificationManager";
 import { initBackButtonHandler } from "./lib/backButtonHandler";
+import { initHorizontalDragScroll } from "./lib/dragScroll";
 import { refreshUserRoles } from "./lib/authRoles";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { lazyWithRetry, reloadWithCacheBust } from "./lib/chunkRecovery";
@@ -201,6 +202,7 @@ export default function App() {
 
   useEffect(() => {
     initBackButtonHandler();
+    const cleanupDragScroll = initHorizontalDragScroll();
     const handleHashChange = () => {
       if (captureAuthHashSynchronously(isNativePlatform())) {
         setSession(null);
@@ -338,6 +340,7 @@ export default function App() {
     initSyncManager();
 
     return () => {
+      cleanupDragScroll();
       window.removeEventListener('online', handleOnline);
       window.removeEventListener("hashchange", handleHashChange);
     };
