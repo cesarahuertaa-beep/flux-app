@@ -625,7 +625,23 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role, onBack = 
     setSaving(true);
     try {
       const { existingProfiles, existingClientes } = await checkAndCleanOrphanedEmail(cleanEmail);
-      
+      const PRO_ROLES = ["superadmin", "staff", "nutriologo", "nutriologo_estudiante", "administrativo"];
+      const existingProProfile = (existingProfiles || []).find((p) => PRO_ROLES.includes(p.role));
+
+      if (existingProProfile) {
+        const alreadyInMyTeam =
+          (existingProProfile.role === "administrativo" && existingProProfile.nutriologo_id === myId) ||
+          (isSuperadmin && existingProProfile.role === "staff");
+        setMsg(
+          alreadyInMyTeam
+            ? "⚠️ Este usuario ya forma parte de tu equipo."
+            : "⚠️ Este correo ya tiene un rol profesional o administrativo activo en otro consultorio o en FLUX. Pídele que se dé de baja de su vínculo anterior antes de invitarlo."
+        );
+        setShowInvite(false);
+        setSaving(false);
+        return;
+      }
+
       if (existingProfiles.length > 0 || existingClientes.length > 0) {
         setConflictUser({ 
           profile: existingProfiles[0], 
@@ -701,6 +717,13 @@ export function GestionEquipo({ setMsg, profileId, isSuperadmin, role, onBack = 
     try {
       const p = conflictUser.profile;
       const c = conflictUser.cliente;
+      const PRO_ROLES = ["superadmin", "staff", "nutriologo", "nutriologo_estudiante", "administrativo"];
+      if (p && PRO_ROLES.includes(p.role)) {
+        setMsg("⚠️ Este correo ya tiene un rol profesional o administrativo activo. Debe darse de baja primero antes de poder invitarlo.");
+        setConflictUser(null);
+        setSaving(false);
+        return;
+      }
       const targetId = p?.id || c?.auth_id;
       
       const finalNombre = useNewData ? conflictUser.typedData.nombre : (p?.nombre || c?.nombre || conflictUser.typedData.nombre);
