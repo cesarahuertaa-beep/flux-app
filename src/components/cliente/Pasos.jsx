@@ -21,7 +21,7 @@ function StepRing({ steps, goal }) {
           cy={size / 2}
           r={r}
           fill="none"
-          stroke={done ? "#10B981" : "var(--brand-primary)"}
+          stroke="var(--brand-primary)"
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={c}
@@ -31,13 +31,13 @@ function StepRing({ steps, goal }) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         {done ? (
-          <Trophy className="w-5 h-5 text-emerald-500 mb-0.5" />
+          <Trophy className="w-5 h-5 text-[var(--brand-primary)] mb-0.5" />
         ) : (
           <Footprints className="w-5 h-5 text-[var(--brand-primary)] mb-0.5" />
         )}
-        <div className="text-[34px] leading-none font-black text-[#0B1929] font-['Rajdhani']">{fmt(steps)}</div>
+        <div className="text-[32px] leading-none font-bold text-[#0B1929] font-mono flux-num">{fmt(steps)}</div>
         <div className="text-[11px] font-semibold text-[#6B7A8D] mt-1">de {fmt(goal)} pasos</div>
-        <div className={`text-[11px] font-extrabold mt-0.5 ${done ? "text-emerald-600" : "text-[var(--brand-primary)]"}`}>
+        <div className="text-[11px] font-bold font-mono flux-num mt-0.5 text-[var(--brand-primary)]">
           {Math.round(pct * 100)}%
         </div>
       </div>
@@ -52,7 +52,7 @@ function StatTile({ icon, label, value, unit }) {
         {icon}
         <span>{label}</span>
       </div>
-      <div className="text-xl font-black text-[#0B1929] font-['Rajdhani'] mt-0.5">{value}</div>
+      <div className="text-xl font-bold text-[#0B1929] font-mono flux-num mt-0.5">{value}</div>
       <div className="text-[10px] text-[#6B7A8D]">{unit}</div>
     </div>
   );
@@ -127,10 +127,28 @@ export default function Pasos({
 
   const cellStyle = (c) => {
     if (c.future) return { background: "transparent", border: "1px dashed #E2E8F0", color: "#CBD5E1" };
-    if (c.steps >= goal) return { background: "#10B981", color: "#fff" };
-    if (c.steps >= goal * 0.7) return { background: "color-mix(in srgb, var(--brand-primary) 55%, white)", color: "#0B1929" };
-    if (c.steps > 0) return { background: "color-mix(in srgb, var(--brand-primary) 22%, white)", color: "#0B1929" };
+    if (c.steps >= goal) return { background: "var(--brand-primary)", color: "#fff" };
+    if (c.steps >= goal * 0.7) return { background: "color-mix(in srgb, var(--brand-primary) 48%, white)", color: "#0B1929" };
+    if (c.steps > 0) return { background: "color-mix(in srgb, var(--brand-primary) 20%, white)", color: "#0B1929" };
     return { background: "#F1F5F9", color: "#94A3B8" };
+  };
+
+  const todayFormatted = useMemo(() => {
+    try {
+      const d = fromDateKey(todayKey);
+      const str = d.toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short" });
+      return `Hoy · ${str.charAt(0).toUpperCase() + str.slice(1)}`;
+    } catch {
+      return "Hoy";
+    }
+  }, [todayKey]);
+
+  const COMPACT_SHORT = {
+    sedentario: "<5k",
+    poco_activo: "5–7.5k",
+    algo_activo: "7.5–10k",
+    activo: "10–12.5k",
+    muy_activo: "≥12.5k",
   };
 
   return (
@@ -141,20 +159,18 @@ export default function Pasos({
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B7A8D]">
               Actividad diaria · NEAT
             </p>
-            <p className="text-xs text-[#6B7A8D] truncate">
-              {hasSpecialist && specialistGoal
-                ? `Meta sugerida por tu especialista: ${fmt(goal)} pasos`
-                : `Meta diaria sugerida: ${fmt(goal)} pasos`}
+            <p className="text-xs text-[#6B7A8D] truncate mt-0.5">
+              {todayFormatted}
             </p>
           </div>
           {(showTracking || hasAnyData) && (
             <div className="bg-[#F3F6FA] rounded-xl px-3 py-1.5 flex items-center gap-2 shrink-0">
               <Flame className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
-              <div className="text-right">
+              <div className="text-left">
                 <p className="text-[9px] text-[#6B7A8D] font-mono font-semibold uppercase tracking-wider leading-none">
                   Racha
                 </p>
-                <p className="text-sm font-bold text-[#0B1929] flux-num leading-none mt-0.5 whitespace-nowrap">
+                <p className="text-sm font-bold text-[#0B1929] font-mono flux-num leading-none mt-0.5 whitespace-nowrap">
                   {streak} <span className="text-[10px] font-sans font-semibold text-[#6B7A8D]">{streak === 1 ? "día" : "días"}</span>
                 </p>
               </div>
@@ -172,21 +188,19 @@ export default function Pasos({
                 Pasos y Actividad
               </h1>
               <p className="hidden md:block text-sm text-[#6B7A8D] mt-1">
-                {hasSpecialist && specialistGoal
-                  ? `Meta diaria sugerida por tu especialista: ${fmt(goal)} pasos · Cualquier paso extra sigue sumando`
-                  : `Meta diaria sugerida: ${fmt(goal)} pasos · Tu movimiento cotidiano suma a tu gasto energético`}
+                {todayFormatted}
               </p>
             </div>
 
             {(showTracking || hasAnyData) && (
-              <div className="bg-[#FFF7ED] border border-[#FED7AA] rounded-xl px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-2 shrink-0">
-                <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-orange-500 shrink-0" />
-                <div className="text-right sm:text-left">
-                  <p className="text-[9px] sm:text-[10px] text-[#9A3412] font-mono font-semibold uppercase tracking-wider leading-none">
-                    Racha Activa
+              <div className="bg-[#F3F6FA] rounded-xl px-3 py-1.5 sm:px-4 sm:py-2 flex items-center gap-2 shrink-0">
+                <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--brand-primary)] shrink-0" />
+                <div className="text-left">
+                  <p className="text-[9px] sm:text-[10px] text-[#6B7A8D] font-mono font-semibold uppercase tracking-wider leading-none">
+                    Racha
                   </p>
-                  <p className="text-sm sm:text-lg font-bold text-[#C2410C] font-mono leading-none mt-0.5 whitespace-nowrap">
-                    {streak} <span className="text-[10px] sm:text-xs font-sans font-semibold">{streak === 1 ? "día" : "días"}</span>
+                  <p className="text-sm sm:text-lg font-bold text-[#0B1929] font-mono flux-num leading-none mt-0.5 whitespace-nowrap">
+                    {streak} <span className="text-[10px] sm:text-xs font-sans font-semibold text-[#6B7A8D]">{streak === 1 ? "día" : "días"}</span>
                   </p>
                 </div>
               </div>
@@ -271,19 +285,19 @@ export default function Pasos({
                 <TrendingUp className="w-3.5 h-3.5 text-[var(--brand-primary)]" /> Últimos 7 días
               </h3>
               <div className="flex items-center gap-2 text-[11px] font-semibold text-[#6B7A8D]">
-                <span className="inline-flex items-center gap-1 text-emerald-600 font-bold">
-                  <span className="w-3 border-t border-dashed border-emerald-500" />
+                <span className="inline-flex items-center gap-1 text-[var(--brand-primary)] font-bold">
+                  <span className="w-3 border-t border-dashed border-[var(--brand-primary)]" />
                   <span>Meta {fmt(goal)}</span>
                 </span>
                 <span className="text-[#CBD5E1]">·</span>
-                <span>{daysHitGoal}/7 cumplidos</span>
+                <span className="font-mono flux-num">{daysHitGoal}/7 cumplidos</span>
               </div>
             </div>
 
             {/* Fila superior: etiquetas de conteo separadas del área proporcional de barras */}
             <div className="flex justify-between gap-2 mb-1 h-4 items-end">
               {week.map((d) => (
-                <div key={d.key} className="flex-1 text-center text-[9px] font-bold text-[#6B7A8D] truncate">
+                <div key={d.key} className="flex-1 text-center text-[9px] font-bold font-mono flux-num text-[#6B7A8D] truncate">
                   {d.steps > 0 ? `${d.isEstimated ? "~" : ""}${fmt(d.steps)}` : ""}
                 </div>
               ))}
@@ -292,7 +306,7 @@ export default function Pasos({
             {/* Área proporcional 0..weekMax donde barra 100% coincide exacto con la línea de Meta */}
             <div className="relative h-32">
               <div
-                className="absolute left-0 right-0 border-t border-dashed border-emerald-400/80 z-10 pointer-events-none"
+                className="absolute left-0 right-0 border-t border-dashed border-[var(--brand-primary)]/50 z-10 pointer-events-none"
                 style={{ bottom: `${Math.min(100, (goal / weekMax) * 100)}%` }}
               />
               <div className="absolute inset-0 flex items-end justify-between gap-2">
@@ -305,8 +319,8 @@ export default function Pasos({
                         className="w-full max-w-[34px] rounded-t-lg transition-all"
                         style={{
                           height: `${h}%`,
-                          background: hit ? "#10B981" : "var(--brand-primary)",
-                          opacity: d.isToday ? 1 : 0.75,
+                          background: "var(--brand-primary)",
+                          opacity: hit ? 1 : d.isToday ? 0.85 : 0.45,
                         }}
                       />
                     </div>
@@ -345,8 +359,11 @@ export default function Pasos({
               <div className="px-2 py-1 sm:bg-[#F8FAFC] sm:border sm:border-[#E2E8F0] sm:rounded-xl sm:p-3 text-center flex flex-col items-center justify-center">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[#6B7A8D]">Nivel</div>
                 <span
-                  className="mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold text-white"
-                  style={{ background: avg7 > 0 ? avgLevel.color : "#CBD5E1" }}
+                  className={`mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                    avg7 > 0
+                      ? "bg-[var(--brand-primary-light)] text-[var(--brand-primary)]"
+                      : "bg-[#F1F5F9] text-[#6B7A8D]"
+                  }`}
                 >
                   {avg7 > 0 ? avgLevel.label : "Sin datos"}
                 </span>
@@ -354,14 +371,25 @@ export default function Pasos({
               <StatTile icon={null} label="Mejor día" value={bestDay.steps > 0 ? fmt(bestDay.steps) : "—"} unit="pasos" />
               <StatTile icon={null} label="Días medidos" value={daysWithData} unit="de los últimos 7" />
             </div>
-            <div className="grid grid-cols-5 gap-1 pt-1">
-              {STEP_LEVELS.map((l) => (
-                <div key={l.id} className="text-center">
-                  <div className="h-1.5 rounded-full" style={{ background: l.color, opacity: avg7 > 0 && avgLevel.id === l.id ? 1 : 0.35 }} />
-                  <div className="text-[9px] font-bold text-[#6B7A8D] mt-1 leading-tight">{l.label}</div>
-                  <div className="text-[9px] text-[#94A3B8] leading-tight">{l.short}</div>
-                </div>
-              ))}
+            <div className="grid grid-cols-5 gap-1.5 pt-1">
+              {STEP_LEVELS.map((l) => {
+                const isCurrentLevel = avg7 > 0 && avgLevel.id === l.id;
+                return (
+                  <div key={l.id} className="text-center min-w-0">
+                    <div
+                      className="h-1.5 rounded-full transition-colors"
+                      style={{ background: isCurrentLevel ? "var(--brand-primary)" : "#E2E8F0" }}
+                    />
+                    <div className={`text-[9px] font-bold mt-1 leading-tight truncate ${isCurrentLevel ? "text-[#0B1929]" : "text-[#6B7A8D]"}`}>
+                      {l.label}
+                    </div>
+                    <div className="text-[9px] text-[#94A3B8] leading-tight font-mono flux-num">
+                      <span className="sm:hidden">{COMPACT_SHORT[l.id] || l.short}</span>
+                      <span className="hidden sm:inline">{l.short}</span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
             {hasSpecialist && (
               <p className="hidden md:block text-[11px] text-[#6B7A8D] leading-relaxed">
@@ -374,12 +402,24 @@ export default function Pasos({
         {/* Calendario de constancia */}
         {(showTracking || hasAnyData || !native) && (
           <div className="bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] px-4 py-4 sm:p-5 shadow-none md:shadow-sm">
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <h3 className="text-xs font-bold text-[#0B1929] uppercase tracking-wider">Constancia (6 semanas)</h3>
-              <div className="flex items-center gap-1.5 text-[9px] font-semibold text-[#6B7A8D]">
-                <span className="w-2.5 h-2.5 rounded bg-[#F1F5F9] border border-[#E2E8F0]" /> Sin datos
-                <span className="w-2.5 h-2.5 rounded" style={{ background: "color-mix(in srgb, var(--brand-primary) 22%, white)" }} /> Parcial
-                <span className="w-2.5 h-2.5 rounded bg-emerald-500" /> Meta
+            <div className="flex items-center justify-between gap-2 mb-3 flex-nowrap">
+              <h3 className="text-xs font-bold text-[#0B1929] uppercase tracking-wider whitespace-nowrap">
+                <span className="sm:hidden">Constancia (6 sem)</span>
+                <span className="hidden sm:inline">Constancia (6 semanas)</span>
+              </h3>
+              <div className="flex items-center gap-2 text-[10px] font-semibold text-[#6B7A8D] shrink-0">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <span className="w-2.5 h-2.5 rounded bg-[#F1F5F9] border border-[#E2E8F0] shrink-0" />
+                  <span>Sin datos</span>
+                </span>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <span className="w-2.5 h-2.5 rounded shrink-0" style={{ background: "color-mix(in srgb, var(--brand-primary) 24%, white)" }} />
+                  <span>Parcial</span>
+                </span>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <span className="w-2.5 h-2.5 rounded bg-[var(--brand-primary)] shrink-0" />
+                  <span>Meta</span>
+                </span>
               </div>
             </div>
             <div className="grid grid-cols-7 gap-1.5">
