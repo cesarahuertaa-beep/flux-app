@@ -1041,9 +1041,9 @@ export default function Progreso({
                               </button>
                             ) : null}
                           </div>
-                          <div className="text-2xl md:text-3xl font-black text-[#0B1929] font-['Rajdhani'] leading-tight my-0.5">
+                          <div className="text-2xl md:text-3xl font-bold text-[#0B1929] font-mono flux-num leading-tight my-0.5">
                             {current.peso ?? "—"}{" "}
-                            <span className="text-xs text-[#6B7A8D] font-semibold">kg</span>
+                            <span className="text-xs text-[#6B7A8D] font-sans font-semibold">kg</span>
                           </div>
                           <div className="text-[11px] text-[#6B7A8D] truncate">
                             {kpiCanCompare && kpiRefEval?.peso != null
@@ -1081,10 +1081,10 @@ export default function Progreso({
                               </button>
                             ) : null}
                           </div>
-                          <div className="text-2xl md:text-3xl font-black text-[#0B1929] font-['Rajdhani'] leading-tight my-0.5">
+                          <div className="text-2xl md:text-3xl font-bold text-[#0B1929] font-mono flux-num leading-tight my-0.5">
                             {current.grasa_pct != null && current.grasa_pct !== "" ? `${current.grasa_pct}` : "—"}
                             {current.grasa_pct != null && current.grasa_pct !== "" && (
-                              <span className="text-xs text-[#6B7A8D] font-semibold ml-0.5">%</span>
+                              <span className="text-xs text-[#6B7A8D] font-sans font-semibold ml-0.5">%</span>
                             )}
                           </div>
                           <div className="text-[11px] text-[#6B7A8D] truncate">
@@ -1123,10 +1123,10 @@ export default function Progreso({
                               </button>
                             ) : null}
                           </div>
-                          <div className="text-2xl md:text-3xl font-black text-[#0B1929] font-['Rajdhani'] leading-tight my-0.5">
+                          <div className="text-2xl md:text-3xl font-bold text-[#0B1929] font-mono flux-num leading-tight my-0.5">
                             {current[leanKpiDef.key] != null && current[leanKpiDef.key] !== "" ? current[leanKpiDef.key] : "—"}
                             {current[leanKpiDef.key] != null && current[leanKpiDef.key] !== "" && (
-                              <span className="text-xs text-[#6B7A8D] font-semibold ml-1">{leanKpiDef.unit}</span>
+                              <span className="text-xs text-[#6B7A8D] font-sans font-semibold ml-1">{leanKpiDef.unit}</span>
                             )}
                           </div>
                           <div className="text-[11px] text-[#6B7A8D] truncate">
@@ -1139,11 +1139,11 @@ export default function Progreso({
                         {/* 4. Etapas y Evaluaciones */}
                         <div className="bg-white md:rounded-2xl border-0 md:border border-[#E2E8F0] p-3.5 md:p-4 shadow-none md:shadow-sm flex flex-col justify-between">
                           <span className="text-[10px] md:text-xs font-bold text-[#6B7A8D] uppercase tracking-wider flex items-center gap-1.5 mb-1">
-                            <Layers className="w-3.5 h-3.5 text-purple-600 shrink-0" /> Etapas
+                            <Layers className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" /> Etapas
                           </span>
-                          <div className="text-2xl md:text-3xl font-black text-[#0B1929] font-['Rajdhani'] leading-tight my-0.5">
+                          <div className="text-2xl md:text-3xl font-bold text-[#0B1929] font-mono flux-num leading-tight my-0.5">
                             {kpiStats.totalPlanes}{" "}
-                            <span className="text-xs text-[#6B7A8D] font-semibold">
+                            <span className="text-xs text-[#6B7A8D] font-sans font-semibold">
                               {kpiStats.totalPlanes === 1 ? "plan" : "planes"}
                             </span>
                           </div>
@@ -1293,54 +1293,47 @@ export default function Progreso({
                             <button
                               type="button"
                               onClick={() => togglePlanExpanded(c, cIdx)}
-                              className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-left cursor-pointer"
+                              className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
                             >
-                              <div className="flex items-center gap-2 flex-wrap min-w-0">
-                                <span
-                                  className={`px-2.5 py-0.5 rounded-full text-[10px] md:text-xs font-bold shrink-0 ${
-                                    isCurrent
-                                      ? "bg-[var(--brand-primary)] text-white shadow-2xs"
-                                      : "bg-gray-100 text-[#6B7A8D]"
-                                  }`}
-                                >
-                                  {isCurrent ? "Plan Activo" : `Plan #${ciclos.length - cIdx}`}
-                                </span>
-                                <h4 className="text-xs sm:text-base font-bold text-[#0B1929] truncate">
-                                  {c.nombre?.split("|")[0]}
-                                </h4>
-                                {c.created_at && (
-                                  <span className="hidden sm:flex text-xs text-[#6B7A8D] items-center gap-1 shrink-0">
-                                    <Calendar className="w-3 h-3 text-[#94A3B8]" />
-                                    {fmtDate(c.created_at)}
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <div className="flex items-center gap-2 flex-wrap min-w-0">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] md:text-xs font-bold shrink-0 ${
+                                      isCurrent
+                                        ? "bg-[var(--brand-primary)] text-white shadow-2xs"
+                                        : "bg-[#F0F4FA] text-[#6B7A8D]"
+                                    }`}
+                                  >
+                                    {isCurrent ? "Plan Activo" : `Plan #${ciclos.length - cIdx}`}
                                   </span>
-                                )}
-                              </div>
+                                  <h4 className="text-xs sm:text-base font-bold text-[#0B1929] truncate">
+                                    {c.nombre?.split("|")[0]}
+                                  </h4>
+                                </div>
 
-                              <div className="flex items-center justify-between sm:justify-end gap-2 text-xs shrink-0">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="text-[#6B7A8D] font-medium">
+                                <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-[#6B7A8D]">
+                                  <span className="font-medium">
                                     {planEvals.length} eval{planEvals.length !== 1 ? "s" : ""}
                                   </span>
                                   {weightDelta !== null && (
-                                    <span className="font-bold px-2 py-0.5 rounded-md bg-blue-50 text-[var(--brand-primary)] border border-blue-200/80">
-                                      {weightDelta > 0 ? `+${weightDelta}` : weightDelta} kg
+                                    <span className="font-bold text-[var(--brand-primary)] font-mono flux-num">
+                                      · {weightDelta > 0 ? `+${weightDelta}` : weightDelta} kg
                                     </span>
                                   )}
                                   {fatDelta !== null && (
                                     <span
-                                      className={`font-bold px-2 py-0.5 rounded-md border ${
-                                        fatDelta < 0
-                                          ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
-                                          : "bg-amber-50 text-amber-700 border-amber-200/80"
+                                      className={`font-bold font-mono flux-num ${
+                                        fatDelta < 0 ? "text-emerald-600" : "text-amber-600"
                                       }`}
                                     >
-                                      {fatDelta > 0 ? `+${fatDelta}` : fatDelta}% grasa
+                                      · {fatDelta > 0 ? `+${fatDelta}` : fatDelta}% grasa
                                     </span>
                                   )}
                                 </div>
-                                <div className={`w-7 h-7 rounded-lg bg-[#F0F4FA] flex items-center justify-center text-[#6B7A8D] transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}>
-                                  <ChevronDown className="w-4 h-4" />
-                                </div>
+                              </div>
+
+                              <div className={`w-7 h-7 rounded-lg bg-[#F0F4FA] flex items-center justify-center text-[#6B7A8D] shrink-0 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}>
+                                <ChevronDown className="w-4 h-4" />
                               </div>
                             </button>
 
@@ -1353,49 +1346,42 @@ export default function Progreso({
                                   </div>
                                 ) : (
                                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 divide-y divide-[#F0F4FA] md:divide-y-0 md:gap-3">
-                                    {planEvals.map((ev) => (
+                                    {planEvals.map((ev) => {
+                                      const evGoal = ev.eval_objetivo ? getGoalPresetInfo(ev.eval_objetivo)?.title : null;
+                                      const evMetodo = ev.metodo_evaluacion ? getMetodoLabel(ev.metodo_evaluacion) : null;
+                                      return (
                                       <div
                                         key={ev.id}
                                         className="py-2.5 first:pt-1 last:pb-0 md:bg-white md:border md:border-[#E2E8F0] md:rounded-xl md:p-3.5 md:first:pt-3.5 md:last:pb-3.5 flex flex-col justify-between gap-2 md:gap-2.5 md:hover:shadow-xs transition-shadow"
                                       >
-                                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                                          <span className="text-xs font-bold text-[#0B1929] flex items-center gap-1.5">
+                                        <div className="flex items-baseline justify-between gap-2 flex-wrap">
+                                          <span className="text-xs font-bold text-[#0B1929] flex items-center gap-1.5 whitespace-nowrap">
                                             <Calendar className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
                                             {fmtDate(ev.fecha)}
                                           </span>
-                                          <div className="flex items-center gap-1 flex-wrap">
-                                            {ev.eval_objetivo && (() => {
-                                              const g = getGoalPresetInfo(ev.eval_objetivo);
-                                              return g ? (
-                                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md">
-                                                  <Target className="w-2.5 h-2.5" /> {g.title}
-                                                </span>
-                                              ) : null;
-                                            })()}
-                                            {ev.metodo_evaluacion && (
-                                              <span className="text-[10px] font-bold text-[#6B7A8D] bg-gray-50 border border-[#E2E8F0] px-2 py-0.5 rounded-md">
-                                                {getMetodoLabel(ev.metodo_evaluacion)}
-                                              </span>
-                                            )}
-                                          </div>
+                                          {(evGoal || evMetodo) && (
+                                            <span className="text-[11px] font-medium text-[#6B7A8D] truncate">
+                                              {[evGoal, evMetodo].filter(Boolean).join(" · ")}
+                                            </span>
+                                          )}
                                         </div>
 
-                                        <div className="grid grid-cols-3 gap-2 text-center py-1 bg-[#F8FAFC] rounded-lg border-0 md:border md:border-[#E2E8F0]/60">
+                                        <div className="grid grid-cols-3 gap-2 text-center py-1.5 bg-[#F8FAFC] rounded-lg border-0 md:border md:border-[#E2E8F0]/60">
                                           <div>
                                             <span className="text-[10px] text-[#6B7A8D] block">Peso</span>
-                                            <span className="text-xs font-bold text-[#0B1929]">
+                                            <span className="text-xs font-bold text-[#0B1929] font-mono flux-num">
                                               {ev.peso ? `${ev.peso} kg` : "—"}
                                             </span>
                                           </div>
                                           <div>
                                             <span className="text-[10px] text-[#6B7A8D] block">Grasa</span>
-                                            <span className="text-xs font-bold text-[#0B1929]">
+                                            <span className="text-xs font-bold text-[#0B1929] font-mono flux-num">
                                               {ev.grasa_pct ? `${ev.grasa_pct}%` : "—"}
                                             </span>
                                           </div>
                                           <div>
                                             <span className="text-[10px] text-[#6B7A8D] block">M. Magra</span>
-                                            <span className="text-xs font-bold text-emerald-700">
+                                            <span className="text-xs font-bold text-[#0B1929] font-mono flux-num">
                                               {ev.masa_libre_grasa ? `${ev.masa_libre_grasa} kg` : "—"}
                                             </span>
                                           </div>
@@ -1407,20 +1393,20 @@ export default function Progreso({
                                             ev.checkin_saciedad ||
                                             ev.checkin_observaciones
                                         ) && (
-                                          <div className="text-[11px] text-[#6B7A8D] pt-1 md:bg-blue-50/50 md:rounded-lg md:p-2 md:border md:border-blue-100/60 space-y-1">
-                                            <div className="flex items-center justify-between font-bold text-[#0B1929]">
-                                              <span>Check-in consulta</span>
-                                              <span className="flex items-center gap-2">
+                                          <div className="text-[11px] text-[#6B7A8D] pt-1 space-y-1">
+                                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                                              <span className="font-semibold text-[#0B1929]">Check-in</span>
+                                              <span className="flex items-center gap-2.5 flex-wrap font-mono flux-num text-[#0B1929]">
                                                 {ev.checkin_energia && (
                                                   <span className="inline-flex items-center gap-1">
-                                                    <Zap className="w-3 h-3 text-amber-500 fill-amber-500" />
-                                                    <span>{ev.checkin_energia}/5</span>
+                                                    <Zap className="w-3 h-3 text-amber-500" />
+                                                    <span>Energía {ev.checkin_energia}/5</span>
                                                   </span>
                                                 )}
                                                 {ev.checkin_saciedad && (
                                                   <span className="inline-flex items-center gap-1">
-                                                    <Flame className="w-3 h-3 text-emerald-500 fill-emerald-500" />
-                                                    <span>{ev.checkin_saciedad}/5</span>
+                                                    <Flame className="w-3 h-3 text-emerald-600" />
+                                                    <span>Saciedad {ev.checkin_saciedad}/5</span>
                                                   </span>
                                                 )}
                                               </span>
@@ -1433,7 +1419,8 @@ export default function Progreso({
                                           </div>
                                         )}
                                       </div>
-                                    ))}
+                                      );
+                                    })}
                                   </div>
                                 )}
                               </div>

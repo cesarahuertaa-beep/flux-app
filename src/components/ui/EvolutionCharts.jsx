@@ -16,6 +16,7 @@ import {
   Target,
   Lock,
   Sparkles,
+  Info,
 } from "lucide-react";
 
 const CHART_METRICS = [
@@ -166,12 +167,16 @@ export function EvolutionCharts({ metricas = [], isLocked = false, brandColor, o
         somatoPoints[somatoPoints.length - 1]
       : null;
 
+  const showSomatocarta = isLocked || somatoPoints.length > 0;
+
   return (
     <div className="space-y-0 md:space-y-6 my-0 md:my-6">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-0 md:gap-6">
         {/* ── 1. CURVA DE EVOLUCIÓN CORPORAL ── */}
         <div
-          className="relative bg-white rounded-none md:rounded-3xl px-4 py-4 md:p-7 shadow-none md:shadow-sm border-b md:border border-[#E2E8F0] overflow-hidden lg:col-span-7"
+          className={`relative bg-white rounded-none md:rounded-3xl px-4 py-4 md:p-7 shadow-none md:shadow-sm border-b md:border border-[#E2E8F0] overflow-hidden ${
+            showSomatocarta ? "lg:col-span-7" : "lg:col-span-12"
+          }`}
         >
           {isLocked && (
             <div
@@ -192,13 +197,13 @@ export function EvolutionCharts({ metricas = [], isLocked = false, brandColor, o
           )}
 
           <div className={isLocked ? "blur-sm pointer-events-none select-none opacity-50" : ""}>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 mb-4 md:mb-5">
-              <div>
+            <div className="flex items-center justify-between gap-2.5 sm:gap-3 mb-3.5 md:mb-5">
+              <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <div className="hidden sm:flex w-7 h-7 rounded-lg bg-[#F0F4FA] items-center justify-center text-[var(--brand-primary)]">
                     <Activity className="w-4 h-4" />
                   </div>
-                  <h3 className="text-sm md:text-lg font-bold text-[#0B1929]">
+                  <h3 className="text-sm md:text-lg font-bold text-[#0B1929] truncate">
                     Curva de Evolución
                   </h3>
                 </div>
@@ -208,33 +213,33 @@ export function EvolutionCharts({ metricas = [], isLocked = false, brandColor, o
                 </p>
               </div>
 
-              {/* Resumen Inicial -> Actual */}
+              {/* Resumen Inicial -> Actual (alineado a la derecha en 1 sola fila) */}
               {chartData.length > 0 && (
-                <div className="flex items-center gap-3 md:bg-[#F8FAFC] md:border md:border-[#E2E8F0] md:rounded-2xl md:px-3.5 md:py-2 self-start sm:self-auto">
+                <div className="flex items-center gap-2.5 md:bg-[#F8FAFC] md:border md:border-[#E2E8F0] md:rounded-2xl md:px-3.5 md:py-2 shrink-0">
                   {chartData.length > 1 && (
                     <>
-                      <div className="text-left">
+                      <div className="hidden sm:block text-left">
                         <p className="text-[9px] font-bold text-[#9BA5B0] uppercase tracking-wider">
                           Inicio
                         </p>
-                        <p className="text-xs font-bold text-[#6B7A8D]">
+                        <p className="text-xs font-bold text-[#6B7A8D] font-mono flux-num">
                           {firstVal} {activeMetric.unit}
                         </p>
                       </div>
-                      <div className="text-[#CBD5E1] text-xs font-bold">→</div>
+                      <div className="hidden sm:block text-[#CBD5E1] text-xs font-bold">→</div>
                     </>
                   )}
-                  <div className="text-left">
+                  <div className="text-right sm:text-left">
                     <p className="text-[9px] font-bold text-[#9BA5B0] uppercase tracking-wider">
                       Actual
                     </p>
-                    <p className="text-sm font-bold text-[#0B1929]">
+                    <p className="text-sm font-bold text-[#0B1929] font-mono flux-num">
                       {lastVal} {activeMetric.unit}
                     </p>
                   </div>
                   {totalDelta !== null && totalDelta !== 0 && (
                     <div
-                      className={`flex items-center gap-0.5 px-2 py-1 rounded-lg text-xs font-bold ${
+                      className={`flex items-center gap-0.5 px-2 py-1 rounded-lg text-xs font-bold font-mono flux-num ${
                         isGoodDelta
                           ? "bg-emerald-50 text-emerald-600 border border-emerald-200"
                           : "bg-amber-50 text-amber-600 border border-amber-200"
@@ -261,7 +266,7 @@ export function EvolutionCharts({ metricas = [], isLocked = false, brandColor, o
                     onClick={() => setSelectedMetricKey(m.key)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer border ${
                       isSelected
-                        ? "bg-[#0B1929] text-white border-[#0B1929] shadow-sm"
+                        ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-2xs"
                         : "bg-[#F8FAFC] text-[#6B7A8D] border-[#E2E8F0] hover:text-[#0B1929] hover:bg-[#F0F4FA]"
                     }`}
                   >
@@ -351,10 +356,19 @@ export function EvolutionCharts({ metricas = [], isLocked = false, brandColor, o
                 Sin datos suficientes para graficar esta métrica.
               </div>
             )}
+            {!showSomatocarta && (
+              <div className="mt-3 pt-2.5 border-t border-[#F0F4FA] flex items-center gap-2 text-[11px] text-[#6B7A8D]">
+                <Info className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
+                <span>
+                  Gráfica de Somatocarta Heath-Carter disponible al registrar evaluaciones por plicometría (protocolo ISAK completo).
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* ── 2. SOMATOCARTA DE HEATH-CARTER ── */}
+        {/* ── 2. SOMATOCARTA DE HEATH-CARTER (solo si hay datos ISAK o en preview bloqueado Pro) ── */}
+        {showSomatocarta && (
         <div className="relative bg-white rounded-none md:rounded-3xl px-4 py-4 md:p-7 shadow-none md:shadow-sm border-b md:border border-[#E2E8F0] overflow-hidden lg:col-span-5 flex flex-col justify-between">
           {isLocked && (
             <div
@@ -603,6 +617,7 @@ export function EvolutionCharts({ metricas = [], isLocked = false, brandColor, o
               )}
             </div>
           </div>
+        )}
         </div>
       </div>
   );

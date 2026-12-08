@@ -1606,7 +1606,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
             { id: "mi_entrenamiento", label: "Mi Plan", show: staffHasMiPlan },
             { id: "nutricion", label: "Nutrición", show: canShowPersonalNutri },
             { id: "entrenamiento", label: "Entreno", show: canShowPersonalEntreno },
-            { id: "progreso_atleta", label: staffHasPasos ? "Progreso y Pasos" : "Progreso", show: staffHasPersonalProgreso },
+            { id: "progreso_atleta", label: "Progreso", show: staffHasPersonalProgreso },
           ]
             .filter((item) => item.show)
             .map((item) => {
