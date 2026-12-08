@@ -648,7 +648,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
             <button
               type="button"
               onClick={() => setActiveTab("catalogo")}
-              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap focus:outline-none ${
                 activeTab === "catalogo"
                   ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
                   : "text-[#6B7A8D] hover:text-[#0B1929]"
@@ -656,7 +656,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
             >
               <ShoppingBag size={15} className="shrink-0" />
               <span>Catálogo</span>
-              <span className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
+              <span className={`text-[11px] px-1.5 py-0.5 rounded-full font-bold font-mono flux-num ${
                 activeTab === "catalogo" ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]" : "bg-white/60 text-[#6B7A8D]"
               }`}>
                 {productos.length}
@@ -666,7 +666,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
             <button
               type="button"
               onClick={() => setActiveTab("ajustes")}
-              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap focus:outline-none ${
                 activeTab === "ajustes"
                   ? "bg-white text-[var(--brand-primary)] shadow-sm font-bold"
                   : "text-[#6B7A8D] hover:text-[#0B1929]"
@@ -679,6 +679,18 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
               )}
             </button>
           </div>
+
+          {activeTab === "ajustes" && (
+            <button
+              type="button"
+              onClick={handleSaveConfig}
+              disabled={savingConfig}
+              className="hidden sm:inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-xl bg-[var(--brand-primary)] text-white text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity shadow-xs cursor-pointer disabled:opacity-50 shrink-0"
+            >
+              <Save size={15} />
+              <span>{savingConfig ? "Guardando..." : "Guardar Ajustes"}</span>
+            </button>
+          )}
         </div>
 
         {/* Fila 1 (Catálogo): Búsqueda (42px) + Botón de Acción (42x42px en móvil) */}
@@ -957,31 +969,30 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
       {/* ── SUB-PESTAÑA 2: AJUSTES DE TIENDA Y REDES ── */}
       {/* ═══════════════════════════════════════════════════════════ */}
       {activeTab === "ajustes" && (
-        <div className="flex-1 space-y-5 md:space-y-6 px-4 md:px-8 pb-28 md:pb-8 pt-3 md:pt-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 md:gap-6 items-start">
+        <div className="flex-1 w-full max-w-5xl mx-auto space-y-5 md:space-y-6 px-4 md:px-8 pb-28 md:pb-8 pt-3 md:pt-8">
           {/* Tarjeta 1: Canal de Ventas WhatsApp (Múltiples Números y Rotación) */}
           <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#F0F4FA]">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                  <MessageCircle size={20} />
+              <div className="flex items-start sm:items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                  <MessageCircle size={18} />
                 </div>
-                <div>
-                  <h3 className="text-base font-bold text-[#0B1929]">Líneas de Ventas por WhatsApp (Múltiples Asesores)</h3>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-[#0B1929]">Líneas de Ventas por WhatsApp</h3>
                   <p className="text-xs text-[#6B7A8D] mt-0.5">
-                    Configura varios números. FLUX rotará automáticamente las solicitudes para repartir los leads de forma equitativa.
+                    Configura varios asesores. FLUX rotará automáticamente las solicitudes de compra de forma equitativa.
                   </p>
                 </div>
               </div>
 
               {/* Interruptor Tienda Activa */}
-              <div className="flex items-center gap-3 bg-[#F7F9FC] px-4 py-2.5 rounded-2xl border border-[#E2E8F0]">
-                <span className="text-xs font-bold text-[#0B1929]">Tienda Pública:</span>
+              <div className="flex items-center gap-3 bg-[#F7F9FC] px-4 py-2 rounded-xl border border-[#E2E8F0] shrink-0 self-start sm:self-auto">
+                <span className="text-xs font-bold text-[#0B1929] whitespace-nowrap">Tienda Pública:</span>
                 <button
                   type="button"
                   disabled={savingConfig}
                   onClick={handleToggleTiendaPublica}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${
                     config.tienda_activa ? 'bg-emerald-500' : 'bg-gray-300'
                   }`}
                 >
@@ -991,8 +1002,8 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                     }`}
                   />
                 </button>
-                <span className="text-xs font-semibold text-[#6B7A8D]">
-                  {config.tienda_activa ? "Activa" : "Pausada (Próximamente)"}
+                <span className="text-xs font-semibold text-[#6B7A8D] whitespace-nowrap">
+                  {config.tienda_activa ? "Activa" : "Pausada"}
                 </span>
               </div>
             </div>
@@ -1012,17 +1023,17 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                 Números Activos de Ventas ({activeAdvisorsCount}/{(config.whatsapp_ventas_numeros || []).length})
               </label>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {(config.whatsapp_ventas_numeros || []).map((adv, idx) => (
-                  <div key={adv.id || idx} className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                  <div key={adv.id || idx} className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-2.5 min-w-0 ${
                     adv.activo ? 'bg-[#F7FDF9] border-emerald-200 shadow-2xs' : 'bg-gray-50 border-gray-200 opacity-60'
                   }`}>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className={`w-2 h-2 rounded-full ${adv.activo ? 'bg-emerald-500' : 'bg-gray-400'}`} />
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${adv.activo ? 'bg-emerald-500' : 'bg-gray-400'}`} />
                         <p className="text-xs font-bold text-[#0B1929] truncate">{adv.nombre || `Asesor ${idx + 1}`}</p>
                       </div>
-                      <p className="text-xs font-mono font-bold text-emerald-700 mt-0.5">{formatPhoneDisplay(adv.numero)}</p>
+                      <p className="text-xs font-mono flux-num font-bold text-emerald-700 mt-0.5 truncate">{formatPhoneDisplay(adv.numero)}</p>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -1110,8 +1121,8 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
           {/* Tarjeta 2: Distribución de la App (Google Play Store y Código QR) */}
           <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
             <div className="flex items-center gap-3 pb-5 border-b border-[#F0F4FA] mb-5">
-              <div className="w-10 h-10 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-                <Smartphone size={20} />
+              <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                <Smartphone size={18} />
               </div>
               <div>
                 <h3 className="text-base font-bold text-[#0B1929]">Distribución de la App (Google Play y Código QR)</h3>
@@ -1222,11 +1233,11 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
             </div>
           </div>
 
-          {/* Tarjeta 2: Redes Sociales y Soporte */}
+          {/* Tarjeta 3: Redes Sociales y Soporte */}
           <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
             <div className="flex items-center gap-3 pb-5 border-b border-[#F0F4FA] mb-5">
-              <div className="w-10 h-10 rounded-2xl bg-blue-50 text-[var(--brand-primary)] flex items-center justify-center shrink-0">
-                <Share2 size={20} />
+              <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                <Share2 size={18} />
               </div>
               <div>
                 <h3 className="text-base font-bold text-[#0B1929]">Redes Sociales y Enlaces Oficiales</h3>
@@ -1239,8 +1250,8 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Instagram */}
               <div>
-                <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <span className="text-pink-600">📸</span> Instagram URL
+                <label className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                  <Globe size={13} className="text-[var(--brand-primary)]" /> Instagram URL
                 </label>
                 <input
                   type="url"
@@ -1253,8 +1264,8 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
 
               {/* TikTok */}
               <div>
-                <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <span>🎵</span> TikTok URL
+                <label className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                  <Globe size={13} className="text-[var(--brand-primary)]" /> TikTok URL
                 </label>
                 <input
                   type="url"
@@ -1267,8 +1278,8 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
 
               {/* YouTube */}
               <div>
-                <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <span className="text-red-600">▶️</span> YouTube URL
+                <label className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                  <Globe size={13} className="text-[var(--brand-primary)]" /> YouTube URL
                 </label>
                 <input
                   type="url"
@@ -1281,8 +1292,8 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
 
               {/* Facebook */}
               <div>
-                <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <span className="text-blue-600">👥</span> Facebook URL
+                <label className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                  <Globe size={13} className="text-[var(--brand-primary)]" /> Facebook URL
                 </label>
                 <input
                   type="url"
@@ -1295,22 +1306,22 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
 
               {/* WhatsApp Soporte */}
               <div>
-                <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <span className="text-emerald-600">💬</span> WhatsApp de Soporte / Atención
+                <label className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                  <MessageCircle size={13} className="text-[var(--brand-primary)]" /> WhatsApp de Soporte / Atención
                 </label>
                 <input
                   type="text"
                   value={config.whatsapp_soporte || ""}
                   onChange={e => setConfig(prev => ({ ...prev, whatsapp_soporte: e.target.value }))}
                   placeholder="7751016733"
-                  className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none"
+                  className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none font-mono flux-num"
                 />
               </div>
 
               {/* Correo Contacto */}
               <div>
-                <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <Mail size={13} className="text-[#1A6FD4]" /> Correo Oficial de Contacto
+                <label className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                  <Mail size={13} className="text-[var(--brand-primary)]" /> Correo Oficial de Contacto
                 </label>
                 <input
                   type="email"
@@ -1323,11 +1334,13 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
             </div>
           </div>
 
-          {/* Tarjeta 3: Video Vertical de la App (Showcase en Hero del Landing) */}
-          <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
+          {/* Showcase del Landing emparejado en 2 columnas simétricas */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 md:gap-6 items-stretch">
+          {/* Tarjeta 4: Video Vertical de la App (Showcase en Hero del Landing) */}
+          <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs flex flex-col">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-[#F0F4FA] mb-5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-sky-50 text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                   <Video size={20} />
                 </div>
                 <div>
@@ -1425,12 +1438,12 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
             )}
           </div>
 
-          {/* Tarjeta 4: Capturas de la App (Showcase para el Landing) */}
-          <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
+          {/* Tarjeta 5: Capturas de la App (Showcase para el Landing) */}
+          <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs flex flex-col">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-[#F0F4FA] mb-5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                  <Smartphone size={20} />
+                <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                  <Smartphone size={18} />
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-[#0B1929]">Capturas de la App (Showcase)</h3>
@@ -1515,7 +1528,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
               type="button"
               onClick={handleSaveConfig}
               disabled={savingConfig}
-              className="flex items-center justify-center gap-2 bg-[#0B1929] hover:bg-[#1E2D3D] text-white px-6 py-3 rounded-2xl text-sm font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50 shrink-0"
+              className="flex items-center justify-center gap-2 bg-[var(--brand-primary)] hover:opacity-90 text-white px-6 py-3 rounded-xl text-sm font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50 shrink-0"
             >
               <Save size={16} />
               <span>{savingConfig ? "Guardando en la nube..." : "Guardar y Publicar Ajustes"}</span>
