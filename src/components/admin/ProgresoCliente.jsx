@@ -4502,27 +4502,31 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
           >
             {/* Top Sticky Header */}
             <div className="sticky top-0 lg:static shrink-0 z-30 bg-white border-b border-[#E2E8F0] shadow-2xs modal-safe-sticky-top">
-              <div className="px-4 md:px-8 py-3.5 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+              <div className="px-3.5 md:px-8 py-2.5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-3">
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                   <button
                     type="button"
                     onClick={closeModal}
-                    className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#6B7A8D] hover:text-[#0B1929] transition-colors py-1.5 px-2.5 sm:px-3 rounded-xl hover:bg-gray-100 shrink-0 cursor-pointer"
+                    aria-label="Volver"
+                    className="w-9 h-9 sm:w-auto sm:h-auto flex items-center justify-center sm:justify-start gap-1.5 text-xs sm:text-sm font-bold text-[#6B7A8D] hover:text-[#0B1929] transition-colors sm:py-1.5 sm:px-3 rounded-xl bg-[#F3F6FA] sm:bg-transparent hover:bg-gray-100 shrink-0 cursor-pointer"
                   >
                     <ArrowLeft className="w-4 h-4" />
-                    <span>Volver</span>
+                    <span className="hidden sm:inline">Volver</span>
                   </button>
                   <span className="text-[#CBD5E1] hidden sm:inline">|</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <h2 className="text-sm sm:text-base font-bold text-[#0B1929] truncate">
-                        {isReadOnly
-                          ? "Consultar Evaluación Corporal"
-                          : editingId
-                          ? "Editar Evaluación Corporal"
-                          : isFirstEvaluationEver
-                          ? "Nueva Evaluación Inicial"
-                          : "Nueva Evaluación de Seguimiento"}
+                        <span className="sm:hidden">Evaluación</span>
+                        <span className="hidden sm:inline">
+                          {isReadOnly
+                            ? "Consultar Evaluación Corporal"
+                            : editingId
+                            ? "Editar Evaluación Corporal"
+                            : isFirstEvaluationEver
+                            ? "Nueva Evaluación Inicial"
+                            : "Nueva Evaluación de Seguimiento"}
+                        </span>
                       </h2>
                       {!isReadOnly && (
                         <span className={`hidden md:inline-flex text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
@@ -4540,10 +4544,10 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                   {/* Selector de Fecha de Evaluación (a la izquierda del botón de guardar) */}
                   <div
-                    className="flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-2 sm:px-3 py-1.5 shadow-2xs"
+                    className="h-9 flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-2 sm:px-3 shadow-2xs"
                     title="Fecha de la evaluación corporal"
                   >
                     <Calendar className="w-3.5 h-3.5 text-[#6B7A8D] shrink-0" />
@@ -4552,7 +4556,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                       readOnly={isReadOnly}
                       value={form.fecha}
                       onChange={(e) => !isReadOnly && updForm("fecha", e.target.value)}
-                      className="bg-transparent text-xs sm:text-sm font-bold text-[#0B1929] focus:outline-none cursor-pointer"
+                      className="bg-transparent text-xs sm:text-sm font-bold text-[#0B1929] font-mono flux-num focus:outline-none cursor-pointer"
                     />
                   </div>
 
@@ -4561,7 +4565,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                       type="button"
                       onClick={saveMetrica}
                       disabled={saving}
-                      className="w-9 h-9 sm:w-auto px-0 sm:px-4 py-2 rounded-xl bg-[var(--brand-primary)] text-white text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity shadow-sm disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                      className="w-9 h-9 sm:w-auto px-0 sm:px-4 rounded-xl bg-[var(--brand-primary)] text-white text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity shadow-sm disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
                       title={saving ? "Guardando…" : editingId ? "Guardar cambios" : "Guardar evaluación"}
                     >
                       {saving ? (
