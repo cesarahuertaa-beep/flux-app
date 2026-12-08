@@ -6,7 +6,7 @@
 -- colaboradores autorizados del consultorio o superadmin.
 -- ==============================================================================
 
-CREATE OR REPLACE FUNCTION public.can_manage_progress_photo_path(object_name text)
+CREATE OR REPLACE FUNCTION public.can_manage_progress_photo_path(object_name text, is_delete boolean DEFAULT false)
 RETURNS boolean
 LANGUAGE sql
 STABLE
@@ -33,11 +33,12 @@ AS $$
       OR (
         c.id IS NOT NULL
         AND (
-          -- Carpeta personal privada: solo el titular del expediente
+          -- Carpeta personal privada: solo el titular del expediente (y nutriólogo titular únicamente al eliminar cuenta)
           CASE
             WHEN pr.second_segment = 'personal' THEN
               c.auth_id = (SELECT auth.uid())
               OR (c.auth_id IS NULL AND c.nutriologo_id = (SELECT auth.uid()) AND c.objetivo = 'Mi entrenamiento personal')
+              OR (is_delete AND c.nutriologo_id = (SELECT auth.uid()))
             ELSE
               -- Fotos de evaluación clínica: titular, nutriólogo titular o staff del consultorio
               c.auth_id = (SELECT auth.uid())
@@ -87,7 +88,7 @@ ON storage.objects FOR INSERT
 TO authenticated
 WITH CHECK (
   bucket_id = 'progress-photos'
-  AND public.can_manage_progress_photo_path(name)
+  AND public.can_manage_progress_photo_path(name, false)
 );
 
 CREATE POLICY "Permitir actualizacion segura en progress-photos FLUX"
@@ -95,11 +96,11 @@ ON storage.objects FOR UPDATE
 TO authenticated
 USING (
   bucket_id = 'progress-photos'
-  AND public.can_manage_progress_photo_path(name)
+  AND public.can_manage_progress_photo_path(name, false)
 )
 WITH CHECK (
   bucket_id = 'progress-photos'
-  AND public.can_manage_progress_photo_path(name)
+  AND public.can_manage_progress_photo_path(name, false)
 );
 
 CREATE POLICY "Permitir borrado seguro en progress-photos FLUX"
@@ -107,5 +108,5 @@ ON storage.objects FOR DELETE
 TO authenticated
 USING (
   bucket_id = 'progress-photos'
-  AND public.can_manage_progress_photo_path(name)
+  AND public.can_manage_progress_photo_path(name, true)
 );

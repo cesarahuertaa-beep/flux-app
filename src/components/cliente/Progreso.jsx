@@ -201,6 +201,9 @@ export default function Progreso({
   const [showXpHelp, setShowXpHelp] = useState(false);
   const [galleryPage, setGalleryPage] = useState(1);
   const [personalPhotos, setPersonalPhotos] = useState(() => readLocalPersonalPhotos(cliente?.id));
+  const [loadingPersonalPhotos, setLoadingPersonalPhotos] = useState(
+    () => Boolean(cliente?.id) && readLocalPersonalPhotos(cliente?.id).length === 0
+  );
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [uploadingPersonal, setUploadingPersonal] = useState(false);
   const [showAllMetrics, setShowAllMetrics] = useState(false);
@@ -214,6 +217,8 @@ export default function Progreso({
   const activeClientIdRef = useRef(cliente?.id || null);
   activeClientIdRef.current = cliente?.id || null;
   const prevClientIdRef = useRef(cliente?.id || null);
+  const personalPhotosRef = useRef(personalPhotos);
+  personalPhotosRef.current = personalPhotos;
   const indexWriteChainRef = useRef(Promise.resolve());
 
   const saveIndex = useCallback((urls, targetClientId) => {
@@ -254,7 +259,10 @@ export default function Progreso({
     const nextId = cliente?.id || null;
     if (prevClientIdRef.current !== nextId) {
       prevClientIdRef.current = nextId;
-      setPersonalPhotos(readLocalPersonalPhotos(nextId));
+      const localNext = readLocalPersonalPhotos(nextId);
+      personalPhotosRef.current = localNext;
+      setPersonalPhotos(localNext);
+      setLoadingPersonalPhotos(Boolean(nextId) && localNext.length === 0);
       setGalleryPage(1);
       setGalleryFilter("todas");
       setLightboxIndex(null);
@@ -268,16 +276,23 @@ export default function Progreso({
   const loadPersonalPhotos = useCallback(async () => {
     const targetClientId = cliente?.id;
     if (!targetClientId) {
+      personalPhotosRef.current = [];
       setPersonalPhotos([]);
+      setLoadingPersonalPhotos(false);
       return;
     }
     const cacheKey = `flux_personal_photos_${targetClientId}`;
-    // 1. Cargar versión local del cliente actual (si no tiene, limpiar cualquier residuo previo)
+    // 1. Cargar versión local del cliente actual al instante (0ms)
     const localSaved = readLocalPersonalPhotos(targetClientId);
-    setPersonalPhotos((prev) => {
-      const activeBlobs = prev.filter((u) => typeof u === "string" && u.startsWith("blob:"));
-      return [...localSaved, ...activeBlobs];
-    });
+    const activeBlobs = personalPhotosRef.current.filter((u) => typeof u === "string" && u.startsWith("blob:"));
+    const initialList = [...localSaved, ...activeBlobs];
+    personalPhotosRef.current = initialList;
+    setPersonalPhotos(initialList);
+    if (localSaved.length > 0) {
+      setLoadingPersonalPhotos(false);
+    } else {
+      setLoadingPersonalPhotos(true);
+    }
 
     try {
       const SUPA_URL = import.meta.env.VITE_SUPABASE_URL;
@@ -287,77 +302,91 @@ export default function Progreso({
         ? { apikey: SUPA_KEY, Authorization: `Bearer ${token || SUPA_KEY}` }
         : {};
 
-      const primaryIndexUrl = `${SUPA_URL}/storage/v1/object/public/progress-photos/${targetClientId}/personal/index.json?t=${Date.now()}`;
-      const fallbackLogoIndexUrl = `${SUPA_URL}/storage/v1/object/public/logos/progress-photos_${targetClientId}_personal_index.json?t=${Date.now()}`;
-      const legacyLogoIndexUrl = `${SUPA_URL}/storage/v1/object/public/logos/personal_photos_${targetClientId}.json?t=${Date.now()}`;
+      const ts = Date.now();
+      const primaryIndexUrl = `${SUPA_URL}/storage/v1/object/public/progress-photos/${targetClientId}/personal/index.json?t=${ts}`;
+      const fallbackLogoIndexUrl = `${SUPA_URL}/storage/v1/object/public/logos/progress-photos_${targetClientId}_personal_index.json?t=${ts}`;
+      const legacyLogoIndexUrl = `${SUPA_URL}/storage/v1/object/public/logos/personal_photos_${targetClientId}.json?t=${ts}`;
 
-      let usedLegacyLogos = false;
-      let r = await fetch(primaryIndexUrl, { headers: authHeaders });
-      if (!r.ok) {
-        r = await fetch(fallbackLogoIndexUrl, { headers: authHeaders });
-      }
-      if (!r.ok) {
-        r = await fetch(legacyLogoIndexUrl, { headers: authHeaders });
-        if (r.ok) usedLegacyLogos = true;
-      }
+      // Consultar las 3 rutas en paralelo para eliminar demoras de 1-2s por 404 secuenciales
+      const [resPrimary, resFallback, resLegacy] = await Promise.all([
+        fetch(primaryIndexUrl, { headers: authHeaders }).catch(() => null),
+        fetch(fallbackLogoIndexUrl, { headers: authHeaders }).catch(() => null),
+        fetch(legacyLogoIndexUrl, { headers: authHeaders }).catch(() => null),
+      ]);
 
       if (activeClientIdRef.current !== targetClientId) return;
 
-      if (r.ok) {
-        const urls = await r.json();
+      const winnerRes =
+        resPrimary?.ok
+          ? { res: resPrimary, isLegacy: false }
+          : resFallback?.ok
+          ? { res: resFallback, isLegacy: false }
+          : resLegacy?.ok
+          ? { res: resLegacy, isLegacy: true }
+          : null;
+
+      if (winnerRes) {
+        const urls = await winnerRes.res.json();
         const validUrls = Array.isArray(urls)
           ? Array.from(new Set(urls.filter((u) => typeof u === "string" && u.trim() && !u.startsWith("blob:"))))
           : [];
         if (activeClientIdRef.current !== targetClientId) return;
-        setPersonalPhotos((prev) => {
-          const activeBlobs = prev.filter((u) => typeof u === "string" && u.startsWith("blob:"));
-          return [...validUrls, ...activeBlobs];
-        });
+        const blobsNow = personalPhotosRef.current.filter((u) => typeof u === "string" && u.startsWith("blob:"));
+        const merged = [...validUrls, ...blobsNow];
+        personalPhotosRef.current = merged;
+        setPersonalPhotos(merged);
         try {
           localStorage.setItem(cacheKey, JSON.stringify(validUrls));
         } catch {}
         precacheMediaList(validUrls).catch(() => {});
 
         // Migrar índice legado público de logos hacia la carpeta personal del usuario
-        if (usedLegacyLogos) {
+        if (winnerRes.isLegacy) {
           saveIndex(validUrls, targetClientId).catch(() => {});
         }
         return;
       }
 
-      // Si el servidor respondió 400/404 (no existe index.json), recuperar posibles fotos huérfanas de la carpeta personal
-      if (r.status === 400 || r.status === 404) {
-        const folderFiles = await storageListFolder("progress-photos", `${targetClientId}/personal`).catch(() => []);
-        if (activeClientIdRef.current !== targetClientId) return;
-        const recoveredUrls = (Array.isArray(folderFiles) ? folderFiles : [])
-          .filter(
-            (f) =>
-              f?.name &&
-              f.name !== "index.json" &&
-              f.name !== ".emptyFolderPlaceholder" &&
-              /\.(jpe?g|png|webp|gif|heic|avif)$/i.test(f.name)
-          )
-          .map((f) => `${SUPA_URL}/storage/v1/object/public/progress-photos/${targetClientId}/personal/${encodeURIComponent(f.name)}`);
+      // Si ningún índice existió (400/404), recuperar posibles fotos huérfanas de la carpeta personal
+      const folderFiles = await storageListFolder("progress-photos", `${targetClientId}/personal`).catch(() => []);
+      if (activeClientIdRef.current !== targetClientId) return;
+      const recoveredUrls = (Array.isArray(folderFiles) ? folderFiles : [])
+        .filter(
+          (f) =>
+            f?.name &&
+            f.name !== "index.json" &&
+            f.name !== ".emptyFolderPlaceholder" &&
+            /\.(jpe?g|png|webp|gif|heic|avif)$/i.test(f.name)
+        )
+        .map((f) => `${SUPA_URL}/storage/v1/object/public/progress-photos/${targetClientId}/personal/${encodeURIComponent(f.name)}`);
 
-        if (recoveredUrls.length > 0) {
-          setPersonalPhotos((prev) => {
-            const activeBlobs = prev.filter((u) => typeof u === "string" && u.startsWith("blob:"));
-            return [...recoveredUrls, ...activeBlobs];
-          });
-          saveIndex(recoveredUrls, targetClientId).catch(() => {});
-        } else {
-          setPersonalPhotos((prev) => prev.filter((u) => typeof u === "string" && u.startsWith("blob:")));
-          try {
-            localStorage.removeItem(cacheKey);
-          } catch {}
-        }
+      if (recoveredUrls.length > 0) {
+        const blobsNow = personalPhotosRef.current.filter((u) => typeof u === "string" && u.startsWith("blob:"));
+        const merged = [...recoveredUrls, ...blobsNow];
+        personalPhotosRef.current = merged;
+        setPersonalPhotos(merged);
+        saveIndex(recoveredUrls, targetClientId).catch(() => {});
+      } else {
+        const blobsNow = personalPhotosRef.current.filter((u) => typeof u === "string" && u.startsWith("blob:"));
+        personalPhotosRef.current = blobsNow;
+        setPersonalPhotos(blobsNow);
+        try {
+          localStorage.removeItem(cacheKey);
+        } catch {}
       }
     } catch {
       console.warn("Sin conexión o error cargando fotos personales, usando versión local.");
+    } finally {
+      if (activeClientIdRef.current === targetClientId) {
+        setLoadingPersonalPhotos(false);
+      }
     }
   }, [cliente?.id, saveIndex]);
 
-  useEffect(() => { if (view === 'galeria') loadPersonalPhotos(); }, [view, loadPersonalPhotos]);
+  // Precargar fotos personales desde que monta Progreso (no esperar a abrir la pestaña Galería)
+  useEffect(() => {
+    loadPersonalPhotos();
+  }, [loadPersonalPhotos]);
 
   const handlePersonalUpload = async (e) => {
     const targetClientId = cliente?.id;
@@ -385,7 +414,9 @@ export default function Progreso({
       tempUrl: URL.createObjectURL(file),
     }));
     const tempUrls = tempEntries.map((x) => x.tempUrl);
-    setPersonalPhotos((prev) => [...prev, ...tempUrls]);
+    const withTemps = [...personalPhotosRef.current, ...tempUrls];
+    personalPhotosRef.current = withTemps;
+    setPersonalPhotos(withTemps);
     setUploadingPersonal(true);
 
     const tempToUploaded = new Map();
@@ -414,20 +445,18 @@ export default function Progreso({
 
       if (activeClientIdRef.current !== targetClientId) return;
 
-      let nextUrlsToPersist = [];
-      setPersonalPhotos((prev) => {
-        const merged = [];
-        prev.forEach((u) => {
-          if (tempUrls.includes(u)) {
-            const realUrl = tempToUploaded.get(u);
-            if (realUrl) merged.push(realUrl);
-          } else {
-            merged.push(u);
-          }
-        });
-        nextUrlsToPersist = merged.filter((u) => typeof u === "string" && !u.startsWith("blob:"));
-        return merged;
+      const merged = [];
+      personalPhotosRef.current.forEach((u) => {
+        if (tempUrls.includes(u)) {
+          const realUrl = tempToUploaded.get(u);
+          if (realUrl) merged.push(realUrl);
+        } else {
+          merged.push(u);
+        }
       });
+      const nextUrlsToPersist = merged.filter((u) => typeof u === "string" && !u.startsWith("blob:"));
+      personalPhotosRef.current = merged;
+      setPersonalPhotos(merged);
 
       if (tempToUploaded.size > 0) {
         try {
@@ -471,28 +500,38 @@ export default function Progreso({
       icon: "trash",
       onConfirm: async () => {
         setConfirmDelete(null);
-        let updatedForIndex = [];
-        setPersonalPhotos((prev) => {
-          const next = prev.filter((u) => u !== url);
-          updatedForIndex = next.filter((u) => typeof u === "string" && !u.startsWith("blob:"));
-          return next;
-        });
+        const nextList = personalPhotosRef.current.filter((u) => u !== url);
+        const updatedForIndex = nextList.filter((u) => typeof u === "string" && !u.startsWith("blob:"));
+        personalPhotosRef.current = nextList;
+        setPersonalPhotos(nextList);
+
+        let indexError = null;
+        let storageError = null;
+
         try {
           await saveIndex(updatedForIndex, targetClientId);
         } catch (e) {
+          indexError = e;
           console.error("Error actualizando índice al eliminar:", e);
-          showFluxAlert(
-            "Aviso de sincronización",
-            "La foto se quitó de este dispositivo, pero hubo un problema de red al actualizar la nube. Intenta nuevamente con conexión."
-          );
         }
+
         try {
           const loc = extractStorageBucketAndPath(url);
           if (loc) {
             await storageDelete(loc.bucket, loc.path);
           }
         } catch (e) {
-          console.warn("Aviso eliminando objeto en Storage:", e);
+          storageError = e;
+          console.warn("Error eliminando objeto físico en Storage:", e);
+        }
+
+        if (indexError || storageError) {
+          showFluxAlert(
+            "Aviso de sincronización",
+            indexError
+              ? "La foto se quitó de este dispositivo, pero no se pudo actualizar la lista en la nube. Verifica tu conexión."
+              : "La foto se quitó de tu galería, pero el archivo físico en el servidor no pudo eliminarse (verifica permisos SQL en Supabase)."
+          );
         }
       }
     });
@@ -2015,7 +2054,16 @@ export default function Progreso({
             )}
 
             {/* ── GRID DE FOTOS LIMPIO ── */}
-            {paginatedPhotos.length > 0 ? (
+            {loadingPersonalPhotos && paginatedPhotos.length === 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 md:gap-4 px-3 md:px-0">
+                {Array.from({ length: 8 }, (_, idx) => (
+                  <div
+                    key={idx}
+                    className="aspect-[4/5] rounded-2xl bg-[#E9EEF5] animate-pulse border border-[#E2E8F0]"
+                  />
+                ))}
+              </div>
+            ) : paginatedPhotos.length > 0 ? (
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 md:gap-4 px-3 md:px-0">
                   {paginatedPhotos.map((p, localIdx) => {

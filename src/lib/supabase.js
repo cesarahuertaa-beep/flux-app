@@ -1233,23 +1233,27 @@ export const storageUpload = async (bucket, path, file, opts = {}) => {
         continue;
       }
 
-      // Si falla por RLS (ej: usuario paciente/civil en bucket con política SELECT/UPDATE restringida a profiles),
+      // Si falla por RLS o por restricción de MIME type del bucket (ej: `index.json` en bucket de solo imágenes),
       // hacer fallback transparente al bucket público "logos" que cuenta con permisos abiertos completos.
-      const isRlsDenied =
+      const isRlsOrMimeDenied =
         r.status === 403 ||
         r.status === 400 ||
+        r.status === 415 ||
         errText.includes("row-level security") ||
         errText.includes("AccessDenied") ||
-        errText.includes("Unauthorized");
+        errText.includes("Unauthorized") ||
+        errText.toLowerCase().includes("mime") ||
+        errText.toLowerCase().includes("content-type") ||
+        errText.toLowerCase().includes("not supported");
 
-      if (isRlsDenied && bucket !== "logos") {
+      if (isRlsOrMimeDenied && bucket !== "logos") {
         const safePath = `${bucket}_${path.replace(/\//g, "_")}`;
         const fbRes = await fetch(`${SUPA_URL}/storage/v1/object/logos/${safePath}`, {
           method: "POST",
           headers: {
             apikey: SUPA_KEY,
             Authorization: `Bearer ${getValidToken() || SUPA_KEY}`,
-            "Content-Type": file.type || "image/jpeg",
+            "Content-Type": file.type || (isJsonConfig ? "application/json" : "image/jpeg"),
             "x-upsert": "true",
           },
           body: file,

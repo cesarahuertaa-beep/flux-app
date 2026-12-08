@@ -1,4 +1,4 @@
-import { dbGet, dbGetFresh, dbPeek, dbPatch, dbPost, dbDel, storageListFolder, storageRemoveMany } from "./supabase";
+import { dbGet, dbGetFresh, dbPeek, dbPatch, dbPost, dbDel, storageListFolder, storageRemoveMany, extractStorageBucketAndPath, getValidToken } from "./supabase";
 import { deleteClinicalRecord } from "./clinicalRecord";
 
 const _linkedClientIds = new Set();
@@ -267,45 +267,114 @@ export async function checkAndCleanOrphanedEmail(rawEmail) {
  *   o perfil profesional), borra ÚNICAMENTE este expediente (`clienteId`) y conserva su acceso (`auth.users`).
  * - Si este era su único rol/expediente en FLUX, borra también su perfil en `profiles` y su cuenta en `auth.users`.
  */
+async function listAllStorageNames(bucket, prefix, search = "") {
+  const all = [];
+  let offset = 0;
+  const pageSize = 1000;
+  for (let page = 0; page < 10; page++) {
+    const batch = await storageListFolder(bucket, prefix, {
+      limit: pageSize,
+      offset,
+      ...(search ? { search } : {}),
+    }).catch(() => []);
+    if (!Array.isArray(batch) || batch.length === 0) break;
+    all.push(...batch);
+    if (batch.length < pageSize) break;
+    offset += pageSize;
+  }
+  return all;
+}
+
 async function cleanupClientStorage(clienteId) {
   if (!clienteId) return;
+  const bucketQueues = {
+    "progress-photos": new Set(),
+    logos: new Set([`personal_photos_${clienteId}.json`, `progress-photos_${clienteId}_personal_index.json`]),
+  };
+
+  // 1. Recolectar URLs físicas referenciadas en metricas_progreso e índices personales antes de borrar registros
   try {
-    const [rootFiles, personalFiles] = await Promise.all([
-      storageListFolder("progress-photos", clienteId).catch(() => []),
-      storageListFolder("progress-photos", `${clienteId}/personal`).catch(() => []),
+    const SUPA_URL = import.meta.env.VITE_SUPABASE_URL;
+    const SUPA_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+    const token = getValidToken();
+    const authHeaders = SUPA_KEY ? { apikey: SUPA_KEY, Authorization: `Bearer ${token || SUPA_KEY}` } : {};
+
+    const [metricasRows, idxPrimary, idxFallback, idxLegacy] = await Promise.all([
+      dbGetFresh(`metricas_progreso?cliente_id=eq.${clienteId}&select=fotos`).catch(() => []),
+      fetch(`${SUPA_URL}/storage/v1/object/public/progress-photos/${clienteId}/personal/index.json?t=${Date.now()}`, { headers: authHeaders }).catch(() => null),
+      fetch(`${SUPA_URL}/storage/v1/object/public/logos/progress-photos_${clienteId}_personal_index.json?t=${Date.now()}`, { headers: authHeaders }).catch(() => null),
+      fetch(`${SUPA_URL}/storage/v1/object/public/logos/personal_photos_${clienteId}.json?t=${Date.now()}`, { headers: authHeaders }).catch(() => null),
     ]);
-    const paths = [];
-    if (Array.isArray(rootFiles)) {
-      rootFiles.forEach((f) => {
-        if (f?.name && f.name !== "personal") paths.push(`${clienteId}/${f.name}`);
-      });
-    }
-    if (Array.isArray(personalFiles)) {
-      personalFiles.forEach((f) => {
-        if (f?.name) paths.push(`${clienteId}/personal/${f.name}`);
-      });
-    }
-    if (paths.length > 0) {
-      await storageRemoveMany("progress-photos", paths).catch(() => {});
-    }
-  } catch (storageErr) {
-    console.warn("Aviso limpiando fotos del paciente:", storageErr);
-  }
-  try {
-    const fallbackPrefix = `progress-photos_${clienteId}_`;
-    const logoFallbackFiles = await storageListFolder("logos", "", {
-      search: fallbackPrefix,
-      limit: 1000,
-    }).catch(() => []);
-    const logoPaths = [`personal_photos_${clienteId}.json`];
-    if (Array.isArray(logoFallbackFiles)) {
-      logoFallbackFiles.forEach((f) => {
-        if (f?.name && String(f.name).startsWith(fallbackPrefix)) {
-          logoPaths.push(f.name);
+
+    const addUrlLoc = (u) => {
+      const loc = extractStorageBucketAndPath(u);
+      if (loc && loc.bucket && loc.path) {
+        if (!bucketQueues[loc.bucket]) bucketQueues[loc.bucket] = new Set();
+        bucketQueues[loc.bucket].add(loc.path);
+      }
+    };
+
+    (Array.isArray(metricasRows) ? metricasRows : []).forEach((m) => {
+      let arr = [];
+      if (Array.isArray(m?.fotos)) arr = m.fotos;
+      else if (typeof m?.fotos === "string" && m.fotos.trim()) {
+        try {
+          const parsed = JSON.parse(m.fotos);
+          if (Array.isArray(parsed)) arr = parsed;
+        } catch {
+          arr = m.fotos.split(",");
         }
-      });
+      }
+      arr.forEach(addUrlLoc);
+    });
+
+    for (const res of [idxPrimary, idxFallback, idxLegacy]) {
+      if (res && res.ok) {
+        try {
+          const urls = await res.json();
+          if (Array.isArray(urls)) urls.forEach(addUrlLoc);
+        } catch {}
+      }
     }
-    await storageRemoveMany("logos", logoPaths).catch(() => {});
+  } catch {}
+
+  // 2. Listar carpetas del cliente en progress-photos y prefijos de fallback en logos
+  try {
+    const [rootFiles, personalFiles, logoFallbackFiles] = await Promise.all([
+      listAllStorageNames("progress-photos", clienteId),
+      listAllStorageNames("progress-photos", `${clienteId}/personal`),
+      listAllStorageNames("logos", "", `progress-photos_${clienteId}_`),
+    ]);
+    rootFiles.forEach((f) => {
+      if (f?.name && f.name !== "personal") bucketQueues["progress-photos"].add(`${clienteId}/${f.name}`);
+    });
+    personalFiles.forEach((f) => {
+      if (f?.name) bucketQueues["progress-photos"].add(`${clienteId}/personal/${f.name}`);
+    });
+    const fallbackPrefix = `progress-photos_${clienteId}_`;
+    logoFallbackFiles.forEach((f) => {
+      if (f?.name && String(f.name).startsWith(fallbackPrefix)) {
+        bucketQueues.logos.add(f.name);
+      }
+    });
+  } catch (storageErr) {
+    console.warn("Aviso listando fotos del paciente:", storageErr);
+  }
+
+  // 3. Ejecutar borrado por lotes en cada bucket afectado
+  await Promise.all(
+    Object.entries(bucketQueues).map(async ([bucket, set]) => {
+      const paths = Array.from(set).filter(Boolean);
+      if (paths.length === 0) return;
+      for (let i = 0; i < paths.length; i += 200) {
+        await storageRemoveMany(bucket, paths.slice(i, i + 200)).catch((err) =>
+          console.warn(`Aviso limpiando ${bucket}:`, err)
+        );
+      }
+    })
+  );
+
+  try {
     localStorage.removeItem(`flux_personal_photos_${clienteId}`);
   } catch {}
   await deleteClinicalRecord(clienteId).catch(() => {});
