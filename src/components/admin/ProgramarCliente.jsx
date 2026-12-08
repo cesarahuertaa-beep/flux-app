@@ -66,6 +66,7 @@ import NuevoExpedienteForms from "../clinical/NuevoExpedienteForms";
 import ClinicalAiSummaryCard from "../clinical/ClinicalAiSummaryCard";
 import ProgresoHistoricoModal from "./ProgresoHistoricoModal";
 import UpgradeModal from "../ui/UpgradeModal";
+import { ActionMenu } from "../ui/ActionMenu";
 import {
   resolvePlantillasCreatorId,
   serializeDiaForTemplate,
@@ -5637,7 +5638,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               <button
                 type="button"
                 onClick={() => setShowHistorico(true)}
-                className="h-[38px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                className="h-[38px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
                 title="Abrir progreso histórico plan a plan en pantalla completa"
               >
                 <TrendingUp className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
@@ -5647,7 +5648,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               <button
                 type="button"
                 onClick={() => setShowExpediente(true)}
-                className="h-[38px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#0B1929] transition-all shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                className="h-[38px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
                 title="Abrir Expediente Clínico Integral"
               >
                 <ClipboardList className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
@@ -5959,7 +5960,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               {/* Escritorio: Programar | Tracking inline (+ Acceso rápido en Mi Plan) */}
               {subtab === "nutri" && (
                 <div className="hidden md:flex items-center gap-2 shrink-0">
-                  <div className="inline-flex gap-1 bg-[#F0F4FA] rounded-xl p-1 h-[42px]">
+                  <div className="inline-flex gap-1 bg-[#F0F4FA] rounded-xl p-1 h-[38px]">
                     <button
                       type="button"
                       onClick={() => setNutriView("programar")}
@@ -5987,7 +5988,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                     <button
                       type="button"
                       onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "nutricion" } }))}
-                      className="h-[42px] px-3.5 rounded-xl text-xs font-bold border border-[var(--brand-primary)]/25 bg-[var(--brand-primary)]/10 hover:bg-[var(--brand-primary)]/15 text-[var(--brand-primary)] transition-all cursor-pointer inline-flex items-center gap-1.5"
+                      className="h-[38px] px-3.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)]/10 hover:bg-[var(--brand-primary)]/15 text-[var(--brand-primary)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
                     >
                       <span>Ir a mi dieta</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -5998,7 +5999,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
 
               {subtab === "deporte" && (
                 <div className="hidden md:flex items-center gap-2 shrink-0">
-                  <div className="inline-flex gap-1 bg-[#F0F4FA] rounded-xl p-1 h-[42px]">
+                  <div className="inline-flex gap-1 bg-[#F0F4FA] rounded-xl p-1 h-[38px]">
                     <button
                       type="button"
                       onClick={() => setEntrenoView("programar")}
@@ -6026,7 +6027,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                     <button
                       type="button"
                       onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "entrenamiento" } }))}
-                      className="h-[42px] px-3.5 rounded-xl text-xs font-bold border border-[var(--brand-primary)]/25 bg-[var(--brand-primary)]/10 hover:bg-[var(--brand-primary)]/15 text-[var(--brand-primary)] transition-all cursor-pointer inline-flex items-center gap-1.5"
+                      className="h-[38px] px-3.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)]/10 hover:bg-[var(--brand-primary)]/15 text-[var(--brand-primary)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
                     >
                       <span>Ir a entrenar</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -6048,16 +6049,16 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         {/* ── NUTRICIÓN ── */}
         {subtab ==="nutri" && (
           <div>
-            {/* Sub-barra móvil compacta: Programar vs Tracking (sin doble cabecera blanca pesada) */}
+            {/* Sub-barra móvil compacta: Programar vs Tracking (sin doble cabecera gris) */}
             {!isTemplateMode && (
-              <div className="md:hidden flex items-center justify-between gap-2 px-4 py-2 bg-[#F7F9FC] flux-hairline-b">
+              <div className="md:hidden flex items-center justify-between gap-2 px-4 pt-1.5 pb-2.5 bg-white">
                 <button
                   type="button"
                   onClick={() => setNutriView(v => v === "programar" ? "tracking" : "programar")}
-                  className={`h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                  className={`h-[36px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                     nutriView === "tracking"
                       ? "bg-[var(--brand-primary)] text-white"
-                      : "bg-white text-[#0B1929] border border-[rgba(15,23,42,0.08)]"
+                      : "bg-[#F3F6FA] text-[#0B1929]"
                   }`}
                 >
                   {nutriView === "tracking" ? (
@@ -6736,30 +6737,10 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                {dias.length > 0 && (
-                  <button
-                    onClick={() => generateNutriPDF(selected || { nombre: tplMeta.nombre || "Plantilla de Nutrición" }, isTemplateMode ? macros : nutri, dias, brand)}
-                    className="w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 rounded-xl border border-[#E2E8F0] bg-white text-[#0B1929] hover:bg-gray-50 text-xs sm:text-sm font-bold shadow-2xs transition-colors flex items-center justify-center sm:gap-1.5 cursor-pointer"
-                    title="Descargar PDF"
-                  >
-                    <FileText className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
-                    <span className="hidden sm:inline">Descargar PDF</span>
-                  </button>
-                )}
-                {!isReadOnly && !isTemplateMode && (
-                  <button
-                    onClick={() => setTemplateModal("nutri")}
-                    className="w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 rounded-xl border border-[#E2E8F0] bg-white text-[#0B1929] hover:bg-gray-50 text-xs sm:text-sm font-bold shadow-2xs transition-colors flex items-center justify-center sm:gap-1.5 cursor-pointer"
-                    title="Biblioteca de Plantillas de Nutrición"
-                  >
-                    <Bookmark className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
-                    <span className="hidden sm:inline">Plantillas</span>
-                  </button>
-                )}
+              <div className="flex items-center gap-2 shrink-0">
                 {!isReadOnly && (
                   <button
-                    className={`w-8 h-8 sm:w-auto sm:px-3.5 sm:py-1.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all flex items-center justify-center sm:gap-1.5 cursor-pointer ${
+                    className={`h-[38px] px-3.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                       isEstandar && dias.length >= 3
                         ? "bg-slate-800 hover:bg-slate-900 text-white"
                         : "bg-[var(--brand-primary)] text-white hover:opacity-90"
@@ -6772,8 +6753,32 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                     ) : (
                       <Plus className="w-4 h-4 shrink-0" />
                     )}
-                    <span className="hidden sm:inline">Día</span>
+                    <span>Día</span>
                   </button>
+                )}
+                {(dias.length > 0 || (!isReadOnly && !isTemplateMode)) && (
+                  <ActionMenu
+                    title="Opciones de nutrición"
+                    size="md"
+                    variant="subtle"
+                    buttonLabel="Más opciones de nutrición"
+                    items={[
+                      !isReadOnly && !isTemplateMode && {
+                        id: "templates_nutri",
+                        label: "Plantillas",
+                        subtitle: "Cargar o guardar menú reutilizable",
+                        icon: <Bookmark size={16} />,
+                        onClick: () => setTemplateModal("nutri"),
+                      },
+                      dias.length > 0 && {
+                        id: "pdf_nutri",
+                        label: "Descargar PDF",
+                        subtitle: "Plan de alimentación semanal",
+                        icon: <FileText size={16} />,
+                        onClick: () => generateNutriPDF(selected || { nombre: tplMeta.nombre || "Plantilla de Nutrición" }, isTemplateMode ? macros : nutri, dias, brand),
+                      },
+                    ]}
+                  />
                 )}
               </div>
             </div>
@@ -6834,7 +6839,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               const targetSmaeTotals = targetSmaeMap ? calculateSmaeTotals(targetSmaeMap) : null;
 
               return (
-                <div className="mb-0 md:mb-3 bg-white rounded-none md:rounded-xl border-0 md:border border-[#E2E8F0] px-4 pt-1.5 pb-3 md:py-3">
+                <div className="mx-4 md:mx-0 mb-2.5 md:mb-3 bg-[#F7F9FC] md:bg-white rounded-2xl md:rounded-xl border border-[rgba(15,23,42,0.06)] md:border-[rgba(15,23,42,0.08)] px-3.5 py-2.5 md:px-4 md:py-3">
                   <div className="flex flex-col items-start md:flex-row md:items-center md:justify-between gap-1 md:gap-2 mb-2">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B1929] flex-wrap sm:flex-nowrap">
                       <BarChart2 className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
@@ -6889,7 +6894,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   return (
                     <SortableItem key={d.id} id={d.id}>
                       {({ dragHandle, isDragging }) => (
-                        <div className={`bg-white rounded-none md:rounded-xl border-y md:border border-[#E2E8F0] ${idx > 0 ? "border-t-0 md:border-t" : ""} px-4 py-3 mb-0 md:mb-2 flex justify-between items-center gap-3 shadow-none md:shadow-2xs hover:border-gray-300 transition-all`}>
+                        <div className={`bg-white rounded-none md:rounded-xl border-y md:border border-[rgba(15,23,42,0.08)] ${idx > 0 ? "border-t-0 md:border-t" : ""} px-4 py-3 mb-0 md:mb-2 flex justify-between items-center gap-3 hover:border-[rgba(15,23,42,0.16)] transition-all`}>
                           <div className="flex items-center gap-3 flex-1 min-w-0">
                             {!isReadOnly && <div className="shrink-0 text-slate-400 hover:text-slate-600">{dragHandle}</div>}
                             <div className="flex flex-col min-w-0">
@@ -6924,7 +6929,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                           {!isReadOnly && (
                             <div className="flex gap-1.5 shrink-0">
                               <button
-                                className="flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:h-auto sm:px-3 sm:py-1.5 rounded-lg border border-[#E2E8F0] text-[var(--brand-primary)] hover:bg-blue-50 transition-colors cursor-pointer"
+                                className="flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:h-9 sm:px-3 rounded-xl bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[var(--brand-primary)] transition-colors cursor-pointer"
                                 onClick={() => openEditDia(d)}
                                 title="Editar día"
                               >
@@ -6932,7 +6937,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                                 <span className="hidden sm:inline text-xs font-semibold">Editar</span>
                               </button>
                               <button
-                                className="flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:h-auto sm:px-3 sm:py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors cursor-pointer"
+                                className="flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:h-9 sm:px-3 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 transition-colors cursor-pointer"
                                 onClick={() => deleteDia(d)}
                                 title="Borrar día"
                               >
@@ -6972,16 +6977,16 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     {/* ── ENTRENAMIENTO ── */}
     {subtab === "deporte" && (
       <div>
-        {/* Sub-barra móvil compacta: Programar vs Tracking (sin doble cabecera blanca pesada) */}
+        {/* Sub-barra móvil compacta: Programar vs Tracking (sin doble cabecera gris) */}
         {!isTemplateMode && (
-          <div className="md:hidden flex items-center justify-between gap-2 px-4 py-2 bg-[#F7F9FC] flux-hairline-b">
+          <div className="md:hidden flex items-center justify-between gap-2 px-4 pt-1.5 pb-2.5 bg-white">
             <button
               type="button"
               onClick={() => setEntrenoView(v => v === "programar" ? "tracking" : "programar")}
-              className={`h-[34px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`h-[36px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 entrenoView === "tracking"
                   ? "bg-[var(--brand-primary)] text-white"
-                  : "bg-white text-[#0B1929] border border-[rgba(15,23,42,0.08)]"
+                  : "bg-[#F3F6FA] text-[#0B1929]"
               }`}
             >
               {entrenoView === "tracking" ? (
@@ -7255,30 +7260,10 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                {rutinas.length > 0 && (
-                  <button
-                    onClick={() => generateRutinaPDF(selected || { nombre: tplMeta.nombre || "Plantilla de Entrenamiento" }, rutinas, parsedActiveCycle, brand, smartTrainingPrescription)}
-                    className="w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 rounded-xl border border-[#E2E8F0] bg-white text-[#0B1929] hover:bg-gray-50 text-xs sm:text-sm font-bold shadow-2xs transition-colors flex items-center justify-center sm:gap-1.5 cursor-pointer"
-                    title="Descargar PDF de Rutinas"
-                  >
-                    <FileText className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
-                    <span className="hidden sm:inline">Descargar PDF</span>
-                  </button>
-                )}
-                {!isReadOnly && !isTemplateMode && (
-                  <button
-                    onClick={() => setTemplateModal("rutina")}
-                    className="w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 rounded-xl border border-[#E2E8F0] bg-white text-[#0B1929] hover:bg-gray-50 text-xs sm:text-sm font-bold shadow-2xs transition-colors flex items-center justify-center sm:gap-1.5 cursor-pointer"
-                    title="Biblioteca de Plantillas de Rutinas"
-                  >
-                    <Bookmark className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
-                    <span className="hidden sm:inline">Plantillas</span>
-                  </button>
-                )}
+              <div className="flex items-center gap-2 shrink-0">
                 {!isReadOnly && (
                   <button
-                    className={`w-8 h-8 sm:w-auto sm:px-3.5 sm:py-1.5 rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all flex items-center justify-center sm:gap-1.5 cursor-pointer ${
+                    className={`h-[38px] px-3.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                       isEstandar && rutinas.length >= 3
                         ? "bg-slate-800 hover:bg-slate-900 text-white"
                         : "bg-[var(--brand-primary)] text-white hover:opacity-90"
@@ -7291,8 +7276,32 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                     ) : (
                       <Plus className="w-4 h-4 shrink-0" />
                     )}
-                    <span className="hidden sm:inline">Rutina</span>
+                    <span>Rutina</span>
                   </button>
+                )}
+                {(rutinas.length > 0 || (!isReadOnly && !isTemplateMode)) && (
+                  <ActionMenu
+                    title="Opciones de entrenamiento"
+                    size="md"
+                    variant="subtle"
+                    buttonLabel="Más opciones de entrenamiento"
+                    items={[
+                      !isReadOnly && !isTemplateMode && {
+                        id: "templates_rutina",
+                        label: "Plantillas",
+                        subtitle: "Cargar o guardar rutina reutilizable",
+                        icon: <Bookmark size={16} />,
+                        onClick: () => setTemplateModal("rutina"),
+                      },
+                      rutinas.length > 0 && {
+                        id: "pdf_rutina",
+                        label: "Descargar PDF",
+                        subtitle: "Rutina semanal completa",
+                        icon: <FileText size={16} />,
+                        onClick: () => generateRutinaPDF(selected || { nombre: tplMeta.nombre || "Plantilla de Entrenamiento" }, rutinas, parsedActiveCycle, brand, smartTrainingPrescription),
+                      },
+                    ]}
+                  />
                 )}
               </div>
             </div>
@@ -7303,7 +7312,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               const recRange = parseRecommendedVolumeRange(smartTrainingPrescription);
               if (volSummary.totalEffectiveSets === 0 && volSummary.totalWarmupSets === 0) return null;
               return (
-                <div className="mb-0 md:mb-3 bg-white rounded-none md:rounded-xl border-0 md:border border-[#E2E8F0] px-4 pt-1.5 pb-3 md:py-3">
+                <div className="mx-4 md:mx-0 mb-2.5 md:mb-3 bg-[#F7F9FC] md:bg-white rounded-2xl md:rounded-xl border border-[rgba(15,23,42,0.06)] md:border-[rgba(15,23,42,0.08)] px-3.5 py-2.5 md:px-4 md:py-3">
                   <div className="flex flex-col items-start md:flex-row md:items-center md:justify-between gap-1 md:gap-2 mb-2">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B1929] flex-wrap sm:flex-nowrap">
                       <BarChart2 className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
@@ -7349,7 +7358,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   return (
                     <SortableItem key={r.id} id={r.id}>
                       {({ dragHandle, isDragging }) => (
-                        <div className={`bg-white rounded-none md:rounded-xl border-y md:border border-[#E2E8F0] ${idx > 0 ? "border-t-0 md:border-t" : ""} px-4 py-3 mb-0 md:mb-2 flex justify-between items-center gap-2 ${isReadOnly ? 'opacity-75' : ''}`}>
+                        <div className={`bg-white rounded-none md:rounded-xl border-y md:border border-[rgba(15,23,42,0.08)] ${idx > 0 ? "border-t-0 md:border-t" : ""} px-4 py-3 mb-0 md:mb-2 flex justify-between items-center gap-2 ${isReadOnly ? 'opacity-75' : ''}`}>
                           <div className="flex items-center gap-2.5 flex-1 min-w-0">
                             {!isReadOnly && <div className="shrink-0">{dragHandle}</div>}
                             <div className="flex flex-col min-w-0">
@@ -7380,11 +7389,11 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                           </div>
                           {!isReadOnly && (
                             <div className="flex gap-1.5 shrink-0">
-                              <button className="flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:h-auto sm:px-3 sm:py-1.5 rounded-lg border border-[#E2E8F0] text-[var(--brand-primary)] hover:bg-blue-50 transition-colors cursor-pointer" onClick={() => openEditRutina(r)}>
-                                <Edit2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> <span className="hidden sm:inline text-xs font-medium">Editar</span>
+                              <button className="flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:h-9 sm:px-3 rounded-xl bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[var(--brand-primary)] transition-colors cursor-pointer" onClick={() => openEditRutina(r)}>
+                                <Edit2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> <span className="hidden sm:inline text-xs font-semibold">Editar</span>
                               </button>
-                              <button className="flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:h-auto sm:px-3 sm:py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors cursor-pointer" onClick={() => deleteRutina(r)}>
-                                <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> <span className="hidden sm:inline text-xs font-medium">Borrar</span>
+                              <button className="flex items-center justify-center gap-1.5 w-9 h-9 sm:w-auto sm:h-9 sm:px-3 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 transition-colors cursor-pointer" onClick={() => deleteRutina(r)}>
+                                <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" /> <span className="hidden sm:inline text-xs font-semibold">Borrar</span>
                               </button>
                             </div>
                           )}
