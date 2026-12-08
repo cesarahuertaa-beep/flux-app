@@ -17,7 +17,7 @@ import {
   extractClinicalHighlights,
   generateClinicalAiSynopsis,
 } from "../../lib/clinicalAi";
-import { saveClinicalRecord } from "../../lib/clinicalRecord";
+import { updateClinicalRecord } from "../../lib/clinicalRecord";
 
 export default function ClinicalAiSummaryCard({
   cliente,
@@ -92,15 +92,13 @@ export default function ClinicalAiSummaryCard({
         if (isMountedRef.current) {
           setAiData(newAiData);
         }
-        const updatedAnamnesis = {
-          ...anamnesis,
-          resumen_ia: newAiData,
-        };
-        const nextRec = {
-          ...clinicalRec,
-          anamnesis: updatedAnamnesis,
-        };
-        const saved = await saveClinicalRecord(cliente.id, nextRec);
+        const saved = await updateClinicalRecord(cliente.id, (latest) => ({
+          ...latest,
+          anamnesis: {
+            ...latest.anamnesis,
+            resumen_ia: newAiData,
+          },
+        }));
         if (isMountedRef.current && onRecordUpdated) onRecordUpdated(saved);
         if (isManual && isMountedRef.current) {
           setCollapsed(false); // auto-expand to show new results only on manual click
@@ -112,18 +110,16 @@ export default function ClinicalAiSummaryCard({
         setAiError(err.message || "Error al conectar con FLUX IA");
       }
       try {
-        const fallbackAiData = {
-          ...(clinicalRec?.anamnesis?.resumen_ia || {}),
-          pending_ai: false,
-        };
-        const nextRec = {
-          ...clinicalRec,
+        updateClinicalRecord(cliente.id, (latest) => ({
+          ...latest,
           anamnesis: {
-            ...(clinicalRec?.anamnesis || {}),
-            resumen_ia: fallbackAiData,
+            ...(latest?.anamnesis || {}),
+            resumen_ia: {
+              ...(latest?.anamnesis?.resumen_ia || clinicalRec?.anamnesis?.resumen_ia || {}),
+              pending_ai: false,
+            },
           },
-        };
-        saveClinicalRecord(cliente.id, nextRec).catch(() => {});
+        })).catch(() => {});
       } catch {}
     } finally {
       if (isMountedRef.current) {

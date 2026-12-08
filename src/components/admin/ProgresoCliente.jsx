@@ -66,7 +66,7 @@ import {
 import { ListSkeleton } from "../ui/Skeleton";
 import { ConfirmModal } from "../ui/ConfirmModal";
 import ExpedienteClinicoModal from "../clinical/ExpedienteClinicoModal";
-import { peekClinicalRecord, fetchClinicalRecord, saveClinicalRecord } from "../../lib/clinicalRecord";
+import { peekClinicalRecord, fetchClinicalRecord, updateClinicalRecord } from "../../lib/clinicalRecord";
 import { auditMacroPrescriptionWithAi, syncDualDomainSummariesInBackground, extractInbodyFromDocument } from "../../lib/clinicalAi";
 import {
   SMAE_GROUPS,
@@ -2696,14 +2696,15 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
           ajustes_solicitados: (form.checkin_ajustes || "").trim(),
           autor: "nutriologo",
         };
-        const prevCheckins = Array.isArray(clinicalRec?.checkins) ? clinicalRec.checkins : [];
-        const filtered = prevCheckins.filter(c => c.id !== checkinEntry.id && c.fecha !== checkinEntry.fecha);
-        const nextRec = {
-          ...clinicalRec,
-          checkins: [checkinEntry, ...filtered].slice(0, 50),
-          solicitud_activa: null,
-        };
-        saveClinicalRecord(selected.id, nextRec).then(rec => setClinicalRec(rec)).catch(() => {});
+        updateClinicalRecord(selected.id, (latest) => {
+          const prevCheckins = Array.isArray(latest?.checkins) ? latest.checkins : [];
+          const filtered = prevCheckins.filter(c => c.id !== checkinEntry.id && c.fecha !== checkinEntry.fecha);
+          return {
+            ...latest,
+            checkins: [checkinEntry, ...filtered].slice(0, 50),
+            solicitud_activa: null,
+          };
+        }).then(rec => setClinicalRec(rec)).catch(() => {});
       }
 
       // Limpiar de la lista de eliminados en caso de que coincida
@@ -3020,14 +3021,15 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
         });
 
         // 3. Sincronizar y limpiar check-in asociado en el expediente si existe
-        if (selected?.id && Array.isArray(clinicalRec?.checkins)) {
-          const filteredCheckins = clinicalRec.checkins.filter(c =>
-            String(c.id) !== `eval_${idStr}` && String(c.id) !== idStr
-          );
-          if (filteredCheckins.length !== clinicalRec.checkins.length) {
-            const nextRec = { ...clinicalRec, checkins: filteredCheckins };
-            saveClinicalRecord(selected.id, nextRec).then(rec => setClinicalRec(rec)).catch(() => {});
-          }
+        if (selected?.id) {
+          updateClinicalRecord(selected.id, (latest) => {
+            const list = Array.isArray(latest?.checkins) ? latest.checkins : [];
+            const filteredCheckins = list.filter(c =>
+              String(c.id) !== `eval_${idStr}` && String(c.id) !== idStr
+            );
+            if (filteredCheckins.length === list.length) return latest;
+            return { ...latest, checkins: filteredCheckins };
+          }).then(rec => setClinicalRec(rec)).catch(() => {});
         }
 
         setMsg(<div className="flex items-center gap-1.5"><Trash2 className="w-4 h-4 text-red-500" /> Evaluación eliminada</div>);

@@ -424,6 +424,7 @@ const RELATED_TABLES = {
   citas_ratings: ["citas_ratings", "citas", "directorio_nutriologos_publicos"],
   profiles: ["profiles", "directorio_nutriologos_publicos"],
   clientes: ["clientes", "ciclos", "metricas_progreso", "progreso", "nutricion_progreso", "rutina_sesiones", "pasos_diarios"],
+  expediente_clinico: ["clientes"],
   metricas_progreso: ["metricas_progreso", "clientes"],
   progreso: ["progreso"],
   rutina_sesiones: ["rutina_sesiones"],

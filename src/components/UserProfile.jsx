@@ -23,7 +23,7 @@ import { useBackButton } from "../lib/backButtonHandler";
 import { CachedImage } from "../lib/mediaCache";
 import { showFluxAlert } from "./ui/ConfirmModal";
 import { refreshUserRoles, deletePatientAccount, deleteNutriologoAccount, deleteCollaboratorAccount } from "../lib/authRoles";
-import { peekClinicalRecord, saveClinicalRecord } from "../lib/clinicalRecord";
+import { updateClinicalRecord } from "../lib/clinicalRecord";
 import { lazyWithRetry as lazyRetry } from "../lib/chunkRecovery";
 import { ListSkeleton } from "./ui/Skeleton";
 import { calcEdadFromBirthdate } from "../lib/bodyComposition";
@@ -222,11 +222,10 @@ export default function UserProfile({
         }
       }
 
-      // Sincronizar también con el expediente clínico si es paciente
+      // Sincronizar también con el expediente clínico si es paciente (leyendo la versión más reciente primero)
       if (isCliente && user?.id) {
         try {
-          const rec = peekClinicalRecord(user.id);
-          const nextRec = {
+          await updateClinicalRecord(user.id, (rec) => ({
             ...rec,
             anamnesis: {
               ...rec.anamnesis,
@@ -235,8 +234,7 @@ export default function UserProfile({
               sexo: formData.genero ? (formData.genero.toLowerCase().startsWith("f") ? "F" : "M") : rec.anamnesis?.sexo,
               updated_at: new Date().toISOString()
             }
-          };
-          await saveClinicalRecord(user.id, nextRec);
+          }));
         } catch (clinicalErr) {
           console.warn("Aviso sincronizando perfil con expediente:", clinicalErr);
         }
@@ -254,10 +252,9 @@ export default function UserProfile({
       await dbPatch(`clientes?id=eq.${user.id}`, { objetivo });
       if (user) user.objetivo = objetivo;
 
-      // Sincronizar objetivo con el expediente clínico
+      // Sincronizar objetivo con el expediente clínico (leyendo la versión más reciente primero)
       try {
-        const rec = peekClinicalRecord(user.id);
-        const nextRec = {
+        await updateClinicalRecord(user.id, (rec) => ({
           ...rec,
           anamnesis: {
             ...rec.anamnesis,
@@ -265,8 +262,7 @@ export default function UserProfile({
             objetivo_expectativas: objetivo,
             updated_at: new Date().toISOString()
           }
-        };
-        await saveClinicalRecord(user.id, nextRec);
+        }));
       } catch (clinicalErr) {
         console.warn("Aviso sincronizando objetivo con expediente:", clinicalErr);
       }

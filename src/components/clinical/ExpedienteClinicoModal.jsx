@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   X,
   ClipboardList,
@@ -82,10 +82,22 @@ export default function ExpedienteClinicoModal({
   });
 
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [showConfirmReset, setShowConfirmReset] = useState(false);
+  const dirtyRef = useRef(false);
+  const remoteLoadedRef = useRef(false);
+  const clienteSnapRef = useRef(cliente);
+  useEffect(() => {
+    clienteSnapRef.current = cliente;
+  }, [cliente]);
 
   useEffect(() => {
     if (!isOpen || !clienteId) return;
+    let active = true;
+    dirtyRef.current = false;
+    remoteLoadedRef.current = false;
+
+    const c = clienteSnapRef.current;
     const local = peekClinicalRecord(clienteId);
     setRecord(local);
     setAnamnesis({
@@ -93,33 +105,50 @@ export default function ExpedienteClinicoModal({
       ...(local?.anamnesis || {}),
     });
     setPerfil({
-      nombre: cliente?.nombre || "",
-      email: cliente?.email || "",
-      telefono: cliente?.telefono || local?.anamnesis?.telefono || "",
-      fecha_nacimiento: cliente?.fecha_nacimiento || local?.anamnesis?.fecha_nacimiento || "",
-      sexo: normalizeGeneroVal(cliente?.genero || cliente?.sexo || local?.anamnesis?.sexo || "Masculino"),
+      nombre: c?.nombre || "",
+      email: c?.email || "",
+      telefono: c?.telefono || local?.anamnesis?.telefono || "",
+      fecha_nacimiento: c?.fecha_nacimiento || local?.anamnesis?.fecha_nacimiento || "",
+      sexo: normalizeGeneroVal(c?.genero || c?.sexo || local?.anamnesis?.sexo || "Masculino"),
     });
 
-    fetchClinicalRecord(clienteId).then((fresh) => {
+    fetchClinicalRecord(clienteId, { fresh: true }).then((fresh) => {
+      if (!active) return;
+      remoteLoadedRef.current = true;
       setRecord(fresh);
+      setSaveError("");
+      if (dirtyRef.current) return;
+      const latestClient = clienteSnapRef.current;
       setAnamnesis({
         ...EMPTY_ANAMNESIS,
         ...(fresh?.anamnesis || {}),
       });
       setPerfil((prev) => ({
         ...prev,
-        nombre: cliente?.nombre || prev.nombre,
-        telefono: cliente?.telefono || fresh?.anamnesis?.telefono || prev.telefono,
-        fecha_nacimiento: cliente?.fecha_nacimiento || fresh?.anamnesis?.fecha_nacimiento || prev.fecha_nacimiento,
-        sexo: normalizeGeneroVal(cliente?.genero || cliente?.sexo || fresh?.anamnesis?.sexo || prev.sexo),
+        nombre: latestClient?.nombre || prev.nombre,
+        telefono: latestClient?.telefono || fresh?.anamnesis?.telefono || prev.telefono,
+        fecha_nacimiento: latestClient?.fecha_nacimiento || fresh?.anamnesis?.fecha_nacimiento || prev.fecha_nacimiento,
+        sexo: normalizeGeneroVal(latestClient?.genero || latestClient?.sexo || fresh?.anamnesis?.sexo || prev.sexo),
       }));
-    });
-  }, [isOpen, clienteId, cliente]);
+    }).catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, clienteId]);
 
   if (!isOpen || !cliente) return null;
 
-  const updAnamnesis = (k, v) => setAnamnesis((prev) => ({ ...prev, [k]: v }));
-  const updPerfil = (k, v) => setPerfil((prev) => ({ ...prev, [k]: v }));
+  const updAnamnesis = (k, v) => {
+    dirtyRef.current = true;
+    setSaveError("");
+    setAnamnesis((prev) => ({ ...prev, [k]: v }));
+  };
+  const updPerfil = (k, v) => {
+    dirtyRef.current = true;
+    setSaveError("");
+    setPerfil((prev) => ({ ...prev, [k]: v }));
+  };
   const [nameParts, setNameParts] = useState(() => splitFullName(perfil?.nombre, perfil?.apellidos));
 
   useEffect(() => {
@@ -130,6 +159,8 @@ export default function ExpedienteClinicoModal({
   }, [perfil?.nombre, perfil?.apellidos]);
 
   const handleNamePartChange = (field, value) => {
+    dirtyRef.current = true;
+    setSaveError("");
     const nextParts = { ...nameParts, [field]: value };
     setNameParts(nextParts);
     setPerfil((prev) => ({
@@ -144,7 +175,12 @@ export default function ExpedienteClinicoModal({
   // Guardar cambios en el expediente e información del cliente
   const handleSaveExpediente = async () => {
     setSaving(true);
+    setSaveError("");
     try {
+      const baseRecord = remoteLoadedRef.current
+        ? record
+        : await fetchClinicalRecord(clienteId, { fresh: true }).catch(() => record);
+
       // 1. Guardar cambios en la tabla clientes si cambiaron datos
       const patchData = {
         nombre: perfil.nombre || cliente.nombre,
@@ -198,14 +234,15 @@ export default function ExpedienteClinicoModal({
       };
 
       const next = {
-        ...record,
+        ...baseRecord,
         anamnesis_completada: true,
         anamnesis: updatedAnamnesis,
-        solicitud_activa: mode === "paciente" && record.solicitud_activa === "historia_inicial" ? null : record.solicitud_activa,
-        ultima_respuesta_paciente: mode === "paciente" ? new Date().toISOString() : record.ultima_respuesta_paciente,
+        solicitud_activa: mode === "paciente" && baseRecord.solicitud_activa === "historia_inicial" ? null : baseRecord.solicitud_activa,
+        ultima_respuesta_paciente: mode === "paciente" ? new Date().toISOString() : baseRecord.ultima_respuesta_paciente,
       };
 
-      const saved = await saveClinicalRecord(clienteId, next);
+      const saved = await saveClinicalRecord(clienteId, next, { throwOnDbError: true });
+      dirtyRef.current = false;
       setRecord(saved);
 
       // Proceso secundario en segundo plano: actualizar resúmenes exclusivos de Dieta y Rutina al modificar el expediente
@@ -249,6 +286,8 @@ export default function ExpedienteClinicoModal({
 
       if (onSaved) onSaved(saved, patchData);
       onClose();
+    } catch (e) {
+      setSaveError(e?.message || "No se pudo guardar el expediente en la nube. Intenta nuevamente.");
     } finally {
       setSaving(false);
     }
@@ -257,6 +296,7 @@ export default function ExpedienteClinicoModal({
   // Reiniciar cuestionario (con ConfirmModal nativo)
   const executeResetAnamnesis = async () => {
     setSaving(true);
+    setSaveError("");
     try {
       const next = {
         ...record,
@@ -268,12 +308,16 @@ export default function ExpedienteClinicoModal({
         anamnesis: { ...EMPTY_ANAMNESIS },
         resumenes_programacion: null,
       };
-      const saved = await saveClinicalRecord(clienteId, next);
+      const saved = await saveClinicalRecord(clienteId, next, { allowReset: true, throwOnDbError: true });
+      dirtyRef.current = false;
       setRecord(saved);
       setAnamnesis({ ...EMPTY_ANAMNESIS });
       setShowConfirmReset(false);
       if (onSaved) onSaved(saved);
       onClose();
+    } catch (e) {
+      setShowConfirmReset(false);
+      setSaveError(e?.message || "No se pudo reiniciar la ficha en la nube. Intenta nuevamente.");
     } finally {
       setSaving(false);
     }
@@ -283,13 +327,14 @@ export default function ExpedienteClinicoModal({
 
   const togglePatientRequest = async () => {
     setSaving(true);
+    setSaveError("");
     try {
       const next = {
         ...record,
         solicitud_activa: isCurrentlyRequested ? null : "historia_inicial",
         solicitud_fecha: isCurrentlyRequested ? null : new Date().toISOString(),
       };
-      const saved = await saveClinicalRecord(clienteId, next);
+      const saved = await saveClinicalRecord(clienteId, next, { throwOnDbError: true });
       setRecord(saved);
       if (!isCurrentlyRequested && cliente?.auth_id) {
         await dbPost("notificaciones", {
@@ -302,6 +347,8 @@ export default function ExpedienteClinicoModal({
         }).catch(() => {});
       }
       if (onSaved) onSaved(saved);
+    } catch (e) {
+      setSaveError(e?.message || "No se pudo actualizar la solicitud del expediente.");
     } finally {
       setSaving(false);
     }
@@ -637,6 +684,12 @@ export default function ExpedienteClinicoModal({
         </div>
 
         {/* Footer del Modal */}
+        {saveError && (
+          <div className="px-4 py-2 md:px-5 bg-rose-50 border-t border-rose-200 flex items-center gap-2 text-xs text-rose-700 font-semibold">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            <span className="flex-1">{saveError}</span>
+          </div>
+        )}
         <div className="px-4 py-3 md:px-5 md:py-3.5 border-t border-[#E2E8F0] bg-white flex items-center justify-between gap-2 modal-safe-footer">
           {mode === "nutriologo" ? (
             <div className="flex items-center gap-1.5 sm:gap-2">

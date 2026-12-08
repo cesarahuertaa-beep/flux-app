@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { splitFullName, joinFullName } from "../../utils/helpers";
 import {
   ClipboardList,
@@ -94,6 +94,13 @@ export function NuevoExpedienteForms({
   const [record, setRecord] = useState(() => peekClinicalRecord(clienteId));
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const dirtyRef = useRef(false);
+  const remoteLoadedRef = useRef(false);
+  const clienteSnapRef = useRef(cliente);
+  useEffect(() => {
+    clienteSnapRef.current = cliente;
+  }, [cliente]);
 
   // Determinar paso inicial:
   // - Modo paciente o Mi Plan: empieza directamente en 1 o en su borrador previo guardado (nunca en paso 0 de decisión).
@@ -140,8 +147,18 @@ export function NuevoExpedienteForms({
   // Sincronizar con almacenamiento remoto
   useEffect(() => {
     if (!clienteId) return;
-    fetchClinicalRecord(clienteId).then((fresh) => {
+    let active = true;
+    dirtyRef.current = false;
+    remoteLoadedRef.current = false;
+
+    fetchClinicalRecord(clienteId, { fresh: true }).then((fresh) => {
+      if (!active) return;
+      remoteLoadedRef.current = true;
       setRecord(fresh);
+      setSaveError("");
+      if (dirtyRef.current) return;
+
+      const latestClient = clienteSnapRef.current;
       if (isPersonal) {
         if (fresh?.draft_step && [1, 2].includes(fresh.draft_step)) {
           setStep(fresh.draft_step);
@@ -163,25 +180,33 @@ export function NuevoExpedienteForms({
           objetivo_principal:
             fresh.anamnesis.objetivo_principal ||
             fresh.draft_anamnesis?.objetivo_principal ||
-            cliente?.objetivo ||
+            latestClient?.objetivo ||
             prev.objetivo_principal ||
             "",
         }));
       }
       setPerfil((prev) => ({
         ...prev,
-        nombre: cliente?.nombre || prev.nombre,
-        telefono: cliente?.telefono || fresh?.anamnesis?.telefono || prev.telefono,
-        fecha_nacimiento: cliente?.fecha_nacimiento || fresh?.anamnesis?.fecha_nacimiento || prev.fecha_nacimiento,
-        sexo: normalizeGeneroVal(cliente?.genero || cliente?.sexo || fresh?.anamnesis?.sexo || prev.sexo),
-        objetivo: cliente?.objetivo || fresh?.anamnesis?.objetivo_principal || prev.objetivo,
+        nombre: latestClient?.nombre || prev.nombre,
+        telefono: latestClient?.telefono || fresh?.anamnesis?.telefono || prev.telefono,
+        fecha_nacimiento: latestClient?.fecha_nacimiento || fresh?.anamnesis?.fecha_nacimiento || prev.fecha_nacimiento,
+        sexo: normalizeGeneroVal(latestClient?.genero || latestClient?.sexo || fresh?.anamnesis?.sexo || prev.sexo),
+        objetivo: latestClient?.objetivo || fresh?.anamnesis?.objetivo_principal || prev.objetivo,
       }));
-    });
-  }, [clienteId, cliente?.objetivo, isPersonal]);
+    }).catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [clienteId, isPersonal]);
 
   const edadCalc = useMemo(() => calcAge(perfil.fecha_nacimiento), [perfil.fecha_nacimiento]);
 
-  const updPerfil = (k, v) => setPerfil((p) => ({ ...p, [k]: v }));
+  const updPerfil = (k, v) => {
+    dirtyRef.current = true;
+    setSaveError("");
+    setPerfil((p) => ({ ...p, [k]: v }));
+  };
   const [nameParts, setNameParts] = useState(() => splitFullName(perfil?.nombre, perfil?.apellidos));
 
   useEffect(() => {
@@ -192,6 +217,8 @@ export function NuevoExpedienteForms({
   }, [perfil?.nombre, perfil?.apellidos]);
 
   const handleNamePartChange = (field, value) => {
+    dirtyRef.current = true;
+    setSaveError("");
     const nextParts = { ...nameParts, [field]: value };
     setNameParts(nextParts);
     setPerfil((p) => ({
@@ -200,7 +227,11 @@ export function NuevoExpedienteForms({
       apellidos: (nextParts.apellidos || "").trim() || null,
     }));
   };
-  const updAnam = (k, v) => setAnamnesis((p) => ({ ...p, [k]: v }));
+  const updAnam = (k, v) => {
+    dirtyRef.current = true;
+    setSaveError("");
+    setAnamnesis((p) => ({ ...p, [k]: v }));
+  };
 
   // Scroll arriba al cambiar de paso
   useEffect(() => {
@@ -248,7 +279,12 @@ export function NuevoExpedienteForms({
   // ── Opción: Terminar más tarde (guarda borrador) ──
   const handleTerminarMasTarde = async () => {
     setSaving(true);
+    setSaveError("");
     try {
+      const baseRecord = remoteLoadedRef.current
+        ? record
+        : await fetchClinicalRecord(clienteId, { fresh: true }).catch(() => record);
+
       // 1. Guardar cambios en el perfil si cambiaron
       const clientPatch = {};
       if (perfil.nombre && perfil.nombre !== cliente.nombre) clientPatch.nombre = perfil.nombre;
@@ -271,16 +307,18 @@ export function NuevoExpedienteForms({
 
       // 2. Guardar borrador en el expediente
       const next = {
-        ...record,
+        ...baseRecord,
         draft_step: step,
         draft_anamnesis: anamnesis,
         anamnesis: {
-          ...record.anamnesis,
+          ...baseRecord.anamnesis,
           ...anamnesis,
           updated_at: new Date().toISOString(),
         }
       };
-      await saveClinicalRecord(clienteId, next);
+      const savedDraft = await saveClinicalRecord(clienteId, next, { throwOnDbError: true });
+      dirtyRef.current = false;
+      setRecord(savedDraft);
 
       if (setMsg) {
         setMsg(
@@ -291,7 +329,9 @@ export function NuevoExpedienteForms({
       }
       onBackToList();
     } catch (e) {
-      if (setMsg) setMsg(<div className="flex items-center gap-1.5"><AlertCircle className="w-4 h-4 text-red-500" /> {e.message}</div>);
+      const msg = e?.message || "No se pudo guardar el borrador en la nube.";
+      setSaveError(msg);
+      if (setMsg) setMsg(<div className="flex items-center gap-1.5"><AlertCircle className="w-4 h-4 text-red-500" /> {msg}</div>);
     } finally {
       setSaving(false);
     }
@@ -300,7 +340,11 @@ export function NuevoExpedienteForms({
   // ── Opción: Finalizar cuestionario ──
   const handleFinalizar = async () => {
     setSaving(true);
+    setSaveError("");
     try {
+      const baseRecord = remoteLoadedRef.current
+        ? record
+        : await fetchClinicalRecord(clienteId, { fresh: true }).catch(() => record);
       const targetObj = perfil.objetivo || anamnesis.objetivo_principal || cliente.objetivo || null;
       // 1. Guardar cambios en el perfil del cliente en base de datos
       const clientPatch = {
@@ -358,7 +402,7 @@ export function NuevoExpedienteForms({
       };
 
       const next = {
-        ...record,
+        ...baseRecord,
         draft_step: null,
         draft_anamnesis: null,
         anamnesis_completada: true,
@@ -366,7 +410,9 @@ export function NuevoExpedienteForms({
         anamnesis: finalAnamnesis,
       };
 
-      const saved = await saveClinicalRecord(clienteId, next);
+      const saved = await saveClinicalRecord(clienteId, next, { throwOnDbError: true });
+      dirtyRef.current = false;
+      setRecord(saved);
 
       // Proceso secundario en segundo plano: generar resúmenes exclusivos de Dieta y Rutina al finalizar el expediente
       try {
@@ -421,7 +467,9 @@ export function NuevoExpedienteForms({
         onFinished(saved, clientPatch);
       }
     } catch (e) {
-      if (setMsg) setMsg(<div className="flex items-center gap-1.5"><AlertCircle className="w-4 h-4 text-red-500" /> {e.message}</div>);
+      const msg = e?.message || "No se pudo guardar el expediente en la nube. Intenta nuevamente.";
+      setSaveError(msg);
+      if (setMsg) setMsg(<div className="flex items-center gap-1.5"><AlertCircle className="w-4 h-4 text-red-500" /> {msg}</div>);
     } finally {
       setSaving(false);
     }
@@ -1049,6 +1097,12 @@ export function NuevoExpedienteForms({
       </div>
 
       {/* ── Footer de Navegación ── */}
+      {saveError && (
+        <div className="mx-4 md:mx-0 mt-3 px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-xs text-rose-700 font-semibold">
+          <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+          <span className="flex-1">{saveError}</span>
+        </div>
+      )}
       <div className="mt-4 sm:mt-6 flex items-center gap-3 px-4 pb-28 sm:pb-6 md:px-0 md:py-0 md:pt-4 bg-white md:bg-transparent">
         <div className="w-2/5 sm:w-auto">
           {step === 2 ? (

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo, Suspense } from "react";
 import { dbPeek, dbGet, dbGetFresh, dbPatch, dbPost } from "../../lib/supabase";
-import { peekClinicalRecord, saveClinicalRecord } from "../../lib/clinicalRecord";
+import { updateClinicalRecord } from "../../lib/clinicalRecord";
 import {
   User,
   LogOut,
@@ -347,8 +347,7 @@ export default function PerfilNutriologo({
           const shadowRows = await dbGet(`clientes?nutriologo_id=eq.${profileId}&objetivo=eq.${encodeURIComponent("Mi entrenamiento personal")}&select=id`).catch(() => []);
           const shadowId = shadowRows?.[0]?.id;
           if (shadowId) {
-            const rec = peekClinicalRecord(shadowId);
-            const nextRec = {
+            await updateClinicalRecord(shadowId, (rec) => ({
               ...rec,
               anamnesis: {
                 ...rec.anamnesis,
@@ -357,8 +356,7 @@ export default function PerfilNutriologo({
                 sexo: formData.genero ? (formData.genero.toLowerCase().startsWith("f") ? "F" : "M") : rec.anamnesis?.sexo,
                 updated_at: new Date().toISOString()
               }
-            };
-            await saveClinicalRecord(shadowId, nextRec);
+            }));
           }
         } catch (clinicalErr) {
           console.warn("Aviso sincronizando perfil de nutriólogo con Mi Plan:", clinicalErr);

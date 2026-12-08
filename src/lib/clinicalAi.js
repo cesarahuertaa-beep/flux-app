@@ -4,7 +4,7 @@ import { stripSmaeTag } from "./smaeData";
 // and produces actionable clinical diagnoses for nutritionists and coaches.
 
 import { invokeEdgeFunction } from "./supabase";
-import { peekClinicalRecord, saveClinicalRecord } from "./clinicalRecord";
+import { peekClinicalRecord, updateClinicalRecord } from "./clinicalRecord";
 import { GRUPO_LABELS, normalizeMuscleGroup } from "./constants";
 import {
   computeWeeklyMuscleVolume,
@@ -2700,29 +2700,29 @@ export async function syncDualDomainSummariesInBackground({
         smartTrainingPrescription: smartTrainingPrescription || {},
       });
 
-      const latestRec = peekClinicalRecord(clienteId) || record;
-      const prevByHash = latestRec?.resumenes_programacion?.byHash || {};
-      // Mantener solo los últimos 6 hashes para no crecer indefinidamente el JSON
-      const hashKeys = Object.keys(prevByHash).slice(-5);
-      const trimmedByHash = {};
-      for (const k of hashKeys) {
-        trimmedByHash[k] = prevByHash[k];
-      }
-      trimmedByHash[sourceHash] = result;
+      await updateClinicalRecord(clienteId, (latestRec) => {
+        const base = latestRec || record;
+        const prevByHash = base?.resumenes_programacion?.byHash || {};
+        // Mantener solo los últimos 6 hashes para no crecer indefinidamente el JSON
+        const hashKeys = Object.keys(prevByHash).slice(-5);
+        const trimmedByHash = {};
+        for (const k of hashKeys) {
+          trimmedByHash[k] = prevByHash[k];
+        }
+        trimmedByHash[sourceHash] = result;
 
-      const updatedRecord = {
-        ...latestRec,
-        resumenes_programacion: {
-          latestHash: sourceHash,
-          updatedAt: result.generadoEn,
-          dieta: result.dieta,
-          rutina: result.rutina,
-          origen: result.origen,
-          byHash: trimmedByHash,
-        },
-      };
-
-      await saveClinicalRecord(clienteId, updatedRecord);
+        return {
+          ...base,
+          resumenes_programacion: {
+            latestHash: sourceHash,
+            updatedAt: result.generadoEn,
+            dieta: result.dieta,
+            rutina: result.rutina,
+            origen: result.origen,
+            byHash: trimmedByHash,
+          },
+        };
+      });
       return result;
     } catch (err) {
       console.warn("[FLUX IA] Error en sincronización secundaria de resúmenes:", err?.message);

@@ -51,7 +51,7 @@ import { useBackButton } from "../../lib/backButtonHandler";
 import { CachedImage } from "../../lib/mediaCache";
 import { calcEdadFromBirthdate, normalizeSexo, enrichMetrica, linkMetricasToCiclos, generateSmartMacroPrescription, generateSmartTrainingPrescription } from "../../lib/bodyComposition";
 import { extractCycleStepGoal, withCycleStepGoal, normalizeStepGoal, MIN_STEP_GOAL, MAX_STEP_GOAL, DEFAULT_STEP_GOAL } from "../../lib/steps";
-import { peekClinicalRecord, fetchClinicalRecord, saveClinicalRecord, hasAnamnesisData, EMPTY_ANAMNESIS } from "../../lib/clinicalRecord";
+import { peekClinicalRecord, fetchClinicalRecord, updateClinicalRecord, hasAnamnesisData, EMPTY_ANAMNESIS } from "../../lib/clinicalRecord";
 import { parseMealOptions, parseMealOptionsStructured, formatMealOptions, formatMealOptionsKeepSmae, parseDiaMetadata, formatDiaMetadata } from "../../lib/mealOptions";
 import { SMAE_GROUPS, SMAE_GROUPS_MAP, SMAE_FOODS_BY_GROUP, calculateSmaeTotals, autoDistributeSmaeFromMacros, serializeSmaeMap, parseSmaeString, formatScaledSmaePortion, estimateMealSmaeMap, estimateDaySmaeUsage, suggestMealSmaeSplit, extractSmaeMapFromMealText, embedSmaeMapInMealText, embedMealIngredientsInText, extractMealIngredientsFromText } from "../../lib/smaeData";
 import { optimizeMealWithAi, generateMealFromPantryWithAi, generateDishFromIngredientsWithAi, generateBatchDishesFromIngredientsWithAi, auditFullDayWithAi, auditTrainingDayWithAi, computeDualSummarySourceHash, buildFallbackDualSummaries, syncDualDomainSummariesInBackground } from "../../lib/clinicalAi";
@@ -2627,12 +2627,14 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         });
 
         if (cicloSel?.id === editingCycle.id) {
-          const nextRec = {
-            ...(clinicalRec || {}),
+          setClinicalRec(prev => ({
+            ...(prev || {}),
             servicios_activos: { ...planForm.servicios }
-          };
-          setClinicalRec(nextRec);
-          saveClinicalRecord(selected.id, nextRec).catch(() => {});
+          }));
+          updateClinicalRecord(selected.id, (latest) => ({
+            ...latest,
+            servicios_activos: { ...planForm.servicios }
+          })).then(rec => setClinicalRec(rec)).catch(() => {});
         }
 
         setShowPlanModal(false);
@@ -2676,13 +2678,15 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
           return [newCiclo, ...prev.filter(c => c.id !== newCiclo.id).map(c => ({ ...c, activo: false }))];
         });
 
-        // Sincronizar servicios en expediente clínico
-        const nextRec = {
-          ...(clinicalRec || {}),
+        // Sincronizar servicios en expediente clínico preservando el historial más reciente
+        setClinicalRec(prev => ({
+          ...(prev || {}),
           servicios_activos: { ...planForm.servicios }
-        };
-        setClinicalRec(nextRec);
-        saveClinicalRecord(selected.id, nextRec).catch(() => {});
+        }));
+        updateClinicalRecord(selected.id, (latest) => ({
+          ...latest,
+          servicios_activos: { ...planForm.servicios }
+        })).then(rec => setClinicalRec(rec)).catch(() => {});
 
         // Clonar plan anterior si fue solicitado
         const cicloAnterior = ciclos.find((c) => c.activo) || ciclos[0];

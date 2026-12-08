@@ -1,4 +1,4 @@
-import { dbGet, dbPatch, storageUpload, storageRemoveMany, broadcastTableChange, invalidateCache } from "./supabase";
+import { dbGet, dbGetFresh, dbPatch, storageUpload, storageRemoveMany, broadcastTableChange, invalidateCache } from "./supabase";
 
 const SUPA_URL = import.meta.env.VITE_SUPABASE_URL;
 
@@ -46,23 +46,50 @@ function getCacheKey(clienteId) {
   return `flux_expediente_${clienteId}`;
 }
 
+function normalizeClinicalRecord(parsed) {
+  return {
+    ...getDefaultClinicalRecord(),
+    ...(parsed && typeof parsed === "object" ? parsed : {}),
+    anamnesis: { ...EMPTY_ANAMNESIS, ...(parsed?.anamnesis || {}) },
+    checkins: Array.isArray(parsed?.checkins) ? parsed.checkins : [],
+    servicios_activos: {
+      nutricion: true,
+      entrenamiento: true,
+      ...(parsed?.servicios_activos || {}),
+    },
+  };
+}
+
+function getRecordTimestamp(rec) {
+  const raw = rec?.updated_at || rec?.anamnesis?.updated_at || rec?.ultima_respuesta_paciente;
+  if (!raw) return 0;
+  const ms = new Date(raw).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+function recordHasClinicalContent(rec) {
+  return Boolean(
+    rec?.anamnesis_completada ||
+    rec?.anamnesis?.completado_por ||
+    hasAnamnesisData(rec?.anamnesis) ||
+    (Array.isArray(rec?.checkins) && rec.checkins.length > 0)
+  );
+}
+
+function isMissingExpedienteColError(err) {
+  const msg = String(err?.message || "").toLowerCase();
+  return (
+    msg.includes("expediente_clinico") &&
+    (msg.includes("schema cache") || msg.includes("column") || msg.includes("pgrst204") || msg.includes("42703"))
+  );
+}
+
 export function peekClinicalRecord(clienteId) {
   if (!clienteId) return getDefaultClinicalRecord();
   try {
     const raw = localStorage.getItem(getCacheKey(clienteId));
     if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        ...getDefaultClinicalRecord(),
-        ...parsed,
-        anamnesis: { ...EMPTY_ANAMNESIS, ...(parsed?.anamnesis || {}) },
-        checkins: Array.isArray(parsed?.checkins) ? parsed.checkins : [],
-        servicios_activos: {
-          nutricion: true,
-          entrenamiento: true,
-          ...(parsed?.servicios_activos || {}),
-        },
-      };
+      return normalizeClinicalRecord(JSON.parse(raw));
     }
   } catch {
     // ignore
@@ -70,33 +97,32 @@ export function peekClinicalRecord(clienteId) {
   return getDefaultClinicalRecord();
 }
 
-export async function fetchClinicalRecord(clienteId) {
+export async function fetchClinicalRecord(clienteId, { fresh = false } = {}) {
   const local = peekClinicalRecord(clienteId);
   if (!clienteId) return local;
+  const fetcher = fresh ? dbGetFresh : dbGet;
+  const localTs = getRecordTimestamp(local);
 
   // 1. Intentar desde la tabla PostgreSQL public.clientes (columna expediente_clinico)
   try {
-    const rows = await dbGet(`clientes?id=eq.${clienteId}&select=expediente_clinico`);
+    const rows = await fetcher(`clientes?id=eq.${clienteId}&select=expediente_clinico`);
     if (rows && rows.length > 0 && rows[0].expediente_clinico) {
-      const parsed = rows[0].expediente_clinico;
-      const merged = {
-        ...getDefaultClinicalRecord(),
-        ...parsed,
-        anamnesis: { ...EMPTY_ANAMNESIS, ...(parsed?.anamnesis || {}) },
-        checkins: Array.isArray(parsed?.checkins) ? parsed.checkins : [],
-        servicios_activos: {
-          nutricion: true,
-          entrenamiento: true,
-          ...(parsed?.servicios_activos || {}),
-        },
-      };
+      const remote = normalizeClinicalRecord(rows[0].expediente_clinico);
+      const remoteTs = getRecordTimestamp(remote);
+      // Si local es estrictamente más reciente (p. ej. cambio offline aún sin reflejar) o remoto está vacío y local no
+      if (
+        (localTs > remoteTs && recordHasClinicalContent(local)) ||
+        (!recordHasClinicalContent(remote) && recordHasClinicalContent(local) && remoteTs === 0)
+      ) {
+        return local;
+      }
       try {
-        localStorage.setItem(getCacheKey(clienteId), JSON.stringify(merged));
-      } catch {}
-      return merged;
+        localStorage.setItem(getCacheKey(clienteId), JSON.stringify(remote));
+      } catch { /* ignore storage error */ }
+      return remote;
     }
-  } catch (e) {
-    // Continuar al fallback de Storage si no existe la columna aún
+  } catch {
+    // Continuar al fallback de Storage si no existe la columna o falla la lectura
   }
 
   // 2. Fallback a Supabase Storage JSON
@@ -105,22 +131,15 @@ export async function fetchClinicalRecord(clienteId) {
       const url = `${SUPA_URL}/storage/v1/object/public/logos/expediente_clinico_${clienteId}.json?t=${Date.now()}`;
       const r = await fetch(url, { cache: "no-store" });
       if (r.ok) {
-        const parsed = await r.json();
-        const merged = {
-          ...getDefaultClinicalRecord(),
-          ...parsed,
-          anamnesis: { ...EMPTY_ANAMNESIS, ...(parsed?.anamnesis || {}) },
-          checkins: Array.isArray(parsed?.checkins) ? parsed.checkins : [],
-          servicios_activos: {
-            nutricion: true,
-            entrenamiento: true,
-            ...(parsed?.servicios_activos || {}),
-          },
-        };
+        const remote = normalizeClinicalRecord(await r.json());
+        const remoteTs = getRecordTimestamp(remote);
+        if (localTs > remoteTs && recordHasClinicalContent(local)) {
+          return local;
+        }
         try {
-          localStorage.setItem(getCacheKey(clienteId), JSON.stringify(merged));
+          localStorage.setItem(getCacheKey(clienteId), JSON.stringify(remote));
         } catch {}
-        return merged;
+        return remote;
       }
     } catch {}
   }
@@ -128,19 +147,31 @@ export async function fetchClinicalRecord(clienteId) {
   return local;
 }
 
-export async function saveClinicalRecord(clienteId, nextRecord) {
+export async function saveClinicalRecord(
+  clienteId,
+  nextRecord,
+  { throwOnDbError = false, allowReset = false } = {}
+) {
   if (!clienteId) return getDefaultClinicalRecord();
-  const normalized = {
-    ...getDefaultClinicalRecord(),
-    ...nextRecord,
-    anamnesis: { ...EMPTY_ANAMNESIS, ...(nextRecord?.anamnesis || {}) },
-    checkins: Array.isArray(nextRecord?.checkins) ? nextRecord.checkins : [],
-    servicios_activos: {
-      nutricion: true,
-      entrenamiento: true,
-      ...(nextRecord?.servicios_activos || {}),
-    },
-  };
+  let normalized = normalizeClinicalRecord(nextRecord);
+
+  // Salvaguarda anti-pérdida: nunca sobrescribir un expediente con datos usando un esqueleto vacío accidental
+  if (!allowReset) {
+    const existingLocal = peekClinicalRecord(clienteId);
+    if (recordHasClinicalContent(existingLocal) && !recordHasClinicalContent(normalized)) {
+      normalized = normalizeClinicalRecord({
+        ...existingLocal,
+        solicitud_activa:
+          nextRecord?.solicitud_activa !== undefined ? nextRecord.solicitud_activa : existingLocal.solicitud_activa,
+        solicitud_fecha:
+          nextRecord?.solicitud_fecha !== undefined ? nextRecord.solicitud_fecha : existingLocal.solicitud_fecha,
+        servicios_activos: nextRecord?.servicios_activos || existingLocal.servicios_activos,
+      });
+    }
+  }
+
+  normalized.updated_at = new Date().toISOString();
+
   try {
     localStorage.setItem(getCacheKey(clienteId), JSON.stringify(normalized));
   } catch {
@@ -152,6 +183,9 @@ export async function saveClinicalRecord(clienteId, nextRecord) {
     await dbPatch(`clientes?id=eq.${clienteId}`, { expediente_clinico: normalized });
   } catch (e) {
     console.warn("Guardado de expediente en Supabase Database:", e);
+    if (throwOnDbError && !isMissingExpedienteColError(e)) {
+      throw e;
+    }
   }
 
   // 2. Respaldo secundario en Supabase Storage
@@ -183,6 +217,17 @@ export async function saveClinicalRecord(clienteId, nextRecord) {
   return normalized;
 }
 
+/**
+ * Actualiza parcialmente el expediente leyendo primero la versión más reciente en BD/caché
+ * para jamás sobrescribir antecedentes o check-ins desde un dispositivo sin caché local.
+ */
+export async function updateClinicalRecord(clienteId, updater, opts = {}) {
+  if (!clienteId) return getDefaultClinicalRecord();
+  const latest = await fetchClinicalRecord(clienteId, { fresh: true });
+  const next = typeof updater === "function" ? updater(latest) : { ...latest, ...updater };
+  return saveClinicalRecord(clienteId, next, opts);
+}
+
 export async function deleteClinicalRecord(clienteId) {
   if (!clienteId) return;
   try {
@@ -211,7 +256,11 @@ export function hasAnamnesisData(anamnesis) {
     "alergias_intolerancias",
     "sintomas_gi",
     "cirugias_lesiones",
+    "salud_hormonal_ciclo",
+    "historial_dietas_peso",
+    "calidad_sueno",
     "ocupacion_actividad",
+    "consumo_alcohol_tabaco",
     "notas_consulta",
     // Backward compatibility for existing records
     "preferencias_alimentos",
