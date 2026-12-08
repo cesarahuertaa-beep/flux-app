@@ -214,6 +214,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
   const [cicloSel, setCicloSel] = useState(() => (!isTemplateMode ? _peekActiveCiclo : null));
   const isReadOnly = isTemplateMode ? false : Boolean(cicloSel && !cicloSel.activo);
   const [planMenuOpen, setPlanMenuOpen] = useState(false);
+  const [planMetaOpen, setPlanMetaOpen] = useState(false);
   const [planMenuView, setPlanMenuView] = useState("actions"); // "actions" | "history"
   const planMenuRef = useRef(null);
   useEffect(() => { 
@@ -5820,16 +5821,41 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                         {ciclos.filter(c => c.activo).map(c => {
                           const isSelected = cicloSel?.id === c.id;
                           if (isSelected) {
+                            const hasPlanMeta = Boolean(
+                              selectedCycleMeta &&
+                              (selectedCycleMeta.statusLabel ||
+                                (!selectedCycleMeta.nameHasDates && selectedCycleMeta.startStr && selectedCycleMeta.endStr) ||
+                                selectedCycleMeta.enfoque)
+                            );
                             return (
                               <div key={c.id} className="relative w-full md:w-auto max-w-full" ref={planMenuRef}>
                                 <div className="h-[38px] w-full md:w-auto inline-flex items-center justify-between max-w-full rounded-xl bg-[var(--brand-primary)] text-white border border-[var(--brand-primary)] font-bold shadow-2xs">
                                   <button
                                     type="button"
-                                    onClick={() => { setCicloSel(c); setPlanMenuOpen(false); }}
+                                    onClick={() => {
+                                      setCicloSel(c);
+                                      setPlanMenuOpen(false);
+                                      if (hasPlanMeta) setPlanMetaOpen(prev => !prev);
+                                    }}
                                     className="min-w-0 flex-1 md:flex-initial h-full pl-3.5 pr-1 text-[13px] truncate cursor-pointer text-left"
                                   >
                                     {c.nombre.split("|")[0]}
                                   </button>
+                                  {hasPlanMeta && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setPlanMetaOpen(prev => !prev);
+                                      }}
+                                      className="md:hidden h-full px-2 flex items-center justify-center hover:bg-white/15 transition-colors cursor-pointer shrink-0"
+                                      title={planMetaOpen ? "Ocultar detalles del plan" : "Ver detalles del plan"}
+                                      aria-label={planMetaOpen ? "Ocultar detalles del plan" : "Ver detalles del plan"}
+                                      aria-expanded={planMetaOpen}
+                                    >
+                                      <ChevronDown className={`w-4 h-4 text-white transition-transform duration-200 ${planMetaOpen ? "rotate-180" : ""}`} />
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
                                     onClick={(e) => {
@@ -5861,37 +5887,64 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                           );
                         })}
 
-                        {/* Si está viendo un ciclo del histórico, mostrar su pill con ⋮ integrado */}
-                        {cicloSel && !cicloSel.activo && (
-                          <div className="relative w-full md:w-auto max-w-full" ref={planMenuRef}>
-                            <div className="h-[38px] w-full md:w-auto inline-flex items-center justify-between max-w-full rounded-xl bg-[#6B7A8D] text-white border border-[#6B7A8D] font-bold shadow-2xs">
-                              <span className="min-w-0 flex-1 md:flex-initial pl-3.5 pr-1 text-[13px] truncate">
-                                {cicloSel.nombre.split("|")[0]}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setPlanMenuView("actions");
-                                  setPlanMenuOpen(prev => !prev);
-                                }}
-                                className="h-full pl-1.5 pr-2.5 flex items-center justify-center rounded-r-xl hover:bg-white/15 transition-colors cursor-pointer shrink-0"
-                                title="Opciones del plan"
-                                aria-label="Opciones del plan"
-                              >
-                                <MoreVertical className="w-4 h-4 text-white" />
-                              </button>
+                        {/* Si está viendo un ciclo del histórico, mostrar su pill con acordeón (móvil) y ⋮ integrado */}
+                        {cicloSel && !cicloSel.activo && (() => {
+                          const hasPlanMeta = Boolean(
+                            selectedCycleMeta &&
+                            (selectedCycleMeta.statusLabel ||
+                              (!selectedCycleMeta.nameHasDates && selectedCycleMeta.startStr && selectedCycleMeta.endStr) ||
+                              selectedCycleMeta.enfoque)
+                          );
+                          return (
+                            <div className="relative w-full md:w-auto max-w-full" ref={planMenuRef}>
+                              <div className="h-[38px] w-full md:w-auto inline-flex items-center justify-between max-w-full rounded-xl bg-[#6B7A8D] text-white border border-[#6B7A8D] font-bold shadow-2xs">
+                                <button
+                                  type="button"
+                                  onClick={() => hasPlanMeta && setPlanMetaOpen(prev => !prev)}
+                                  className="min-w-0 flex-1 md:flex-initial h-full pl-3.5 pr-1 text-[13px] truncate text-left cursor-pointer"
+                                >
+                                  {cicloSel.nombre.split("|")[0]}
+                                </button>
+                                {hasPlanMeta && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setPlanMetaOpen(prev => !prev);
+                                    }}
+                                    className="md:hidden h-full px-2 flex items-center justify-center hover:bg-white/15 transition-colors cursor-pointer shrink-0"
+                                    title={planMetaOpen ? "Ocultar detalles del plan" : "Ver detalles del plan"}
+                                    aria-label={planMetaOpen ? "Ocultar detalles del plan" : "Ver detalles del plan"}
+                                    aria-expanded={planMetaOpen}
+                                  >
+                                    <ChevronDown className={`w-4 h-4 text-white transition-transform duration-200 ${planMetaOpen ? "rotate-180" : ""}`} />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setPlanMenuView("actions");
+                                    setPlanMenuOpen(prev => !prev);
+                                  }}
+                                  className="h-full pl-1.5 pr-2.5 flex items-center justify-center rounded-r-xl hover:bg-white/15 transition-colors cursor-pointer shrink-0"
+                                  title="Opciones del plan"
+                                  aria-label="Opciones del plan"
+                                >
+                                  <MoreVertical className="w-4 h-4 text-white" />
+                                </button>
+                              </div>
+                              {planMenuOpen && renderPlanDropdown()}
                             </div>
-                            {planMenuOpen && renderPlanDropdown()}
-                          </div>
-                        )}
+                          );
+                        })()}
                       </>
                     );
                   })()}
 
-                  {/* Metadatos reales inline */}
-                  {selectedCycleMeta && (
-                    <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-[#6B7A8D]">
+                  {/* Metadatos reales inline (colapsables en móvil bajo la flecha del plan; siempre inline en escritorio) */}
+                  {selectedCycleMeta && (selectedCycleMeta.statusLabel || (!selectedCycleMeta.nameHasDates && selectedCycleMeta.startStr && selectedCycleMeta.endStr) || selectedCycleMeta.enfoque) && (
+                    <div className={`${planMetaOpen ? "flex" : "hidden md:flex"} items-center gap-1.5 flex-wrap text-[11px] text-[#6B7A8D]`}>
                       {selectedCycleMeta.statusLabel && (
                         <span
                           className={`font-bold px-2 py-0.5 rounded-md border whitespace-nowrap ${
@@ -5915,12 +5968,6 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                         <span className="inline-flex items-center gap-1 font-medium text-[#0B1929] bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 rounded-md truncate max-w-[180px]">
                           <Target className="w-3 h-3 text-[var(--brand-primary)] shrink-0" />
                           <span className="truncate">{selectedCycleMeta.enfoque}</span>
-                        </span>
-                      )}
-                      {selectedCycleMeta.stepGoal && (
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                          <Footprints className="w-3 h-3 text-[var(--brand-primary)]" />
-                          <span>{selectedCycleMeta.stepGoal.toLocaleString()} pasos/día</span>
                         </span>
                       )}
                     </div>

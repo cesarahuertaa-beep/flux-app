@@ -3322,11 +3322,12 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                   </div>
                 </div>
 
-                {/* ── Línea Editorial de Metas / FAF / Calorías ── */}
-                {(m.eval_objetivo || m.eval_faf || m.prescribed_macros?.targetKcal || m.ai_audit_result?.targetKcal) && (() => {
+                {/* ── Línea Editorial de Metas / FAF / Calorías / Pasos ── */}
+                {(() => {
                   const goalInfo = m.eval_objetivo ? getGoalPresetInfo(m.eval_objetivo) : null;
                   const fafInfo = m.eval_faf ? getActivityFactorInfo(m.eval_faf) : null;
                   const kcal = m.prescribed_macros?.targetKcal || m.ai_audit_result?.targetKcal;
+                  const stepGoal = normalizeStepGoal(m.eval_meta_pasos) || (idx === 0 ? extractCycleStepGoal(cicloActivo) : null);
                   const mode = m.prescription_mode || (m.ai_audit_result ? "ia" : "matematico");
                   const formulaShort =
                     m.prescribed_macros?.formulaShort ||
@@ -3338,7 +3339,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                     ? `${baseLabel} · ${formulaShort}`
                     : m.prescribed_macros?.modeLabel || baseLabel;
 
-                  if (!goalInfo && !fafInfo && !kcal) return null;
+                  if (!goalInfo && !fafInfo && !kcal && !stepGoal) return null;
 
                   return (
                     <div className="mb-3 px-3 py-2 rounded-xl bg-[#F7F9FC] text-[11px] font-medium text-[#475569] flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -3348,7 +3349,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                           <span>{goalInfo.title} ({goalInfo.pct > 0 ? `+${goalInfo.pct}%` : `${goalInfo.pct}%`})</span>
                         </span>
                       )}
-                      {goalInfo && (fafInfo || kcal) && <span className="text-[#CBD5E1]">·</span>}
+                      {goalInfo && (fafInfo || kcal || stepGoal) && <span className="text-[#CBD5E1]">·</span>}
                       {fafInfo && (
                         <span className="inline-flex items-center gap-1 whitespace-nowrap">
                           <Flame className="w-3 h-3 text-amber-500 shrink-0" />
@@ -3356,12 +3357,19 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                           <span className="hidden sm:inline text-[#6B7A8D]">({fafInfo.label})</span>
                         </span>
                       )}
-                      {fafInfo && kcal && <span className="text-[#CBD5E1]">·</span>}
+                      {fafInfo && (kcal || stepGoal) && <span className="text-[#CBD5E1]">·</span>}
                       {kcal && (
                         <span className="inline-flex items-center gap-1 font-semibold text-[var(--brand-primary)] flux-num whitespace-nowrap">
                           <Calculator className="w-3 h-3 shrink-0" />
                           <span>{kcal} kcal</span>
                           <span className="hidden sm:inline font-sans font-medium text-[#6B7A8D]">({kcalLabel})</span>
+                        </span>
+                      )}
+                      {kcal && stepGoal && <span className="text-[#CBD5E1]">·</span>}
+                      {stepGoal && (
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono flux-num text-[#475569]">
+                          <Footprints className="w-3 h-3 text-[var(--brand-primary)] shrink-0" />
+                          <span>{stepGoal.toLocaleString()} pasos/día</span>
                         </span>
                       )}
                     </div>
