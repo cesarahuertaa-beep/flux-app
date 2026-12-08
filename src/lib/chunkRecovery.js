@@ -71,6 +71,14 @@ export async function reloadWithCacheBust({ preserveRetryState = false } = {}) {
     return;
   }
 
+  // Forzar revalidación del documento en caché HTTP del navegador móvil antes de reemplazar la URL
+  try {
+    await Promise.race([
+      fetch(window.location.pathname || "/index.html", { cache: "reload" }),
+      new Promise((r) => setTimeout(r, 500)),
+    ]);
+  } catch { /* ignore */ }
+
   try {
     const url = new URL(window.location.href);
     url.searchParams.set("_cb", String(Date.now()));
@@ -93,7 +101,7 @@ export async function tryAutoRecoverChunk(err) {
         ? Number(sessionStorage.getItem(CHUNK_RETRY_COUNT_KEY) || 0)
         : 0;
 
-    if (prevCount >= 2) return false;
+    if (prevCount >= 4) return false;
 
     const serverChanged = await hasNewServerVersion().catch(() => false);
     if (prevCount === 0 || serverChanged) {

@@ -3357,34 +3357,28 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
                         {m.checkin_energia && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F3F6FA] text-[#0B1929] font-semibold flux-num">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-[#0B1929] font-semibold flux-num">
                             <Zap className="w-3 h-3 text-amber-500" /> Energía {m.checkin_energia}/5
                           </span>
                         )}
                         {m.checkin_saciedad && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F3F6FA] text-[#0B1929] font-semibold flux-num">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-[#0B1929] font-semibold flux-num">
                             <Utensils className="w-3 h-3 text-emerald-600" /> Saciedad {m.checkin_saciedad}/5
                           </span>
                         )}
                         {m.checkin_digestion && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F3F6FA] text-[#0B1929] font-semibold flux-num">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-[#0B1929] font-semibold flux-num">
                             <Stethoscope className="w-3 h-3 text-purple-600" /> Digestión {m.checkin_digestion}/5
                           </span>
                         )}
                         {m.checkin_descanso && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F3F6FA] text-[#0B1929] font-semibold flux-num">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-[#0B1929] font-semibold flux-num">
                             <Moon className="w-3 h-3 text-indigo-500" /> Sueño {m.checkin_descanso}/5
                           </span>
                         )}
                         {m.nivel_estres && (
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-semibold flux-num ${
-                            Number(m.nivel_estres) >= 4
-                              ? "bg-rose-50 text-rose-700"
-                              : Number(m.nivel_estres) === 3
-                              ? "bg-amber-50 text-amber-700"
-                              : "bg-[#F3F6FA] text-[#0B1929]"
-                          }`}>
-                            <AlertCircle className={`w-3 h-3 ${Number(m.nivel_estres) >= 4 ? "text-rose-500" : Number(m.nivel_estres) === 3 ? "text-amber-500" : "text-blue-500"}`} /> Estrés {m.nivel_estres}/5
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-[#0B1929] font-semibold flux-num">
+                            <AlertCircle className="w-3 h-3 text-[var(--brand-primary)]" /> Estrés {m.nivel_estres}/5
                           </span>
                         )}
                       </div>
