@@ -12,9 +12,11 @@ export const DEFAULT_LANDING_CONFIG = {
   whatsapp_mensaje: "¡Hola FLUX! Me interesa adquirir [producto] por $[precio].",
   tienda_activa: true,
 
-  // Configuración de Play Store y Descargas
+  // Configuración de Tiendas (Play Store / App Store) y Descargas
   playstore_url: "https://play.google.com/store/apps/details?id=com.fluxsport.app",
   playstore_activo: false, // true = publicado para todos, false = fase beta/testers
+  appstore_url: "",
+  appstore_activo: false, // true = publicado en App Store, false = oculto/pendiente
   qr_destino_url: "https://www.flux-sport.com/app",
   qr_imagen_url: "",
 

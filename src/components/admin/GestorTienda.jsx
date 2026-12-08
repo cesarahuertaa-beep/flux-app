@@ -389,6 +389,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
     const normalizedConfig = {
       ...config,
       playstore_url: normalizeExternalUrl(config.playstore_url) || "https://play.google.com/store/apps/details?id=com.fluxsport.app",
+      appstore_url: normalizeExternalUrl(config.appstore_url),
       qr_destino_url: normalizeExternalUrl(config.qr_destino_url) || "https://www.flux-sport.com/app",
       instagram_url: normalizeExternalUrl(config.instagram_url),
       tiktok_url: normalizeExternalUrl(config.tiktok_url),
@@ -415,27 +416,25 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
     }
   };
 
-  const handleToggleTiendaPublica = async () => {
-    const prevVal = Boolean(config.tienda_activa);
+  const toggleBooleanConfig = async (key, activeMsg, inactiveMsg) => {
+    const prevVal = Boolean(config[key]);
     const nextVal = !prevVal;
-    setConfig(prev => ({ ...prev, tienda_activa: nextVal }));
+    setConfig(prev => ({ ...prev, [key]: nextVal }));
     await persistConfigPatch(
-      { tienda_activa: nextVal },
-      nextVal ? "✓ Tienda pública activada" : "Tienda pública pausada (Próximamente)",
-      { prevValues: { tienda_activa: prevVal } }
+      { [key]: nextVal },
+      nextVal ? activeMsg : inactiveMsg,
+      { prevValues: { [key]: prevVal } }
     );
   };
 
-  const handleTogglePlayStore = async () => {
-    const prevVal = Boolean(config.playstore_activo);
-    const nextVal = !prevVal;
-    setConfig(prev => ({ ...prev, playstore_activo: nextVal }));
-    await persistConfigPatch(
-      { playstore_activo: nextVal },
-      nextVal ? "✓ Enlace de Play Store publicado" : "Play Store marcado como Próximamente / Testers",
-      { prevValues: { playstore_activo: prevVal } }
-    );
-  };
+  const handleToggleTiendaPublica = () =>
+    toggleBooleanConfig("tienda_activa", "✓ Tienda pública activada", "Tienda pública pausada (Próximamente)");
+
+  const handleTogglePlayStore = () =>
+    toggleBooleanConfig("playstore_activo", "✓ Enlace de Play Store publicado", "Play Store marcado como Próximamente / Testers");
+
+  const handleToggleAppStore = () =>
+    toggleBooleanConfig("appstore_activo", "✓ Enlace de App Store publicado", "App Store marcado como Próximamente / Oculto");
 
   const handleUploadScreenshot = async (e) => {
     const file = e.target.files?.[0];
@@ -1299,11 +1298,39 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
             </div>
           </div>
 
-          {/* Tarjeta 2: Distribución de la App (Google Play Store y Código QR) */}
+          {/* Tarjeta 2: Distribución de la App (Tiendas y Código QR) */}
           {(() => {
             const playStoreHref = normalizeExternalUrl(config.playstore_url);
+            const appStoreHref = normalizeExternalUrl(config.appstore_url);
             const qrTargetUrl = normalizeExternalUrl(config.qr_destino_url) || "https://www.flux-sport.com/app";
             const qrImageUrl = config.qr_imagen_url || `https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(qrTargetUrl)}`;
+
+            const storePlatforms = [
+              {
+                key: "playstore",
+                label: "Google Play Store (Android)",
+                urlKey: "playstore_url",
+                activeKey: "playstore_activo",
+                href: playStoreHref,
+                placeholder: "https://play.google.com/store/apps/details?id=com.fluxsport.app",
+                onToggle: handleTogglePlayStore,
+                activeText: "Los botones del Hero y Descargas dirigirán a Google Play Store.",
+                inactiveText: "En fase beta: la Landing mostrará «Próximamente / Versión de prueba».",
+                missingUrlText: "Play Store está marcado como Público, pero falta una URL válida.",
+              },
+              {
+                key: "appstore",
+                label: "Apple App Store (iOS)",
+                urlKey: "appstore_url",
+                activeKey: "appstore_activo",
+                href: appStoreHref,
+                placeholder: "https://apps.apple.com/app/id0000000000",
+                onToggle: handleToggleAppStore,
+                activeText: "El botón e insignia de App Store serán visibles en la Landing.",
+                inactiveText: "Pendiente de publicación: oculto en la Landing hasta que lo actives.",
+                missingUrlText: "App Store está marcado como Público, pero falta la URL de Apple.",
+              },
+            ];
 
             const handleDownloadQr = async () => {
               try {
@@ -1345,12 +1372,12 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                       <Smartphone size={18} />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h3 className="text-sm sm:text-base font-bold text-[#0B1929] truncate">Distribución de la App (Play Store y QR)</h3>
+                      <h3 className="text-sm sm:text-base font-bold text-[#0B1929] truncate">Distribución de la App (Tiendas y QR)</h3>
                       <p className="md:hidden text-[11px] text-[#6B7A8D] mt-0.5 truncate">
-                        Play Store: {config.playstore_activo ? "Público" : "Fase Beta"} · {config.qr_imagen_url ? "QR personalizado" : "QR dinámico"}
+                        Play: {config.playstore_activo ? "Público" : "Beta"} · iOS: {config.appstore_activo ? "Público" : "Pendiente"}
                       </p>
                       <p className="hidden md:block text-xs text-[#6B7A8D] mt-0.5">
-                        Configura el enlace oficial a Play Store y el código QR de descarga para la Landing Page sin necesidad de modificar código.
+                        Configura los enlaces oficiales de Play Store / App Store y el código QR de descarga para la Landing Page.
                       </p>
                     </div>
                     <ChevronDown
@@ -1359,90 +1386,80 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                     />
                   </button>
 
-                  {/* Switch Play Store Público vs Beta (Desktop header) */}
-                  <div className="hidden md:flex items-center gap-3 bg-[#F8FAFC] px-4 py-2 rounded-2xl border border-[#E2E8F0] shrink-0">
-                    <span className="text-xs font-bold text-[#0B1929]">
-                      Play Store:
-                    </span>
-                    <button
-                      type="button"
-                      disabled={savingConfig}
-                      onClick={handleTogglePlayStore}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
-                        config.playstore_activo ? 'bg-emerald-500' : 'bg-gray-300'
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-sm ${
-                          config.playstore_activo ? 'translate-x-6' : 'translate-x-1'
-                        }`}
-                      />
-                    </button>
-                    <span className={`text-xs font-bold ${config.playstore_activo ? 'text-emerald-700' : 'text-[#6B7A8D]'}`}>
-                      {config.playstore_activo ? "Público" : "Fase Beta"}
+                  <div className="hidden md:flex items-center gap-2 bg-[#F8FAFC] px-3.5 py-2 rounded-2xl border border-[#E2E8F0] shrink-0">
+                    <span className={`w-2 h-2 rounded-full ${(config.playstore_activo || config.appstore_activo) ? 'bg-emerald-500' : 'bg-gray-300'}`} />
+                    <span className="text-xs font-bold text-[#0B1929] flux-num">
+                      {(config.playstore_activo ? 1 : 0) + (config.appstore_activo ? 1 : 0)}/2 tiendas públicas
                     </span>
                   </div>
                 </div>
 
                 <div className={openMobileSection === "distribucion" ? "block pt-3 md:pt-0" : "hidden md:block"}>
-                  {/* Switch Play Store (Mobile inline) */}
-                  <div className="flex md:hidden items-center justify-between bg-[#F8FAFC] px-3.5 py-2.5 rounded-xl mb-4">
-                    <span className="text-xs font-bold text-[#0B1929]">Play Store: <span className={config.playstore_activo ? 'text-emerald-700' : 'text-[#6B7A8D]'}>{config.playstore_activo ? "Público" : "Fase Beta"}</span></span>
-                    <button
-                      type="button"
-                      disabled={savingConfig}
-                      onClick={handleTogglePlayStore}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${
-                        config.playstore_activo ? 'bg-emerald-500' : 'bg-gray-300'
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-sm ${
-                          config.playstore_activo ? 'translate-x-6' : 'translate-x-1'
-                        }`}
-                      />
-                    </button>
-                  </div>
-
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {/* Sección Google Play Store */}
-                  <div className="space-y-3 md:border-r md:border-[#F0F4FA] md:pr-6">
-                    <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">
-                      Enlace de Google Play Store
-                    </label>
+                  {/* Sección Tiendas Oficiales (Play Store + App Store) */}
+                  <div className="space-y-4 md:border-r md:border-[#F0F4FA] md:pr-6">
+                    {storePlatforms.map((store, idx) => {
+                      const isActive = Boolean(config[store.activeKey]);
+                      return (
+                        <div key={store.key} className={idx > 0 ? "pt-4 border-t border-[#F0F4FA] space-y-2.5" : "space-y-2.5"}>
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">
+                              {store.label}
+                            </label>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className={`text-[11px] font-bold ${isActive ? 'text-emerald-700' : 'text-[#6B7A8D]'}`}>
+                                {isActive ? "Público" : "Fase Beta"}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={savingConfig}
+                                onClick={store.onToggle}
+                                className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
+                                  isActive ? 'bg-emerald-500' : 'bg-gray-300'
+                                }`}
+                              >
+                                <span
+                                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform shadow-sm ${
+                                    isActive ? 'translate-x-4.5' : 'translate-x-0.5'
+                                  }`}
+                                />
+                              </button>
+                            </div>
+                          </div>
 
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="url"
-                        value={config.playstore_url || ""}
-                        onChange={e => setConfig(prev => ({ ...prev, playstore_url: e.target.value }))}
-                        placeholder="https://play.google.com/store/apps/details?id=com.fluxsport.app"
-                        className="flex-1 min-w-0 h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-xs font-mono outline-none"
-                      />
-                      <button
-                        type="button"
-                        disabled={!playStoreHref}
-                        onClick={() => playStoreHref && window.open(playStoreHref, "_blank", "noopener,noreferrer")}
-                        title="Probar enlace en nueva pestaña"
-                        className="h-[40px] px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F0F4FA] text-[#0B1929] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                      >
-                        <ExternalLink size={13} />
-                        <span className="hidden sm:inline">Probar</span>
-                      </button>
-                    </div>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="url"
+                              value={config[store.urlKey] || ""}
+                              onChange={e => setConfig(prev => ({ ...prev, [store.urlKey]: e.target.value }))}
+                              placeholder={store.placeholder}
+                              className="flex-1 min-w-0 h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-xs font-mono outline-none"
+                            />
+                            <button
+                              type="button"
+                              disabled={!store.href}
+                              onClick={() => store.href && window.open(store.href, "_blank", "noopener,noreferrer")}
+                              title={`Probar enlace de ${store.label}`}
+                              className="h-[40px] px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F0F4FA] text-[#0B1929] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              <ExternalLink size={13} />
+                              <span className="hidden sm:inline">Probar</span>
+                            </button>
+                          </div>
 
-                    {config.playstore_activo && !playStoreHref ? (
-                      <p className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex items-center gap-1.5">
-                        <AlertTriangle size={13} className="shrink-0" />
-                        Play Store está marcado como Público, pero falta una URL válida.
-                      </p>
-                    ) : (
-                      <p className="text-[11px] text-[#6B7A8D]">
-                        {config.playstore_activo
-                          ? "Los botones del Hero y Descargas dirigirán directamente a Google Play Store."
-                          : "En fase beta: la Landing mostrará la etiqueta «Próximamente / Versión de prueba»."}
-                      </p>
-                    )}
+                          {isActive && !store.href ? (
+                            <p className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex items-center gap-1.5">
+                              <AlertTriangle size={13} className="shrink-0" />
+                              {store.missingUrlText}
+                            </p>
+                          ) : (
+                            <p className="text-[11px] text-[#6B7A8D]">
+                              {isActive ? store.activeText : store.inactiveText}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
 
                   {/* Sección Código QR */}
@@ -1511,9 +1528,16 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                               ...(playStoreHref ? [{
                                 id: "use_playstore_url",
                                 label: "Usar URL de Play Store",
-                                subtitle: "Apuntar el QR directo a la tienda",
+                                subtitle: "Apuntar el QR a Android",
                                 icon: <Link2 size={14} />,
                                 onClick: () => setConfig(prev => ({ ...prev, qr_destino_url: playStoreHref })),
+                              }] : []),
+                              ...(appStoreHref ? [{
+                                id: "use_appstore_url",
+                                label: "Usar URL de App Store",
+                                subtitle: "Apuntar el QR a iOS",
+                                icon: <Link2 size={14} />,
+                                onClick: () => setConfig(prev => ({ ...prev, qr_destino_url: appStoreHref })),
                               }] : []),
                               ...(config.qr_imagen_url ? [{
                                 id: "reset_qr",

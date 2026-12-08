@@ -435,6 +435,19 @@ function Hero({ config, session }) {
               <span>Google Play: <strong className="text-[#0B1929]">Fase Beta / Próximamente</strong></span>
             </div>
           )}
+
+          {config?.appstore_activo && normalizeExternalUrl(config?.appstore_url) && (
+            <a
+              href={normalizeExternalUrl(config.appstore_url)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#0B1929] border border-[#0B1929] text-xs font-bold text-white hover:opacity-90 transition-opacity shadow-2xs"
+            >
+              <Smartphone size={14} />
+              <span>Disponible en App Store</span>
+              <ExternalLink size={12} />
+            </a>
+          )}
         </div>
       </div>
 
@@ -850,6 +863,8 @@ function NutritionistsSection({ nutritionists }) {
 function Downloads({ config }) {
   const playStoreHref = normalizeExternalUrl(config?.playstore_url);
   const isPlayStoreActive = Boolean(config?.playstore_activo && playStoreHref);
+  const appStoreHref = normalizeExternalUrl(config?.appstore_url);
+  const isAppStoreActive = Boolean(config?.appstore_activo && appStoreHref);
   const qrTarget = normalizeExternalUrl(config?.qr_destino_url) || (typeof window !== "undefined" ? `${window.location.origin}/app` : "https://www.flux-sport.com/app");
   const qrSrc = config?.qr_imagen_url || `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrTarget)}`;
 
@@ -892,22 +907,38 @@ function Downloads({ config }) {
               <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4">
                 <Smartphone size={24} />
               </div>
-              <h3 className="text-base font-bold text-[#0B1929] mb-1">Android (Google Play)</h3>
+              <h3 className="text-base font-bold text-[#0B1929] mb-1">
+                {isAppStoreActive ? "App Móvil (Android e iOS)" : "Android (Google Play)"}
+              </h3>
               <p className="text-xs text-[#6B7A8D] leading-relaxed mb-4">
-                {isPlayStoreActive
-                  ? "Descarga la aplicación oficial directamente desde Google Play Store en tu dispositivo Android."
+                {isPlayStoreActive || isAppStoreActive
+                  ? "Descarga la aplicación oficial directamente desde las tiendas oficiales en tu dispositivo."
                   : "Actualmente en fase de pruebas cerrada para optimizar el rendimiento y la experiencia nativa."}
               </p>
             </div>
-            {isPlayStoreActive ? (
-              <a
-                href={playStoreHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2.5 rounded-xl text-center transition-colors flex items-center justify-center gap-1.5 shadow-xs"
-              >
-                <Smartphone size={14} /> Descargar en Google Play
-              </a>
+            {(isPlayStoreActive || isAppStoreActive) ? (
+              <div className="space-y-2">
+                {isPlayStoreActive && (
+                  <a
+                    href={playStoreHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2.5 rounded-xl text-center transition-colors flex items-center justify-center gap-1.5 shadow-xs"
+                  >
+                    <Smartphone size={14} /> Descargar en Google Play
+                  </a>
+                )}
+                {isAppStoreActive && (
+                  <a
+                    href={appStoreHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full bg-[#0B1929] hover:opacity-90 text-white text-xs font-bold py-2.5 rounded-xl text-center transition-opacity flex items-center justify-center gap-1.5 shadow-xs"
+                  >
+                    <Smartphone size={14} /> Descargar en App Store
+                  </a>
+                )}
+              </div>
             ) : (
               <div className="w-full bg-[#F0F4FA] text-[#6B7A8D] text-xs font-bold py-2.5 rounded-xl text-center border border-[#E2E8F0]">
                 Próximamente en Play Store
