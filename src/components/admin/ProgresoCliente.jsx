@@ -678,6 +678,14 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
   const [saving,       setSaving]       = useState(false);
   const [showModal,    setShowModal]    = useState(false);
   const [wizardStep,   setWizardStep]   = useState(1);
+  const evalModalScrollRef = useRef(null);
+
+  useEffect(() => {
+    if (!showModal) return;
+    if (evalModalScrollRef.current && typeof window !== "undefined" && window.innerWidth < 1024) {
+      evalModalScrollRef.current.scrollTop = 0;
+    }
+  }, [wizardStep, showModal]);
   const [showExpediente, setShowExpediente] = useState(false);
   const [clinicalRec,  setClinicalRec]  = useState(() => peekClinicalRecord(selected?.id));
   const [evalSexo,     setEvalSexo]     = useState(() => {
@@ -4488,9 +4496,12 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
         );
 
         return (
-          <div className="fixed inset-0 z-[100] bg-[#F8FAFC] flex flex-col overflow-y-auto animate-in fade-in duration-150">
+          <div
+            ref={evalModalScrollRef}
+            className="fixed inset-0 z-[100] bg-[#F8FAFC] flex flex-col overflow-y-auto lg:overflow-hidden animate-in fade-in duration-150"
+          >
             {/* Top Sticky Header */}
-            <div className="sticky top-0 z-30 bg-white border-b border-[#E2E8F0] shadow-2xs modal-safe-sticky-top">
+            <div className="sticky top-0 lg:static shrink-0 z-30 bg-white border-b border-[#E2E8F0] shadow-2xs modal-safe-sticky-top">
               <div className="px-4 md:px-8 py-3.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                   <button
@@ -4578,7 +4589,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                 {[
                   { n: 1, label: "1. Check-in" },
                   { n: 2, label: "2. Gustos" },
-                  { n: 3, label: "3. R24H" },
+                  { n: 3, label: !isFirstEvaluationEver && !showFullR24hInFollowUp && !(form.r24h_desayuno || form.r24h_colacion_m || form.r24h_comida || form.r24h_colacion_v || form.r24h_cena) ? "3. Adherencia" : "3. R24H" },
                   { n: 4, label: "4. Medidas" },
                   { n: 5, label: "5. Metas y Macros" },
                 ].map((step) => {
@@ -4602,8 +4613,8 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                 })}
               </div>
 
-              {/* Mobile Live Indicators Strip (< lg) */}
-              {hasLiveCalc && (
+              {/* Mobile Live Indicators Strip (< lg): solo visible en Paso 4 mientras se capturan medidas */}
+              {hasLiveCalc && wizardStep === 4 && (
                 <div className="lg:hidden bg-[#F0F4FA]/90 border-t border-[#E2E8F0] px-4 py-2 flex items-center gap-3 overflow-x-auto scroll-hide text-xs">
                   <span className="text-[10px] font-bold text-[#6B7A8D] uppercase tracking-wider shrink-0">Cálculo en vivo:</span>
                   {liveCalculations.imc && (
@@ -4626,9 +4637,9 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             </div>
 
             {/* Main Responsive Grid Container */}
-            <div className="max-w-7xl w-full mx-auto px-0 py-0 pb-32 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-0 md:gap-6">
-              {/* Left Column: Protocol & Anthropometric Fields */}
-              <div className="lg:col-span-8 flex flex-col gap-0 md:gap-5">
+            <div className="max-w-7xl w-full mx-auto px-0 py-0 pb-32 md:p-8 lg:py-6 lg:pb-6 lg:flex-1 lg:min-h-0 lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-0 md:gap-6">
+              {/* Left Column: Protocol & Anthropometric Fields (scroll independiente en escritorio) */}
+              <div className="lg:col-span-8 flex flex-col gap-0 md:gap-5 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2 lg:pb-6">
                 {/* Paso 1: Check-in de Seguimiento */}
                 <div className={`${wizardStep === 1 ? "block" : "hidden lg:block"} bg-white rounded-none md:rounded-2xl border-b border-[#E2E8F0] md:border p-4 sm:p-6 shadow-none md:shadow-xs relative overflow-hidden space-y-4 sm:space-y-5`}>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
@@ -5503,8 +5514,9 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                   );
                 })()}
 
-                {/* Paso 4: Mediciones Corporales y Antropometría */}
-                <div className={`${wizardStep === 4 ? "block" : "hidden lg:block"} bg-white rounded-none md:rounded-2xl border-b-0 md:border md:border-[#E2E8F0] px-4 pt-4 pb-2 sm:px-6 sm:pt-6 sm:pb-3 md:p-6 shadow-none md:shadow-sm space-y-4`}>
+                {/* Paso 4: Mediciones Corporales, Antropometría, Notas y Fotos */}
+                <div className={`${wizardStep === 4 ? "flex" : "hidden lg:flex"} flex-col gap-0 md:gap-5`}>
+                <div className="bg-white rounded-none md:rounded-2xl border-b-0 md:border md:border-[#E2E8F0] px-4 pt-4 pb-2 sm:px-6 sm:pt-6 sm:pb-3 md:p-6 shadow-none md:shadow-sm space-y-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
                       <div className="hidden sm:flex w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 items-center justify-center shrink-0">
@@ -5794,6 +5806,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                       )}
                     </div>
                   )}
+                </div>
                 </div>
 
                 {/* Paso 5: Enfoque y Prescripción del Ciclo */}
@@ -6116,8 +6129,8 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                 </div>
               </div>
 
-              {/* Right Column: Sticky Live Clinical Summary & AI Macro Prescription */}
-              <div className={`${wizardStep === 5 ? "flex" : "hidden lg:flex"} lg:col-span-4 lg:sticky lg:top-20 lg:self-start flex-col gap-0 md:gap-4`}>
+              {/* Right Column: Live Clinical Summary & AI Macro Prescription (scroll independiente en escritorio) */}
+              <div className={`${wizardStep === 5 ? "flex" : "hidden lg:flex"} lg:col-span-4 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pl-1 lg:pb-6 flex-col gap-0 md:gap-4`}>
                 <div className="bg-white rounded-none md:rounded-2xl border-b border-[#CBD5E1] md:border md:border-[#E2E8F0] p-4 sm:p-5 shadow-none md:shadow-sm">
                   <div className="flex items-center gap-2 mb-3 pb-0 md:pb-2.5 border-b-0 md:border-b md:border-[#F0F4FA]">
                     <Activity className="w-4 h-4 text-[var(--brand-primary)]" />
@@ -6135,7 +6148,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                       {liveCalculations.imc && (
                         <div className="bg-[#F8FAFC] rounded-xl p-3 border border-[#E2E8F0]">
                           <div className="text-[10px] font-bold text-[#6B7A8D] uppercase">IMC</div>
-                          <div className="text-lg font-black text-[#0B1929] font-['Rajdhani']">{liveCalculations.imc}</div>
+                          <div className="text-base sm:text-lg font-bold text-[#0B1929] font-mono flux-num">{liveCalculations.imc}</div>
                           {liveCalculations.imc_info && (
                             <div className="text-[10px] font-bold text-[var(--brand-primary)]">{liveCalculations.imc_info.label}</div>
                           )}
@@ -6144,7 +6157,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                       {(liveCalculations.grasa_pct || form.grasa_pct) && (
                         <div className="bg-[#F8FAFC] rounded-xl p-3 border border-[#E2E8F0]">
                           <div className="text-[10px] font-bold text-[#6B7A8D] uppercase">% Grasa</div>
-                          <div className="text-lg font-black text-[#0B1929] font-['Rajdhani']">{liveCalculations.grasa_pct || form.grasa_pct}%</div>
+                          <div className="text-base sm:text-lg font-bold text-[#0B1929] font-mono flux-num">{liveCalculations.grasa_pct || form.grasa_pct}%</div>
                           {liveCalculations.sum_pliegues && (
                             <div className="text-[10px] text-[#6B7A8D]">Σ {liveCalculations.sum_pliegues} mm</div>
                           )}
@@ -6153,31 +6166,31 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                       {liveCalculations.calc_masa_grasa && (
                         <div className="bg-[#F8FAFC] rounded-xl p-3 border border-[#E2E8F0]">
                           <div className="text-[10px] font-bold text-[#6B7A8D] uppercase">Masa Grasa</div>
-                          <div className="text-lg font-black text-[#0B1929] font-['Rajdhani']">{liveCalculations.calc_masa_grasa} kg</div>
+                          <div className="text-base sm:text-lg font-bold text-[#0B1929] font-mono flux-num">{liveCalculations.calc_masa_grasa} kg</div>
                         </div>
                       )}
                       {liveCalculations.masa_libre_grasa && (
                         <div className="bg-emerald-50/70 rounded-xl p-3 border border-emerald-200">
                           <div className="text-[10px] font-bold text-emerald-700 uppercase">MLG (Magra)</div>
-                          <div className="text-lg font-black text-emerald-700 font-['Rajdhani']">{liveCalculations.masa_libre_grasa} kg</div>
+                          <div className="text-base sm:text-lg font-bold text-emerald-700 font-mono flux-num">{liveCalculations.masa_libre_grasa} kg</div>
                         </div>
                       )}
                       {liveCalculations.calc_masa_muscular && (
                         <div className="bg-[#F8FAFC] rounded-xl p-3 border border-[#E2E8F0]">
                           <div className="text-[10px] font-bold text-[#6B7A8D] uppercase">Masa Muscular</div>
-                          <div className="text-lg font-black text-[#0B1929] font-['Rajdhani']">{liveCalculations.calc_masa_muscular} kg</div>
+                          <div className="text-base sm:text-lg font-bold text-[#0B1929] font-mono flux-num">{liveCalculations.calc_masa_muscular} kg</div>
                         </div>
                       )}
                       {liveCalculations.calc_masa_osea && (
                         <div className="bg-[#F8FAFC] rounded-xl p-3 border border-[#E2E8F0]">
                           <div className="text-[10px] font-bold text-[#6B7A8D] uppercase">Masa Ósea</div>
-                          <div className="text-lg font-black text-[#0B1929] font-['Rajdhani']">{liveCalculations.calc_masa_osea} kg</div>
+                          <div className="text-base sm:text-lg font-bold text-[#0B1929] font-mono flux-num">{liveCalculations.calc_masa_osea} kg</div>
                         </div>
                       )}
                       {liveCalculations.icc && (
                         <div className="bg-[#F8FAFC] rounded-xl p-3 border border-[#E2E8F0]">
                           <div className="text-[10px] font-bold text-[#6B7A8D] uppercase">ICC / ICE</div>
-                          <div className="text-lg font-black text-[#0B1929] font-['Rajdhani']">
+                          <div className="text-base sm:text-lg font-bold text-[#0B1929] font-mono flux-num">
                             {liveCalculations.icc}{liveCalculations.ice ? ` · ${liveCalculations.ice}` : ""}
                           </div>
                           {liveCalculations.icc_info && (
@@ -6188,7 +6201,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                       {liveCalculations.somatotipo_endo && liveCalculations.somatotipo_meso && liveCalculations.somatotipo_ecto && (
                         <div className="bg-[#F8FAFC] rounded-xl p-3 border border-[#E2E8F0] col-span-2">
                           <div className="text-[10px] font-bold text-[#6B7A8D] uppercase">Somatotipo (Endo · Meso · Ecto)</div>
-                          <div className="text-lg font-black text-[#0B1929] font-['Rajdhani']">
+                          <div className="text-base sm:text-lg font-bold text-[#0B1929] font-mono flux-num">
                             {liveCalculations.somatotipo_endo} - {liveCalculations.somatotipo_meso} - {liveCalculations.somatotipo_ecto}
                           </div>
                         </div>
