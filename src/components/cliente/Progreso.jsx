@@ -856,46 +856,26 @@ export default function Progreso({
             <div className="flex items-center gap-2 shrink-0">
               {view === "galeria" ? (
                 <>
+                  {unifiedPhotos.length >= 2 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowComparator(true)}
+                      className="h-[40px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
+                      title="Comparar fotos (Antes / Después)"
+                    >
+                      <ArrowLeftRight className="w-4 h-4 text-[var(--brand-primary)]" />
+                      <span>Comparar</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploadingPersonal}
-                    className="h-[40px] md:h-[42px] flex items-center justify-center gap-1.5 px-3.5 md:px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#0B1929] text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
+                    className="h-[40px] md:h-[42px] flex items-center justify-center gap-1.5 px-3.5 md:px-4 rounded-xl text-xs sm:text-sm font-bold bg-[var(--brand-primary)] text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
                   >
                     <Camera size={15} />
                     <span>{uploadingPersonal ? "Subiendo..." : "Subir Foto"}</span>
                   </button>
-                  <ActionMenu
-                    title="Opciones de Resultados"
-                    size="lg"
-                    variant="subtle"
-                    isActive={isActive}
-                    buttonLabel="Más opciones de galería y reportes"
-                    items={[
-                      {
-                        id: "compare",
-                        label: "Comparar Fotos (Antes / Después)",
-                        subtitle: "Selector lado a lado o deslizador",
-                        icon: <Sparkles size={16} />,
-                        hidden: unifiedPhotos.length < 2,
-                        onClick: () => setShowComparator(true),
-                      },
-                      {
-                        id: "pdf",
-                        label: isEstandar ? "Descargar PDF (PRO)" : "Descargar reporte PDF",
-                        subtitle: "Historial completo de evaluaciones",
-                        icon: <FileText size={16} />,
-                        hidden: metricas.length === 0,
-                        onClick: () => {
-                          if (isEstandar) {
-                            openPaywall("metricas");
-                            return;
-                          }
-                          generateProgresoPDF(cliente, metricas, brand);
-                        },
-                      },
-                    ]}
-                  />
                 </>
               ) : view === "metricas" && metricas.length > 0 ? (
                 <button
@@ -1664,7 +1644,7 @@ export default function Progreso({
 
         {/* ── PESTAÑA GALERÍA ── */}
         {view === 'galeria' && (
-          <div className="space-y-3 md:space-y-5 pt-3 md:pt-0">
+          <div className="space-y-3 md:space-y-5 pt-2 md:pt-0">
             <input
               type="file"
               multiple
@@ -1674,58 +1654,58 @@ export default function Progreso({
               onChange={handlePersonalUpload}
             />
 
-            {/* ── BARRA COMPACTA DE FILTROS DE GALERÍA (sin botones duplicados) ── */}
-            <div className="px-3 md:px-0">
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="flex items-center gap-1.5 overflow-x-auto scroll-hide pb-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setGalleryFilter('todas')}
-                    className={`h-[36px] px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                      galleryFilter === 'todas'
-                        ? 'bg-[#0B1929] text-white'
-                        : 'bg-white text-[#6B7A8D] hover:text-[#0B1929]'
-                    }`}
-                  >
-                    Todas ({unifiedPhotos.length})
-                  </button>
-
-                  {evalCount > 0 && (
+            {/* ── BARRA COMPACTA DE FILTROS DE GALERÍA (solo cuando hay fotos) ── */}
+            {unifiedPhotos.length > 0 && (
+              <div className="px-3 md:px-0">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-1.5 overflow-x-auto scroll-hide pb-0.5">
                     <button
                       type="button"
-                      onClick={() => setGalleryFilter('evaluaciones')}
-                      className={`h-[36px] px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
-                        galleryFilter === 'evaluaciones'
+                      onClick={() => setGalleryFilter('todas')}
+                      className={`h-[36px] px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+                        galleryFilter === 'todas'
                           ? 'bg-[var(--brand-primary)] text-white'
                           : 'bg-white text-[#6B7A8D] hover:text-[#0B1929]'
                       }`}
                     >
-                      <Stethoscope size={13} />
-                      <span>{isSelfManaged ? 'Evaluaciones' : 'Nutriólogo'} ({evalCount})</span>
+                      Todas ({unifiedPhotos.length})
                     </button>
-                  )}
 
-                  <button
-                    type="button"
-                    onClick={() => setGalleryFilter('personales')}
-                    className={`h-[36px] px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
-                      galleryFilter === 'personales'
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-white text-[#6B7A8D] hover:text-[#0B1929]'
-                    }`}
-                  >
-                    <Lock size={13} />
-                    <span>Mis Fotos ({personalCount})</span>
-                  </button>
-                </div>
+                    {evalCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setGalleryFilter('evaluaciones')}
+                        className={`h-[36px] px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
+                          galleryFilter === 'evaluaciones'
+                            ? 'bg-[var(--brand-primary)] text-white'
+                            : 'bg-white text-[#6B7A8D] hover:text-[#0B1929]'
+                        }`}
+                      >
+                        <Stethoscope size={13} />
+                        <span>{isSelfManaged ? 'Evaluaciones' : 'Nutriólogo'} ({evalCount})</span>
+                      </button>
+                    )}
 
-                {unifiedPhotos.length >= 2 && (
-                  <p className="hidden md:block text-xs text-[#6B7A8D]">
-                    {filteredPhotos.length} foto{filteredPhotos.length === 1 ? '' : 's'} · Abre <span className="font-semibold text-[#0B1929]">⋮</span> arriba para comparar
+                    <button
+                      type="button"
+                      onClick={() => setGalleryFilter('personales')}
+                      className={`h-[36px] px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 ${
+                        galleryFilter === 'personales'
+                          ? 'bg-[var(--brand-primary)] text-white'
+                          : 'bg-white text-[#6B7A8D] hover:text-[#0B1929]'
+                      }`}
+                    >
+                      <Lock size={13} />
+                      <span>Mis Fotos ({personalCount})</span>
+                    </button>
+                  </div>
+
+                  <p className="hidden md:block text-xs text-[#6B7A8D] font-mono flux-num">
+                    {filteredPhotos.length} foto{filteredPhotos.length === 1 ? '' : 's'}
                   </p>
-                )}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* ── BANNER DE SUBIDA OPTIMISTA ── */}
             {uploadingPersonal && (
@@ -1851,7 +1831,7 @@ export default function Progreso({
                           onClick={() => setGalleryPage(pageNum)}
                           className={`w-9 h-9 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                             pageNum === safeGalleryPage
-                              ? "bg-[#0B1929] text-white shadow-xs"
+                              ? "bg-[var(--brand-primary)] text-white shadow-xs"
                               : "bg-white border border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929]"
                           }`}
                         >
@@ -1873,8 +1853,8 @@ export default function Progreso({
                 )}
               </>
             ) : (
-              /* Estado vacío elegante */
-              <div className="bg-white border border-[#E2E8F0] rounded-3xl p-10 text-center max-w-md mx-auto shadow-sm">
+              /* Estado vacío elegante (continuo en móvil, tarjeta en escritorio) */
+              <div className="bg-white md:border md:border-[#E2E8F0] rounded-none md:rounded-3xl p-8 md:p-10 text-center md:max-w-md md:mx-auto shadow-none md:shadow-sm">
                 <div className="w-14 h-14 bg-[#F0F4FA] rounded-2xl flex items-center justify-center mx-auto mb-3.5 text-[#6B7A8D]">
                   {galleryFilter === 'personales' ? <Lock size={26} /> : <Camera size={26} />}
                 </div>
