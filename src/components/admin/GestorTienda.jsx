@@ -49,7 +49,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
 
-  useBackButton(isActive && showModal && !confirmDelete, () => setShowModal(false), 20);
+  useBackButton(isActive && showModal && !confirmDelete, () => handleCloseProductModal(), 20);
 
   const [editProd, setEditProd] = useState(null);
   const [form, setForm] = useState({
@@ -65,12 +65,16 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
   });
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [togglingProdIds, setTogglingProdIds] = useState(() => new Set());
+  const sessionUploadedImgsRef = useRef([]);
 
   const [filtroCat, setFiltroCat] = useState("Todas");
   const [busqueda, setBusqueda] = useState("");
 
   // ── AJUSTES DE TIENDA Y LANDING ──
   const [config, setConfig] = useState(() => peekLandingConfig());
+  const persistedConfigRef = useRef(config);
+  const selfUpdatingRef = useRef(false);
   const [savedConfigSnapshot, setSavedConfigSnapshot] = useState(() => JSON.stringify(peekLandingConfig()));
   const [savingConfig, setSavingConfig] = useState(false);
   const [uploadingScreen, setUploadingScreen] = useState(false);
@@ -108,8 +112,9 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
 
   useEffect(() => {
     loadProductos();
-    fetchLandingConfig().then(cfg => {
+    fetchLandingConfig({ force: true }).then(cfg => {
       if (cfg) {
+        persistedConfigRef.current = cfg;
         setConfig(cfg);
         try { setSavedConfigSnapshot(JSON.stringify(cfg)); } catch {}
       }
@@ -124,7 +129,9 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
     };
 
     const onConfigUpdated = (ev) => {
+      if (selfUpdatingRef.current) return;
       if (ev?.detail) {
+        persistedConfigRef.current = ev.detail;
         setConfig(ev.detail);
         try { setSavedConfigSnapshot(JSON.stringify(ev.detail)); } catch {}
       }
@@ -148,6 +155,24 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
     }
   };
 
+  const cleanupSessionUploadedImgs = (keepUrl = "") => {
+    const origUrl = editProd?.imagen_url || "";
+    const list = sessionUploadedImgsRef.current;
+    if (!Array.isArray(list) || list.length === 0) return;
+    list.forEach((url) => {
+      if (url && url !== keepUrl && url !== origUrl) {
+        deleteStorageUrlQuietly(url);
+      }
+    });
+    sessionUploadedImgsRef.current = keepUrl && list.includes(keepUrl) ? [keepUrl] : [];
+  };
+
+  const handleCloseProductModal = () => {
+    cleanupSessionUploadedImgs("");
+    setShowModal(false);
+    setEditProd(null);
+  };
+
   const uploadImg = async (file) => {
     if (!file) return;
     if (!file.type?.startsWith("image/") && !/\.(jpe?g|png|webp|gif|heic|avif)$/i.test(file.name || "")) {
@@ -160,6 +185,8 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
       const ext = safeFileExt(compressed, "jpg");
       const fname = `producto_${Date.now()}.${ext}`;
       const url = await storageUpload("ejercicios", fname, compressed);
+      sessionUploadedImgsRef.current.push(url);
+      cleanupSessionUploadedImgs(url);
       setForm(prev => ({ ...prev, imagen_url: url }));
       setMsg("Imagen subida correctamente");
     } catch (e) {
@@ -205,25 +232,40 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
         if (prevImgUrl && prevImgUrl !== form.imagen_url) {
           deleteStorageUrlQuietly(prevImgUrl);
         }
+        setProductos(prev => prev.map(item => (item.id === editProd.id ? { ...item, ...payload } : item)));
         setMsg("Producto actualizado");
       } else {
         const created = await dbPost('productos', payload);
-        if (Array.isArray(created) && created[0]) prodId = created[0].id;
+        let createdRecord = null;
+        if (Array.isArray(created) && created[0]) {
+          prodId = created[0].id;
+          createdRecord = created[0];
+        } else if (created?.id) {
+          prodId = created.id;
+          createdRecord = created;
+        }
+        if (createdRecord) {
+          setProductos(prev => [createdRecord, ...prev]);
+        }
         setMsg("Producto creado");
       }
 
-      // Solo actualizar external_links si realmente cambió el enlace para ese producto
+      // Limpiar cualquier imagen temporal subida durante la sesión que no quedó elegida
+      cleanupSessionUploadedImgs(form.imagen_url || "");
+      sessionUploadedImgsRef.current = [];
+
+      // Solo actualizar external_links si realmente cambió el enlace para ese producto (parche parcial para no publicar borradores)
       if (prodId) {
-        const prevLink = config.external_links?.[prodId] || "";
+        const basePersisted = persistedConfigRef.current || config;
+        const prevLink = basePersisted.external_links?.[prodId] || "";
         if (normalizedLink !== prevLink) {
-          const currentLinks = { ...(config.external_links || {}) };
+          const currentLinks = { ...(basePersisted.external_links || {}) };
           if (normalizedLink) {
             currentLinks[prodId] = normalizedLink;
           } else {
             delete currentLinks[prodId];
           }
-          const updatedCfg = await saveLandingConfig({ ...config, external_links: currentLinks });
-          setConfig(updatedCfg);
+          await persistConfigPatch({ external_links: currentLinks }, null);
         }
       } else if (normalizedLink) {
         setMsg("Producto encolado offline. Abre para editar cuando tengas conexión y vincula el enlace externo.");
@@ -232,7 +274,6 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
       invalidateCache("productos");
       setShowModal(false);
       setEditProd(null);
-      loadProductos();
     } catch (e) {
       setMsg("Error al guardar: " + e.message);
     }
@@ -240,14 +281,30 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
   };
 
   const handleToggleProductoActivo = async (p) => {
-    const nextActivo = p.activo === false;
+    if (!p?.id || togglingProdIds.has(p.id)) return;
+    const prevActivo = p.activo !== false;
+    const nextActivo = !prevActivo;
+
+    setTogglingProdIds(prev => {
+      const next = new Set(prev);
+      next.add(p.id);
+      return next;
+    });
+    setProductos(prev => prev.map(item => (item.id === p.id ? { ...item, activo: nextActivo } : item)));
+
     try {
       await dbPatch(`productos?id=eq.${p.id}`, { activo: nextActivo });
       invalidateCache("productos");
       setMsg(nextActivo ? `"${p.nombre}" activado en la tienda` : `"${p.nombre}" pausado en la tienda`);
-      loadProductos();
     } catch (e) {
+      setProductos(prev => prev.map(item => (item.id === p.id ? { ...item, activo: prevActivo } : item)));
       setMsg("Error actualizando estado: " + e.message);
+    } finally {
+      setTogglingProdIds(prev => {
+        const next = new Set(prev);
+        next.delete(p.id);
+        return next;
+      });
     }
   };
 
@@ -262,19 +319,19 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
         setConfirmLoading(true);
         try {
           await dbDel(`productos?id=eq.${p.id}`);
+          setProductos(prev => prev.filter(item => item.id !== p.id));
           if (p.imagen_url) {
             deleteStorageUrlQuietly(p.imagen_url);
           }
-          if (config.external_links && config.external_links[p.id]) {
-            const nextLinks = { ...config.external_links };
+          const baseLinks = persistedConfigRef.current?.external_links || config.external_links;
+          if (baseLinks && baseLinks[p.id]) {
+            const nextLinks = { ...baseLinks };
             delete nextLinks[p.id];
-            const updated = await saveLandingConfig({ ...config, external_links: nextLinks });
-            setConfig(updated);
+            await persistConfigPatch({ external_links: nextLinks }, null);
           }
           invalidateCache("productos");
           setMsg("Producto eliminado");
           setConfirmDelete(null);
-          loadProductos();
         } catch (e) {
           setConfirmDelete(null);
           setMsg("Error al eliminar: " + e.message);
@@ -286,19 +343,33 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
   };
 
   // ── GESTIÓN DE AJUSTES GLOBALES ──
-  const persistConfigImmediate = async (updatedConfig, successMessage, fallbackPrevConfig = null) => {
+  const persistConfigPatch = async (patch, successMessage, { prevValues = null } = {}) => {
+    const patchKeys = Object.keys(patch || {});
+    if (patchKeys.length === 0) return true;
+
     setSavingConfig(true);
+    selfUpdatingRef.current = true;
     try {
-      const saved = await saveLandingConfig(updatedConfig);
-      setConfig(saved);
+      const saved = await saveLandingConfig(patch, { partial: true });
+      persistedConfigRef.current = saved;
+      setConfig(prev => {
+        const next = { ...prev };
+        patchKeys.forEach((k) => {
+          if (saved[k] !== undefined) next[k] = saved[k];
+        });
+        return next;
+      });
       try { setSavedConfigSnapshot(JSON.stringify(saved)); } catch {}
       if (successMessage) setMsg(successMessage);
       return true;
     } catch (e) {
-      if (fallbackPrevConfig) setConfig(fallbackPrevConfig);
+      if (prevValues) {
+        setConfig(prev => ({ ...prev, ...prevValues }));
+      }
       setMsg("Error guardando ajustes: " + (e?.message || "Verifica permisos o conexión."));
       return false;
     } finally {
+      selfUpdatingRef.current = false;
       setSavingConfig(false);
     }
   };
@@ -318,31 +389,46 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
       tiktok_url: normalizeExternalUrl(config.tiktok_url),
       youtube_url: normalizeExternalUrl(config.youtube_url),
       facebook_url: normalizeExternalUrl(config.facebook_url),
+      app_video_url: normalizeExternalUrl(config.app_video_url),
       whatsapp_soporte: normalizeWhatsAppDigits(config.whatsapp_soporte),
       email_contacto: emailTrimmed,
     };
-    await persistConfigImmediate(normalizedConfig, "✓ Ajustes de Tienda y Redes guardados y publicados");
+
+    setSavingConfig(true);
+    selfUpdatingRef.current = true;
+    try {
+      const saved = await saveLandingConfig(normalizedConfig);
+      persistedConfigRef.current = saved;
+      setConfig(saved);
+      try { setSavedConfigSnapshot(JSON.stringify(saved)); } catch {}
+      setMsg("✓ Ajustes de Tienda y Redes guardados y publicados");
+    } catch (e) {
+      setMsg("Error guardando ajustes: " + (e?.message || "Verifica permisos o conexión."));
+    } finally {
+      selfUpdatingRef.current = false;
+      setSavingConfig(false);
+    }
   };
 
   const handleToggleTiendaPublica = async () => {
-    const prevCfg = config;
-    const nextCfg = { ...config, tienda_activa: !config.tienda_activa };
-    setConfig(nextCfg);
-    await persistConfigImmediate(
-      nextCfg,
-      nextCfg.tienda_activa ? "✓ Tienda pública activada" : "Tienda pública pausada (Próximamente)",
-      prevCfg
+    const prevVal = Boolean(config.tienda_activa);
+    const nextVal = !prevVal;
+    setConfig(prev => ({ ...prev, tienda_activa: nextVal }));
+    await persistConfigPatch(
+      { tienda_activa: nextVal },
+      nextVal ? "✓ Tienda pública activada" : "Tienda pública pausada (Próximamente)",
+      { prevValues: { tienda_activa: prevVal } }
     );
   };
 
   const handleTogglePlayStore = async () => {
-    const prevCfg = config;
-    const nextCfg = { ...config, playstore_activo: !config.playstore_activo };
-    setConfig(nextCfg);
-    await persistConfigImmediate(
-      nextCfg,
-      nextCfg.playstore_activo ? "✓ Enlace de Play Store publicado" : "Play Store marcado como Próximamente / Testers",
-      prevCfg
+    const prevVal = Boolean(config.playstore_activo);
+    const nextVal = !prevVal;
+    setConfig(prev => ({ ...prev, playstore_activo: nextVal }));
+    await persistConfigPatch(
+      { playstore_activo: nextVal },
+      nextVal ? "✓ Enlace de Play Store publicado" : "Play Store marcado como Próximamente / Testers",
+      { prevValues: { playstore_activo: prevVal } }
     );
   };
 
@@ -368,8 +454,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
       };
 
       const updatedScreens = [...(config.app_screenshots || []), newItem];
-      const updatedConfig = { ...config, app_screenshots: updatedScreens };
-      const ok = await persistConfigImmediate(updatedConfig, "✓ Captura añadida a la previsualización de la app", config);
+      const ok = await persistConfigPatch({ app_screenshots: updatedScreens }, "✓ Captura añadida a la previsualización de la app");
       if (ok) setNewScreenTitle("");
     } catch (err) {
       setMsg("Error al subir captura: " + err.message);
@@ -386,11 +471,14 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
       icon: "trash",
       onConfirm: async () => {
         setConfirmLoading(true);
-        const prevCfg = config;
-        const updatedScreens = (config.app_screenshots || []).filter(s => s.id !== screen.id);
-        const updatedConfig = { ...config, app_screenshots: updatedScreens };
-        setConfig(updatedConfig);
-        const ok = await persistConfigImmediate(updatedConfig, "Captura eliminada", prevCfg);
+        const prevScreens = config.app_screenshots || [];
+        const updatedScreens = prevScreens.filter(s => s.id !== screen.id);
+        setConfig(prev => ({ ...prev, app_screenshots: updatedScreens }));
+        const ok = await persistConfigPatch(
+          { app_screenshots: updatedScreens },
+          "Captura eliminada",
+          { prevValues: { app_screenshots: prevScreens } }
+        );
         if (ok && screen?.url) {
           deleteStorageUrlQuietly(screen.url);
         }
@@ -414,8 +502,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
       const ext = safeFileExt(file, "mp4");
       const fname = `landing_showcase_video_${Date.now()}.${ext}`;
       const url = await storageUpload("ejercicios", fname, file, { timeout: 120000 });
-      const updatedConfig = { ...config, app_video_url: url };
-      const ok = await persistConfigImmediate(updatedConfig, "✓ Video de la aplicación subido y vinculado correctamente", config);
+      const ok = await persistConfigPatch({ app_video_url: url }, "✓ Video de la aplicación subido y vinculado correctamente");
       if (ok && oldVideoUrl && oldVideoUrl !== url) {
         deleteStorageUrlQuietly(oldVideoUrl);
       }
@@ -423,6 +510,19 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
       setMsg("Error al subir video: " + err.message);
     }
     setUploadingVideo(false);
+  };
+
+  const handleLinkVideoUrl = async () => {
+    const raw = String(config.app_video_url || "").trim();
+    const cleanUrl = normalizeExternalUrl(raw);
+    if (raw && !cleanUrl) {
+      setMsg("Ingresa una URL de video válida (por ejemplo https://.../video.mp4).");
+      return;
+    }
+    await persistConfigPatch(
+      { app_video_url: cleanUrl },
+      cleanUrl ? "✓ URL del video vinculada correctamente" : "URL de video eliminada"
+    );
   };
 
   const handleRemoveVideo = () => {
@@ -435,8 +535,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
       onConfirm: async () => {
         setConfirmLoading(true);
         const prevVideo = config.app_video_url;
-        const updatedConfig = { ...config, app_video_url: "" };
-        const ok = await persistConfigImmediate(updatedConfig, "Video del showcase eliminado", config);
+        const ok = await persistConfigPatch({ app_video_url: "" }, "Video del showcase eliminado");
         if (ok && prevVideo) {
           deleteStorageUrlQuietly(prevVideo);
         }
@@ -465,15 +564,16 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
       numero: cleanPhone,
       activo: true
     };
+    const prevVentas = config.whatsapp_ventas;
     const updatedList = [...currentList, newAdv];
     const firstActive = updatedList.find((a) => a.activo !== false);
-    const updatedConfig = {
-      ...config,
-      whatsapp_ventas_numeros: updatedList,
-      whatsapp_ventas: firstActive ? firstActive.numero : cleanPhone
-    };
-    setConfig(updatedConfig);
-    const ok = await persistConfigImmediate(updatedConfig, `✓ Asesor guardado y activado: ${label}`, config);
+    const nextVentas = firstActive ? firstActive.numero : cleanPhone;
+    setConfig(prev => ({ ...prev, whatsapp_ventas_numeros: updatedList, whatsapp_ventas: nextVentas }));
+    const ok = await persistConfigPatch(
+      { whatsapp_ventas_numeros: updatedList, whatsapp_ventas: nextVentas },
+      `✓ Asesor guardado y activado: ${label}`,
+      { prevValues: { whatsapp_ventas_numeros: currentList, whatsapp_ventas: prevVentas } }
+    );
     if (ok) {
       setNewAdvisorName("");
       setNewAdvisorPhone("");
@@ -482,18 +582,15 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
 
   const handleToggleAdvisor = async (id) => {
     const currentList = Array.isArray(config.whatsapp_ventas_numeros) ? config.whatsapp_ventas_numeros : [];
+    const prevVentas = config.whatsapp_ventas;
     const updatedList = currentList.map(a => a.id === id ? { ...a, activo: !a.activo } : a);
     const activeFirst = updatedList.find(a => a.activo);
-    const updatedConfig = {
-      ...config,
-      whatsapp_ventas_numeros: updatedList,
-      whatsapp_ventas: activeFirst ? activeFirst.numero : ""
-    };
-    setConfig(updatedConfig);
-    await persistConfigImmediate(
-      updatedConfig,
+    const nextVentas = activeFirst ? activeFirst.numero : "";
+    setConfig(prev => ({ ...prev, whatsapp_ventas_numeros: updatedList, whatsapp_ventas: nextVentas }));
+    await persistConfigPatch(
+      { whatsapp_ventas_numeros: updatedList, whatsapp_ventas: nextVentas },
       activeFirst ? "✓ Estado de asesor actualizado" : "Asesores pausados: los pedidos usarán WhatsApp de Soporte",
-      config
+      { prevValues: { whatsapp_ventas_numeros: currentList, whatsapp_ventas: prevVentas } }
     );
   };
 
@@ -503,15 +600,16 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
       setMsg("Debe haber al menos un número de ventas configurado.");
       return;
     }
+    const prevVentas = config.whatsapp_ventas;
     const updatedList = currentList.filter(a => a.id !== id);
     const activeFirst = updatedList.find(a => a.activo);
-    const updatedConfig = {
-      ...config,
-      whatsapp_ventas_numeros: updatedList,
-      whatsapp_ventas: activeFirst ? activeFirst.numero : ""
-    };
-    setConfig(updatedConfig);
-    await persistConfigImmediate(updatedConfig, "Número de asesor eliminado", config);
+    const nextVentas = activeFirst ? activeFirst.numero : "";
+    setConfig(prev => ({ ...prev, whatsapp_ventas_numeros: updatedList, whatsapp_ventas: nextVentas }));
+    await persistConfigPatch(
+      { whatsapp_ventas_numeros: updatedList, whatsapp_ventas: nextVentas },
+      "Número de asesor eliminado",
+      { prevValues: { whatsapp_ventas_numeros: currentList, whatsapp_ventas: prevVentas } }
+    );
   };
 
   // ── SUBIDA DE QR PERSONALIZADO ──
@@ -530,8 +628,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
       const ext = safeFileExt(compressed, "png");
       const fname = `custom_qr_${Date.now()}.${ext}`;
       const url = await storageUpload("logos", fname, compressed);
-      const updatedConfig = { ...config, qr_imagen_url: url };
-      const ok = await persistConfigImmediate(updatedConfig, "✓ Imagen personalizada del Código QR subida", config);
+      const ok = await persistConfigPatch({ qr_imagen_url: url }, "✓ Imagen personalizada del Código QR subida");
       if (ok && oldQrUrl && oldQrUrl !== url) {
         deleteStorageUrlQuietly(oldQrUrl);
       }
@@ -543,22 +640,27 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
 
   const handleRemoveCustomQr = async () => {
     const prevQr = config.qr_imagen_url;
-    const updatedConfig = { ...config, qr_imagen_url: "" };
-    const ok = await persistConfigImmediate(
-      updatedConfig,
-      "Imagen personalizada eliminada. Se usará el QR dinámico.",
-      config
+    const ok = await persistConfigPatch(
+      { qr_imagen_url: "" },
+      "Imagen personalizada eliminada. Se usará el QR dinámico."
     );
     if (ok && prevQr) {
       deleteStorageUrlQuietly(prevQr);
     }
   };
 
-  const prodPills = useMemo(() => [
-    { key: "Todas", label: `Todas (${productos.length})` },
-    { key: "suplemento", label: `Suplementos (${productos.filter(p => p.categoria === "suplemento").length})` },
-    { key: "ropa", label: `Ropa (${productos.filter(p => p.categoria === "ropa").length})` }
-  ], [productos]);
+  const prodPills = useMemo(() => {
+    const equipoCount = productos.filter(p => p.categoria === "equipo").length;
+    const base = [
+      { key: "Todas", label: `Todas (${productos.length})` },
+      { key: "suplemento", label: `Suplementos (${productos.filter(p => p.categoria === "suplemento").length})` },
+      { key: "ropa", label: `Ropa (${productos.filter(p => p.categoria === "ropa").length})` }
+    ];
+    if (equipoCount > 0) {
+      base.push({ key: "equipo", label: `Equipo (${equipoCount})` });
+    }
+    return base;
+  }, [productos]);
 
   const filtered = productos.filter(p => {
     if (filtroCat !== "Todas" && p.categoria !== filtroCat) return false;
@@ -720,6 +822,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
             <button
               type="button"
               onClick={() => {
+                sessionUploadedImgsRef.current = [];
                 setEditProd(null);
                 setForm({
                   nombre: "", subtitulo: "", precio: "", categoria: "suplemento",
@@ -863,6 +966,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                           <button
                             type="button"
                             onClick={() => {
+                              sessionUploadedImgsRef.current = [];
                               setEditProd(p);
                               setForm({
                                 nombre: p.nombre,
@@ -872,7 +976,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                                 variantes: (p.variantes || []).join(", "),
                                 badge: p.badge || "",
                                 imagen_url: p.imagen_url || "",
-                                enlace_externo: config.external_links?.[p.id] || "",
+                                enlace_externo: (persistedConfigRef.current?.external_links?.[p.id] ?? config.external_links?.[p.id]) || "",
                                 activo: p.activo !== false
                               });
                               setShowModal(true);
@@ -1196,7 +1300,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                   {/* Vista Previa del QR */}
                   <div className="w-20 h-20 bg-[#0B1929] rounded-xl p-1.5 flex items-center justify-center shrink-0 shadow-xs">
                     <img
-                      src={config.qr_imagen_url || `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(config.qr_destino_url || 'https://www.flux-sport.com/app')}`}
+                      src={config.qr_imagen_url || `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(normalizeExternalUrl(config.qr_destino_url) || 'https://www.flux-sport.com/app')}`}
                       alt="QR Preview"
                       className="w-full h-full object-contain rounded-lg bg-white p-0.5"
                     />
@@ -1428,8 +1532,9 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                   />
                   <button
                     type="button"
-                    onClick={handleSaveConfig}
-                    className="w-full sm:w-auto px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-[#0B1929] rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                    onClick={handleLinkVideoUrl}
+                    disabled={savingConfig}
+                    className="w-full sm:w-auto px-4 py-2.5 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 text-[#0B1929] rounded-xl text-xs font-bold transition-colors cursor-pointer"
                   >
                     Vincular URL
                   </button>
@@ -1545,7 +1650,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
           <div className="bg-white rounded-none md:rounded-3xl w-full md:max-w-lg h-full max-h-full md:h-auto md:max-h-[90vh] shadow-xl overflow-hidden animate-in zoom-in-95 flex flex-col">
             <div className="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between shrink-0 modal-safe-header">
               <h2 className="text-base font-bold text-[#0B1929]">{editProd ? 'Editar Producto' : 'Nuevo Producto'}</h2>
-              <button onClick={() => setShowModal(false)} className="text-[#6B7A8D] hover:text-[#0B1929] cursor-pointer">
+              <button onClick={handleCloseProductModal} className="text-[#6B7A8D] hover:text-[#0B1929] cursor-pointer">
                 <X size={20} />
               </button>
             </div>
@@ -1593,7 +1698,8 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                     onChange={val => setForm(p => ({ ...p, categoria: val }))}
                     options={[
                       { value: "suplemento", label: "Suplemento" },
-                      { value: "ropa", label: "Ropa Deportiva" }
+                      { value: "ropa", label: "Ropa Deportiva" },
+                      ...(form.categoria === "equipo" ? [{ value: "equipo", label: "Equipamiento (Legacy)" }] : [])
                     ]}
                   />
                 </div>
@@ -1642,7 +1748,10 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                     onChange={(e) => {
                       if (e.target.files?.[0]) uploadImg(e.target.files[0]);
                     }}
-                    onRemove={() => setForm(p => ({ ...p, imagen_url: "" }))}
+                    onRemove={() => {
+                      cleanupSessionUploadedImgs("");
+                      setForm(p => ({ ...p, imagen_url: "" }));
+                    }}
                     uploading={uploading}
                     label="Subir foto de producto"
                     size="md"
@@ -1671,7 +1780,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
 
             <div className="px-6 py-4 border-t border-[#E2E8F0] bg-[#F7F9FC] flex justify-end gap-3 shrink-0 modal-safe-footer">
               <button
-                onClick={() => setShowModal(false)}
+                onClick={handleCloseProductModal}
                 className="px-4 py-2 rounded-xl text-sm font-semibold text-[#6B7A8D] hover:bg-[#E2E8F0] transition-colors cursor-pointer"
               >
                 Cancelar

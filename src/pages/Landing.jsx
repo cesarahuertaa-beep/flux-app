@@ -1102,7 +1102,7 @@ export default function Landing({ session, onLogout }) {
             badge: p.badge ? 'bg-blue-100 text-blue-700' : ''
           }));
           setDbSupplements(mappedProd.filter(p => p.categoria === 'suplemento'));
-          setDbApparel(mappedProd.filter(p => p.categoria === 'ropa'));
+          setDbApparel(mappedProd.filter(p => p.categoria === 'ropa' || p.categoria === 'equipo'));
         } else {
           setDbSupplements([]);
           setDbApparel([]);

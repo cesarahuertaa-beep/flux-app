@@ -1,4 +1,4 @@
-import { dbGet, dbGetFresh, dbPatch, dbPost, invalidateCache, storageUpload } from "./supabase";
+import { dbGet, dbGetFresh, dbPatch, dbPost, getValidToken, invalidateCache, storageUpload } from "./supabase";
 
 const SUPA_URL = import.meta.env.VITE_SUPABASE_URL;
 const KEY_LANDING_CONFIG = "flux_landing_tienda_config";
@@ -99,21 +99,24 @@ export function peekLandingConfig() {
 /**
  * Obtiene la configuración desde PostgreSQL (con fallback a RPC pública / Storage JSON).
  */
-export async function fetchLandingConfig() {
+export async function fetchLandingConfig({ force = false } = {}) {
   const local = peekLandingConfig();
 
-  // 1. Intentar desde la tabla PostgreSQL public.configuracion_plataforma (usuarios autenticados)
-  try {
-    const rows = await dbGet("configuracion_plataforma?id=eq.1&select=landing_config");
-    if (rows && rows.length > 0 && rows[0].landing_config) {
-      const merged = normalizeLoadedLandingConfig(rows[0].landing_config);
-      try {
-        localStorage.setItem(KEY_LANDING_CONFIG, JSON.stringify(merged));
-      } catch {}
-      return merged;
+  // 1. Intentar desde la tabla PostgreSQL public.configuracion_plataforma (solo con sesión autenticada)
+  if (getValidToken()) {
+    try {
+      const fetcher = force ? dbGetFresh : dbGet;
+      const rows = await fetcher("configuracion_plataforma?id=eq.1&select=landing_config");
+      if (rows && rows.length > 0 && rows[0].landing_config) {
+        const merged = normalizeLoadedLandingConfig(rows[0].landing_config);
+        try {
+          localStorage.setItem(KEY_LANDING_CONFIG, JSON.stringify(merged));
+        } catch {}
+        return merged;
+      }
+    } catch {
+      // Continuar a RPC pública / Storage
     }
-  } catch {
-    // Continuar a RPC pública / Storage
   }
 
   // 2. Intentar vía RPC pública SECURITY DEFINER (para visitantes anónimos en Landing sin exponer SPEI ni overrides)
@@ -162,21 +165,48 @@ const buildPublicSnapshot = (cfg) => {
   return clean;
 };
 
-export async function saveLandingConfig(newConfig, { silentStorage = false } = {}) {
-  const merged = normalizeLoadedLandingConfig(newConfig);
+const normalizeTiendaPatchFields = (source, { fillUrlDefaults = false } = {}) => {
+  const patch = {};
+  if (!source || typeof source !== "object") return patch;
+
+  TIENDA_OWNED_KEYS.forEach((k) => {
+    if (!Object.prototype.hasOwnProperty.call(source, k) || source[k] === undefined) return;
+    const val = source[k];
+    if (k === "playstore_url") {
+      patch[k] = normalizeExternalUrl(val) || (fillUrlDefaults ? DEFAULT_LANDING_CONFIG.playstore_url : "");
+    } else if (k === "qr_destino_url") {
+      patch[k] = normalizeExternalUrl(val) || (fillUrlDefaults ? DEFAULT_LANDING_CONFIG.qr_destino_url : "");
+    } else if (
+      k === "instagram_url" ||
+      k === "tiktok_url" ||
+      k === "youtube_url" ||
+      k === "facebook_url" ||
+      k === "app_video_url"
+    ) {
+      patch[k] = normalizeExternalUrl(val);
+    } else if (k === "whatsapp_soporte" || k === "whatsapp_ventas") {
+      patch[k] = normalizeWhatsAppDigits(val);
+    } else if (k === "email_contacto") {
+      patch[k] = String(val || "").trim();
+    } else {
+      patch[k] = val;
+    }
+  });
+  return patch;
+};
+
+export async function saveLandingConfig(newConfig, { partial = false, silentStorage = false } = {}) {
+  const baseLocal = peekLandingConfig();
+  const merged = partial ? baseLocal : normalizeLoadedLandingConfig(newConfig);
 
   // Construir parche solo con claves de Tienda/Landing para no pisar claves internas como `nutri_status_overrides`
-  const tiendaPatch = {
-    ...buildPublicSnapshot(merged),
-    playstore_url: normalizeExternalUrl(merged.playstore_url) || DEFAULT_LANDING_CONFIG.playstore_url,
-    qr_destino_url: normalizeExternalUrl(merged.qr_destino_url) || DEFAULT_LANDING_CONFIG.qr_destino_url,
-    instagram_url: normalizeExternalUrl(merged.instagram_url),
-    tiktok_url: normalizeExternalUrl(merged.tiktok_url),
-    youtube_url: normalizeExternalUrl(merged.youtube_url),
-    facebook_url: normalizeExternalUrl(merged.facebook_url),
-    whatsapp_soporte: normalizeWhatsAppDigits(merged.whatsapp_soporte),
-    email_contacto: String(merged.email_contacto || "").trim(),
-  };
+  const tiendaPatch = partial
+    ? normalizeTiendaPatchFields(newConfig, { fillUrlDefaults: true })
+    : normalizeTiendaPatchFields(buildPublicSnapshot(merged), { fillUrlDefaults: true });
+
+  if (Object.keys(tiendaPatch).length === 0) {
+    return baseLocal;
+  }
 
   let persisted = normalizeLoadedLandingConfig({ ...merged, ...tiendaPatch });
   let dbSaved = false;
@@ -185,8 +215,9 @@ export async function saveLandingConfig(newConfig, { silentStorage = false } = {
   // 1. Intentar guardado atómico vía RPC (funciona para superadmin y staff con módulo tienda sin exponer SPEI)
   try {
     const rpcRes = await dbPost("rpc/save_tienda_landing_config", { p_patch: tiendaPatch });
-    if (rpcRes && typeof rpcRes === "object") {
-      persisted = normalizeLoadedLandingConfig(rpcRes);
+    const rpcData = Array.isArray(rpcRes) ? rpcRes[0] : rpcRes;
+    if (rpcData && !Array.isArray(rpcData) && typeof rpcData === "object") {
+      persisted = normalizeLoadedLandingConfig(rpcData);
     }
     dbSaved = true;
   } catch (rpcErr) {
