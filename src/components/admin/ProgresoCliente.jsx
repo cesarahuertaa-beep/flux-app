@@ -598,6 +598,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
   const _peekNutriProgreso = selected?.id ? dbPeek(`nutricion_progreso?cliente_id=eq.${selected.id}&limit=1000`) : null;
 
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [expandedMetricsMap, setExpandedMetricsMap] = useState({});
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [paywallFeature, setPaywallFeature] = useState("metricas");
   const openPaywall = (feature = "metricas") => {
@@ -3320,64 +3321,136 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                     </div>
                   );
                 })()}
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-0 md:gap-2.5 mb-0" style={{marginBottom:m.notas?12:0}}>
-                  {DISPLAY_KEYS.filter(f=>m[f.key]!==null&&m[f.key]!==undefined&&m[f.key]!=="").map(f=>{
-                    const d = (!isFreemium && prev) ? delta(m,prev,f.key) : null;
-                    return (
-                      <div key={f.key} className="bg-white md:bg-gray-50 rounded-none md:rounded-[10px] py-2 px-1.5 md:p-2.5 border-t md:border border-[#F0F4FA] md:border-[#E2E8F0] text-center">
-                        <div className="text-[11px] text-[#6B7A8D] mb-1 flex items-center justify-center gap-1">{f.icon} {f.label}</div>
-                        <div className="text-lg font-bold text-[#0B1929] font-['Rajdhani']">
-                          {m[f.key]}{f.unit&&<span className="text-[11px] font-normal text-[#6B7A8D]"> {f.unit}</span>}
-                        </div>
-                        {d!==null&&(
-                          <div className={`text-[11px] mt-0.5 font-bold flex items-center justify-center gap-0.5 ${d<0?"text-green-500":"text-red-500"}`}>
-                            {d>0?<ArrowUp className="w-3 h-3" />:<ArrowDown className="w-3 h-3" />} {Math.abs(d).toFixed(1)}{f.unit}
-                          </div>
-                        )}
-                        {isFreemium && idx===0 && prev && (
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); openPaywall("metricas"); }}
-                            className="text-[10px] mt-0.5 text-amber-600 hover:text-amber-700 font-bold flex items-center justify-center gap-1 cursor-pointer mx-auto transition-colors"
-                          >
-                            <Sparkles className="w-3 h-3 text-amber-500" /> Premium
-                          </button>
-                        )}
+                {(() => {
+                  const hasVal = (v) => v !== null && v !== undefined && v !== "";
+                  const primaryCells = [];
+
+                  if (!(mode === "evaluaciones" && idx === 0) && hasVal(m.peso)) {
+                    primaryCells.push({ key: "peso", label: "Peso", val: m.peso, unit: "kg", icon: <Scale className="w-3.5 h-3.5" /> });
+                  }
+                  if (hasVal(m.imc)) {
+                    primaryCells.push({ key: "imc", label: "IMC", val: m.imc, unit: "", icon: <Ruler className="w-3.5 h-3.5" /> });
+                  }
+                  if (hasVal(m.grasa_pct) || hasVal(m.calc_masa_grasa)) {
+                    primaryCells.push({
+                      key: hasVal(m.grasa_pct) ? "grasa_pct" : "calc_masa_grasa",
+                      label: "Grasa",
+                      val: hasVal(m.grasa_pct) ? m.grasa_pct : m.calc_masa_grasa,
+                      unit: hasVal(m.grasa_pct) ? "%" : "kg",
+                      sub: hasVal(m.grasa_pct) && hasVal(m.calc_masa_grasa) ? `${m.calc_masa_grasa} kg` : null,
+                      icon: <Activity className="w-3.5 h-3.5" />,
+                    });
+                  }
+                  const muscKg = hasVal(m.calc_masa_muscular) ? m.calc_masa_muscular : m.inbody_smm;
+                  const muscKey = hasVal(m.calc_masa_muscular) ? "calc_masa_muscular" : hasVal(m.inbody_smm) ? "inbody_smm" : "musculo_pct";
+                  if (hasVal(muscKg) || hasVal(m.musculo_pct)) {
+                    primaryCells.push({
+                      key: muscKey,
+                      label: "Músculo",
+                      val: hasVal(muscKg) ? muscKg : m.musculo_pct,
+                      unit: hasVal(muscKg) ? "kg" : "%",
+                      sub: hasVal(muscKg) && hasVal(m.musculo_pct) ? `${m.musculo_pct} %` : null,
+                      icon: <BicepsFlexed className="w-3.5 h-3.5" />,
+                    });
+                  }
+                  if (hasVal(m.masa_libre_grasa)) {
+                    primaryCells.push({ key: "masa_libre_grasa", label: "MLG", val: m.masa_libre_grasa, unit: "kg", icon: <BicepsFlexed className="w-3.5 h-3.5" /> });
+                  }
+                  if (hasVal(m.inbody_tbw)) {
+                    primaryCells.push({ key: "inbody_tbw", label: "Agua (TBW)", val: m.inbody_tbw, unit: "L", icon: <Activity className="w-3.5 h-3.5" /> });
+                  }
+                  if (hasVal(m.inbody_score)) {
+                    primaryCells.push({ key: "inbody_score", label: "Puntuación", val: m.inbody_score, unit: "", icon: <Target className="w-3.5 h-3.5" /> });
+                  }
+
+                  const coveredKeys = new Set(["peso", "imc", "grasa_pct", "calc_masa_grasa", "calc_masa_muscular", "inbody_smm", "musculo_pct", "masa_libre_grasa", "inbody_tbw", "inbody_score"]);
+                  const extraCells = DISPLAY_KEYS.filter((f) => !coveredKeys.has(f.key) && hasVal(m[f.key])).map((f) => ({
+                    key: f.key,
+                    label: f.label,
+                    val: m[f.key],
+                    unit: f.unit,
+                    icon: f.icon,
+                  }));
+
+                  const showAllExtras = Boolean(expandedMetricsMap[m.id]);
+                  const visibleCells = showAllExtras ? [...primaryCells, ...extraCells] : primaryCells;
+
+                  return (
+                    <>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-0 md:gap-2.5 mb-0" style={{ marginBottom: m.notas ? 12 : 0 }}>
+                        {visibleCells.map((c) => {
+                          const d = (!isFreemium && prev) ? delta(m, prev, c.key) : null;
+                          return (
+                            <div key={c.key} className="bg-white md:bg-[#F7F9FC] rounded-none md:rounded-xl py-2.5 px-1.5 md:p-2.5 border-t md:border border-[#F0F4FA] md:border-[#E2E8F0] text-center">
+                              <div className="text-[11px] text-[#6B7A8D] mb-0.5 flex items-center justify-center gap-1">{c.icon} {c.label}</div>
+                              <div className="text-base sm:text-lg font-bold text-[#0B1929] font-mono flux-num">
+                                {c.val}{c.unit && <span className="text-[11px] font-normal text-[#6B7A8D]"> {c.unit}</span>}
+                              </div>
+                              {c.sub && (
+                                <div className="text-[11px] font-medium text-[#6B7A8D] font-mono flux-num">{c.sub}</div>
+                              )}
+                              {d !== null && (
+                                <div className={`text-[11px] mt-0.5 font-bold flex items-center justify-center gap-0.5 ${d < 0 ? "text-green-500" : "text-red-500"}`}>
+                                  {d > 0 ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />} {Math.abs(d).toFixed(1)}{c.unit}
+                                </div>
+                              )}
+                              {isFreemium && idx === 0 && prev && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); openPaywall("metricas"); }}
+                                  className="text-[10px] mt-0.5 text-amber-600 hover:text-amber-700 font-bold flex items-center justify-center gap-1 cursor-pointer mx-auto transition-colors"
+                                >
+                                  <Sparkles className="w-3 h-3 text-amber-500" /> Premium
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </div>
+                      {extraCells.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setExpandedMetricsMap((prevMap) => ({ ...prevMap, [m.id]: !prevMap[m.id] }))}
+                          className="w-full py-2 text-[11px] font-semibold text-[#6B7A8D] hover:text-[#0B1929] border-t border-[#F0F4FA] flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <span>{showAllExtras ? "Ocultar medidas adicionales" : `Ver ${extraCells.length} medidas adicionales`}</span>
+                          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showAllExtras ? "rotate-180" : ""}`} />
+                        </button>
+                      )}
+                    </>
+                  );
+                })()}
 
                 {/* Check-in de Seguimiento registrado con esta evaluación */}
                 {Boolean(m.checkin_energia || m.checkin_saciedad || m.checkin_digestion || m.checkin_descanso || m.nivel_estres || m.checkin_observaciones || m.checkin_ajustes) && (
-                  <div className="mt-3 bg-[#F7F9FC] md:bg-gradient-to-r md:from-blue-50/80 md:to-slate-50 border border-[rgba(15,23,42,0.06)] md:border-blue-100 rounded-xl p-3 text-xs space-y-1.5">
-                    <div className="flex items-center gap-1.5 font-bold text-[#0B1929] text-xs">
+                  <div className="mt-2 pt-3 border-t border-[#F0F4FA] text-xs space-y-2">
+                    <div className="flex items-center gap-1.5 font-semibold text-[#0B1929] text-xs">
                       <Activity className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
                       <span>Check-in de Seguimiento</span>
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
                         {m.checkin_energia && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-[#0B1929] font-semibold flux-num">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F7F9FC] text-[#0B1929] font-semibold flux-num">
                             <Zap className="w-3 h-3 text-amber-500" /> Energía {m.checkin_energia}/5
                           </span>
                         )}
                         {m.checkin_saciedad && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-[#0B1929] font-semibold flux-num">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F7F9FC] text-[#0B1929] font-semibold flux-num">
                             <Utensils className="w-3 h-3 text-emerald-600" /> Saciedad {m.checkin_saciedad}/5
                           </span>
                         )}
                         {m.checkin_digestion && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-[#0B1929] font-semibold flux-num">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F7F9FC] text-[#0B1929] font-semibold flux-num">
                             <Stethoscope className="w-3 h-3 text-purple-600" /> Digestión {m.checkin_digestion}/5
                           </span>
                         )}
                         {m.checkin_descanso && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-[#0B1929] font-semibold flux-num">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F7F9FC] text-[#0B1929] font-semibold flux-num">
                             <Moon className="w-3 h-3 text-indigo-500" /> Sueño {m.checkin_descanso}/5
                           </span>
                         )}
                         {m.nivel_estres && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-[#0B1929] font-semibold flux-num">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F7F9FC] text-[#0B1929] font-semibold flux-num">
                             <AlertCircle className="w-3 h-3 text-[var(--brand-primary)]" /> Estrés {m.nivel_estres}/5
                           </span>
                         )}
@@ -3399,19 +3472,19 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
 
                 {/* Estilo de Vida y Preferencias de la Etapa */}
                 {Boolean(m.horas_sueno || m.consumo_agua_estimado || m.preferencias_alimentos || m.aversiones_alimentos || m.r24h_desayuno || m.r24h_comida || m.r24h_cena) && (
-                  <div className="mt-2.5 md:mt-3 p-3 bg-[#F7F9FC] rounded-xl text-xs space-y-2">
+                  <div className="mt-3 pt-3 border-t border-[#F0F4FA] text-xs space-y-1.5">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="font-bold text-[#0B1929] flex items-center gap-1.5 text-xs">
-                        <Utensils className="w-3.5 h-3.5 text-emerald-600" /> Preferencias y Hábitos de la Etapa
+                      <span className="font-semibold text-[#0B1929] flex items-center gap-1.5 text-xs">
+                        <Utensils className="w-3.5 h-3.5 text-emerald-600" /> Preferencias y Hábitos
                       </span>
-                      <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                      <div className="flex items-center gap-2 flex-wrap text-[11px] text-[#475569]">
                         {m.horas_sueno && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-[#0B1929] font-medium flux-num">
+                          <span className="inline-flex items-center gap-1 font-medium flux-num">
                             <Clock className="w-3 h-3 text-[var(--brand-primary)]" /> {m.horas_sueno}h sueño
                           </span>
                         )}
                         {m.consumo_agua_estimado && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-[#0B1929] font-medium">
+                          <span className="inline-flex items-center gap-1 font-medium">
                             <Droplets className="w-3 h-3 text-blue-500" /> {m.consumo_agua_estimado}
                           </span>
                         )}
@@ -3419,20 +3492,20 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                     </div>
 
                     {m.preferencias_alimentos && (
-                      <p className="text-emerald-900">
-                        <span className="font-bold text-emerald-800">Alimentos favoritos: </span>
+                      <p className="text-[#0B1929]">
+                        <span className="font-semibold text-[#6B7A8D]">Favoritos: </span>
                         {m.preferencias_alimentos}
                       </p>
                     )}
                     {m.aversiones_alimentos && (
-                      <p className="text-rose-900">
-                        <span className="font-bold text-rose-800">Alimentos que rechaza: </span>
+                      <p className="text-[#0B1929]">
+                        <span className="font-semibold text-[#6B7A8D]">Rechaza: </span>
                         {m.aversiones_alimentos}
                       </p>
                     )}
                     {Boolean(m.r24h_desayuno || m.r24h_comida || m.r24h_cena) && (
-                      <div className="text-[11px] text-[#6B7A8D] pt-1.5 border-t border-[rgba(15,23,42,0.06)]">
-                        <span className="font-bold text-[#0B1929] block mb-0.5">R24H Previo:</span>
+                      <p className="text-[11px] text-[#6B7A8D] leading-relaxed">
+                        <span className="font-semibold text-[#0B1929]">R24H Previo: </span>
                         {[
                           m.r24h_desayuno && `Desayuno: ${m.r24h_desayuno}`,
                           m.r24h_colacion_m && `Col. Matutina: ${m.r24h_colacion_m}`,
@@ -3441,7 +3514,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                           m.r24h_cena && `Cena: ${m.r24h_cena}`,
                           m.r24h_picoteos && `Picoteos: ${m.r24h_picoteos}`,
                         ].filter(Boolean).join(" • ")}
-                      </div>
+                      </p>
                     )}
                   </div>
                 )}

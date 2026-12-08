@@ -6382,72 +6382,55 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   const dietaFavoritos = dietaSum.favoritos || smartPrescription.preferencias || "";
 
                   return (
-                    <div className="mb-3.5 md:mb-4 bg-white border-y md:border border-[#E2E8F0] rounded-none md:rounded-2xl shadow-none md:shadow-sm hover:border-[var(--brand-primary)]/40 transition-colors overflow-hidden">
-                      {/* Cabecera de la tarjeta (Colapsable) */}
+                    <div className="mb-0 md:mb-4 bg-white border-b md:border border-[#E2E8F0] rounded-none md:rounded-2xl shadow-none md:shadow-2xs overflow-hidden">
+                      {/* Cabecera de la tarjeta (1 línea editorial + sello IA tornasol) */}
                       <div
                         onClick={() => setMetaPrescritaCollapsed((p) => !p)}
-                        className={`p-3.5 sm:p-4 flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 cursor-pointer select-none transition-colors ${
-                          metaPrescritaCollapsed ? "hover:bg-[#F8FAFC]" : "pb-3 border-b border-[#F0F4FA] bg-[#F8FAFC]/40"
+                        className={`px-4 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-2.5 cursor-pointer select-none transition-colors ${
+                          metaPrescritaCollapsed ? "hover:bg-[#F8FAFC]" : "border-b border-[#F0F4FA] bg-[#F8FAFC]/50"
                         }`}
                       >
-                        <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
-                          <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border mt-0.5 sm:mt-0 ${
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                             prescMode === "ia"
-                              ? "bg-indigo-50 text-indigo-600 border-indigo-200/60"
-                              : prescMode === "manual"
-                              ? "bg-amber-50 text-amber-600 border-amber-200/60"
-                              : "bg-blue-50 text-[var(--brand-primary)] border-blue-200/60"
+                              ? "bg-gradient-to-br from-indigo-500 to-[var(--brand-primary)] text-white"
+                              : "bg-[#F0F4FA] text-[var(--brand-primary)]"
                           }`}>
                             {prescMode === "ia" ? (
-                              <Sparkles className="w-4 h-4 text-indigo-600" />
+                              <Sparkles className="w-3.5 h-3.5" />
                             ) : prescMode === "manual" ? (
-                              <Edit2 className="w-4 h-4 text-amber-600" />
+                              <Edit2 className="w-3.5 h-3.5 text-[#6B7A8D]" />
                             ) : (
-                              <Calculator className="w-4 h-4 text-[var(--brand-primary)]" />
+                              <Calculator className="w-3.5 h-3.5" />
                             )}
                           </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <h4 className="text-sm font-bold text-[#0B1929]">
-                                Resumen para dieta
-                              </h4>
-
-                              {smartPrescription.goalInfo?.title && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                                  <Target className="w-3 h-3 shrink-0" />
-                                  <span>{smartPrescription.goalInfo.title} ({smartPrescription.goalInfo.pct > 0 ? `+${smartPrescription.goalInfo.pct}%` : `${smartPrescription.goalInfo.pct}%`})</span>
-                                </span>
-                              )}
-                              {dietaBadge && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/60">
-                                  <Sparkles className="w-3 h-3 shrink-0 text-indigo-600" />
-                                  <span>{dietaBadge}</span>
-                                </span>
-                              )}
-                              <span className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-[#6B7A8D]">
-                                {smartPrescription.formulaShort || smartPrescription.formula}
-                              </span>
-                            </div>
+                          <div className="min-w-0 flex-1 flex items-baseline gap-2 flex-wrap">
+                            <h4 className="text-xs sm:text-sm font-semibold text-[#0B1929] shrink-0">
+                              Resumen para dieta
+                            </h4>
+                            <span className="text-[11px] font-medium text-[#6B7A8D] truncate">
+                              {[
+                                smartPrescription.goalInfo?.title
+                                  ? `${smartPrescription.goalInfo.title} (${smartPrescription.goalInfo.pct > 0 ? `+${smartPrescription.goalInfo.pct}%` : `${smartPrescription.goalInfo.pct}%`})`
+                                  : null,
+                                targetKcal ? `${targetKcal} kcal` : null,
+                                dietaBadge || null,
+                              ].filter(Boolean).join(" · ")}
+                            </span>
                           </div>
                         </div>
 
-                        {/* Control de Colapso con Flecha (Alineado arriba a la derecha en móvil) */}
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[11px] font-semibold text-[#6B7A8D] hidden sm:inline">
-                            {metaPrescritaCollapsed ? "Ver desglose" : "Ocultar"}
-                          </span>
-                          <button
-                            type="button"
-                            className="w-7 h-7 rounded-lg flex items-center justify-center text-[#6B7A8D] hover:text-[#0B1929] bg-white shadow-2xs border border-[#E2E8F0] transition-transform cursor-pointer"
-                            title={metaPrescritaCollapsed ? "Desplegar meta prescrita" : "Colapsar"}
-                          >
-                            <ChevronDown
-                              className={`w-4 h-4 transition-transform duration-200 ${
-                                metaPrescritaCollapsed ? "" : "rotate-180"
-                              }`}
-                            />
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          className="w-7 h-7 rounded-lg flex items-center justify-center text-[#6B7A8D] hover:text-[#0B1929] hover:bg-[#F0F4FA] transition-colors shrink-0 cursor-pointer"
+                          title={metaPrescritaCollapsed ? "Desplegar meta prescrita" : "Colapsar"}
+                        >
+                          <ChevronDown
+                            className={`w-4 h-4 transition-transform duration-200 ${
+                              metaPrescritaCollapsed ? "" : "rotate-180"
+                            }`}
+                          />
+                        </button>
                       </div>
 
                       {/* Cuerpo de la Tarjeta (Desplegable) */}
@@ -6934,71 +6917,51 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   .join(" • ");
 
               return (
-                <div className="mb-3.5 md:mb-4 bg-white border-y md:border border-[#E2E8F0] rounded-none md:rounded-2xl shadow-none md:shadow-sm hover:border-[var(--brand-primary)]/40 transition-colors overflow-hidden">
-                  {/* Cabecera de la tarjeta (Colapsable) */}
+                <div className="mb-0 md:mb-4 bg-white border-b md:border border-[#E2E8F0] rounded-none md:rounded-2xl shadow-none md:shadow-2xs overflow-hidden">
+                  {/* Cabecera de la tarjeta (1 línea editorial + sello IA tornasol) */}
                   <div
                     onClick={() => setMetaEntrenoCollapsed((prev) => !prev)}
-                    className={`p-3.5 sm:p-4 flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 cursor-pointer select-none transition-colors ${
-                      metaEntrenoCollapsed ? "hover:bg-[#F8FAFC]" : "pb-3 border-b border-[#F0F4FA] bg-[#F8FAFC]/40"
+                    className={`px-4 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-2.5 cursor-pointer select-none transition-colors ${
+                      metaEntrenoCollapsed ? "hover:bg-[#F8FAFC]" : "border-b border-[#F0F4FA] bg-[#F8FAFC]/50"
                     }`}
                   >
-                    <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
-                      <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border bg-blue-50 text-[var(--brand-primary)] border-blue-200/60 mt-0.5 sm:mt-0">
-                        <Dumbbell className="w-4 h-4 text-[var(--brand-primary)]" />
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                        p.tieneLesiones
+                          ? "bg-rose-50 text-rose-600"
+                          : "bg-gradient-to-br from-indigo-500 to-[var(--brand-primary)] text-white"
+                      }`}>
+                        {p.tieneLesiones ? (
+                          <ShieldAlert className="w-3.5 h-3.5" />
+                        ) : (
+                          <Sparkles className="w-3.5 h-3.5" />
+                        )}
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="text-sm font-bold text-[#0B1929]">
-                            Resumen para rutina
-                          </h4>
-
-                          {/* Badge de Objetivo Físico (sin % calórico) */}
-                          {p.goalTitle && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/60">
-                              <Target className="w-3 h-3 shrink-0" />
-                              <span>{p.goalTitle}</span>
-                            </span>
-                          )}
-
-                          {/* Badge de Frecuencia */}
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/60">
-                            <Flame className="w-3 h-3 shrink-0" />
-                            <span>{p.frecuenciaLabel}</span>
-                          </span>
-
-                          {/* Badge de Lesión o Enfoque Biomecánico IA */}
-                          {p.tieneLesiones ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200/70">
-                              <ShieldAlert className="w-3 h-3 shrink-0 text-rose-600" />
-                              <span>{rutinaBadge}</span>
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/60">
-                              <Sparkles className="w-3 h-3 shrink-0 text-indigo-600" />
-                              <span>{rutinaBadge}</span>
-                            </span>
-                          )}
-                        </div>
+                      <div className="min-w-0 flex-1 flex items-baseline gap-2 flex-wrap">
+                        <h4 className="text-xs sm:text-sm font-semibold text-[#0B1929] shrink-0">
+                          Resumen para rutina
+                        </h4>
+                        <span className={`text-[11px] font-medium truncate ${p.tieneLesiones ? "text-rose-600" : "text-[#6B7A8D]"}`}>
+                          {[
+                            p.goalTitle || null,
+                            p.frecuenciaLabel || null,
+                            rutinaBadge || null,
+                          ].filter(Boolean).join(" · ")}
+                        </span>
                       </div>
                     </div>
 
-                    {/* Control de Colapso */}
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-[11px] font-semibold text-[#6B7A8D] hidden sm:inline">
-                        {metaEntrenoCollapsed ? "Ver directriz" : "Ocultar"}
-                      </span>
-                      <button
-                        type="button"
-                        className="w-7 h-7 rounded-lg flex items-center justify-center text-[#6B7A8D] hover:text-[#0B1929] bg-white shadow-2xs border border-[#E2E8F0] transition-transform cursor-pointer"
-                        title={metaEntrenoCollapsed ? "Desplegar directriz" : "Colapsar"}
-                      >
-                        <ChevronDown
-                          className={`w-4 h-4 transition-transform duration-200 ${
-                            metaEntrenoCollapsed ? "" : "rotate-180"
-                          }`}
-                        />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      className="w-7 h-7 rounded-lg flex items-center justify-center text-[#6B7A8D] hover:text-[#0B1929] hover:bg-[#F0F4FA] transition-colors shrink-0 cursor-pointer"
+                      title={metaEntrenoCollapsed ? "Desplegar directriz" : "Colapsar"}
+                    >
+                      <ChevronDown
+                        className={`w-4 h-4 transition-transform duration-200 ${
+                          metaEntrenoCollapsed ? "" : "rotate-180"
+                        }`}
+                      />
+                    </button>
                   </div>
 
                   {/* Cuerpo de la Tarjeta (Desplegable) */}

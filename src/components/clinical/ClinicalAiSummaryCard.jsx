@@ -167,60 +167,58 @@ export default function ClinicalAiSummaryCard({
       : [];
 
   return (
-    <div className="mb-0 md:mb-4 bg-gradient-to-r from-blue-50/70 via-indigo-50/30 to-white rounded-none md:rounded-2xl border-b md:border border-blue-200/80 shadow-none md:shadow-sm overflow-hidden transition-all duration-200">
+    <div className="mb-0 md:mb-4 bg-white rounded-none md:rounded-2xl border-b md:border border-[#E2E8F0] shadow-none md:shadow-2xs overflow-hidden transition-all duration-200">
       
-      {/* ── Barra Superior (Encabezado Limpio y Colapsable) ── */}
+      {/* ── Barra Superior (1 línea editorial + sello IA tornasol) ── */}
       <div
         onClick={() => setCollapsed((p) => !p)}
-        className="p-3.5 sm:px-5 sm:py-3 flex items-center justify-between gap-3 cursor-pointer select-none hover:bg-blue-50/50 transition-colors"
+        className={`px-4 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-2.5 cursor-pointer select-none transition-colors ${
+          collapsed ? "hover:bg-[#F8FAFC]" : "border-b border-[#F0F4FA] bg-[#F8FAFC]/50"
+        }`}
       >
-        {/* Left: Icono y Título */}
+        {/* Left: Icono tornasol y Título */}
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-[var(--brand-primary)] text-white flex items-center justify-center shrink-0 shadow-xs">
-            <Sparkles className={`w-4 h-4 ${loadingAi ? "animate-spin" : ""}`} />
+          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-[var(--brand-primary)] text-white flex items-center justify-center shrink-0">
+            <Sparkles className={`w-3.5 h-3.5 ${loadingAi ? "animate-spin" : ""}`} />
           </div>
-          <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <h3 className="text-xs sm:text-sm font-bold text-[#0B1929] tracking-tight truncate">
+          <div className="flex items-center gap-2 min-w-0">
+            <h3 className="text-xs sm:text-sm font-semibold text-[#0B1929] tracking-tight truncate">
               <span className="sm:hidden">Resumen Clínico</span>
               <span className="hidden sm:inline">Resumen Clínico Inteligente</span>
             </h3>
             {loadingAi && (
-              <span className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-indigo-700 bg-indigo-50/90 border border-indigo-200/80 px-2 py-0.5 rounded-full shadow-2xs animate-pulse">
-                <RefreshCw className="w-3 h-3 animate-spin text-indigo-600 shrink-0" />
-                <span className="hidden sm:inline">Auditando con IA en segundo plano...</span>
-                <span className="sm:hidden">Auditando...</span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 shrink-0">
+                <RefreshCw className="w-3 h-3 animate-spin shrink-0" />
+                <span className="hidden sm:inline">Auditando...</span>
               </span>
             )}
           </div>
         </div>
 
-        {/* Right: Botón Auditar + Flecha colapsar */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right: Botón Auditar tornasol + Flecha colapsar */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={handleRunAiAudit}
             disabled={loadingAi}
-            className={`py-1 px-3 rounded-lg text-white text-xs font-bold shadow-2xs transition-all flex items-center gap-1.5 ${
+            className={`h-7 px-2.5 rounded-lg text-white text-[11px] font-bold transition-all flex items-center gap-1 ${
               loadingAi
                 ? "bg-indigo-400 cursor-wait opacity-85"
                 : "bg-gradient-to-r from-indigo-600 to-[var(--brand-primary)] hover:opacity-95 cursor-pointer"
             }`}
             title="Auditar y normalizar el expediente clínico con FLUX IA"
           >
-            <Sparkles className={`w-3.5 h-3.5 ${loadingAi ? "animate-spin" : ""}`} />
+            <Sparkles className={`w-3 h-3 ${loadingAi ? "animate-spin" : ""}`} />
             <span>{loadingAi ? "Auditando..." : isGeminiOrigin ? "Reauditar" : "Auditar"}</span>
           </button>
 
-          <span className="text-xs font-semibold text-[#6B7A8D] hidden md:inline ml-1">
-            {collapsed ? "Ver diagnóstico y antecedentes" : "Ocultar"}
-          </span>
           <button
             type="button"
-            className="w-8 h-8 rounded-xl flex items-center justify-center text-[#6B7A8D] hover:text-[#0B1929] bg-white shadow-2xs border border-[#E2E8F0] transition-transform"
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-[#6B7A8D] hover:text-[#0B1929] hover:bg-[#F0F4FA] transition-colors cursor-pointer"
             title={collapsed ? "Extender análisis clínico" : "Colapsar"}
           >
             <ChevronDown
-              className={`w-4 h-4 text-[#0B1929] transition-transform duration-200 ${
+              className={`w-4 h-4 transition-transform duration-200 ${
                 collapsed ? "" : "rotate-180"
               }`}
             />
