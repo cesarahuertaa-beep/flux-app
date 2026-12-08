@@ -4,7 +4,7 @@ import {
   Plus, Search, Trash2, Edit2, Image as ImageIcon, Filter, Tag, X,
   ShoppingBag, Settings, MessageCircle, Globe, Video, ExternalLink,
   Smartphone, CheckCircle2, Save, Upload, Link2, Share2, Mail,
-  ChevronLeft, ChevronRight, ArrowLeft, AlertTriangle, Eye, EyeOff,
+  ChevronLeft, ChevronRight, ChevronDown, ArrowLeft, AlertTriangle, Eye, EyeOff,
   Download, Copy
 } from "lucide-react";
 import { useBackButton } from "../../lib/backButtonHandler";
@@ -41,6 +41,8 @@ const safeFileExt = (file, fallback = "jpg") => {
 export default function GestorTienda({ setMsg, onBack, isActive = true }) {
   // ── PESTAÑA PRINCIPAL (Catálogo vs Ajustes) ──
   const [activeTab, setActiveTab] = useState("catalogo"); // "catalogo" | "ajustes"
+  const [openMobileSection, setOpenMobileSection] = useState("whatsapp");
+  const toggleMobileSection = (id) => setOpenMobileSection((prev) => (prev === id ? null : id));
 
   // ── CATÁLOGO DE PRODUCTOS ──
   const _peekProds = dbPeek("productos?order=created_at.desc");
@@ -1071,24 +1073,35 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
       {/* ── SUB-PESTAÑA 2: AJUSTES DE TIENDA Y REDES ── */}
       {/* ═══════════════════════════════════════════════════════════ */}
       {activeTab === "ajustes" && (
-        <div className="flex-1 w-full max-w-5xl mx-auto space-y-5 md:space-y-6 px-4 md:px-8 pb-28 md:pb-8 pt-3 md:pt-8">
+        <div className="flex-1 w-full max-w-5xl mx-auto space-y-4 md:space-y-6 px-4 md:px-8 pb-28 md:pb-8 pt-2 md:pt-8">
           {/* Tarjeta 1: Canal de Ventas WhatsApp (Múltiples Números y Rotación) */}
-          <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#F0F4FA]">
-              <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div className="border-b border-[#F0F4FA] pb-4 md:bg-white md:rounded-3xl md:p-7 md:border md:border-[#E2E8F0] md:shadow-xs">
+            <div className="flex items-center justify-between gap-3 md:pb-5 md:border-b md:border-[#F0F4FA]">
+              <button
+                type="button"
+                onClick={() => toggleMobileSection("whatsapp")}
+                className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer md:cursor-default md:pointer-events-none"
+              >
                 <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                   <MessageCircle size={18} />
                 </div>
-                <div className="min-w-0">
-                  <h3 className="text-base font-bold text-[#0B1929]">Líneas de Ventas por WhatsApp</h3>
-                  <p className="text-xs text-[#6B7A8D] mt-0.5">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm sm:text-base font-bold text-[#0B1929] truncate">Líneas de Ventas por WhatsApp</h3>
+                  <p className="md:hidden text-[11px] text-[#6B7A8D] mt-0.5 truncate">
+                    {activeAdvisorsCount}/{(config.whatsapp_ventas_numeros || []).length} activas · Tienda {config.tienda_activa ? "Activa" : "Pausada"}
+                  </p>
+                  <p className="hidden md:block text-xs text-[#6B7A8D] mt-0.5">
                     Configura varios asesores. FLUX rotará automáticamente las solicitudes de compra de forma equitativa.
                   </p>
                 </div>
-              </div>
+                <ChevronDown
+                  size={18}
+                  className={`md:hidden text-[#6B7A8D] shrink-0 transition-transform duration-200 ${openMobileSection === "whatsapp" ? "rotate-180" : ""}`}
+                />
+              </button>
 
-              {/* Interruptor Tienda Activa */}
-              <div className="flex items-center gap-3 bg-[#F7F9FC] px-4 py-2 rounded-xl border border-[#E2E8F0] shrink-0 self-start sm:self-auto">
+              {/* Interruptor Tienda Activa (Desktop header) */}
+              <div className="hidden md:flex items-center gap-3 bg-[#F7F9FC] px-4 py-2 rounded-xl border border-[#E2E8F0] shrink-0">
                 <span className="text-xs font-bold text-[#0B1929] whitespace-nowrap">Tienda Pública:</span>
                 <button
                   type="button"
@@ -1109,6 +1122,26 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                 </span>
               </div>
             </div>
+
+            <div className={openMobileSection === "whatsapp" ? "block pt-3 md:pt-0" : "hidden md:block"}>
+              {/* Interruptor Tienda Activa (Mobile inline) */}
+              <div className="flex md:hidden items-center justify-between bg-[#F8FAFC] px-3.5 py-2.5 rounded-xl mb-3">
+                <span className="text-xs font-bold text-[#0B1929]">Tienda Pública: <span className="font-semibold text-[#6B7A8D]">{config.tienda_activa ? "Activa" : "Pausada"}</span></span>
+                <button
+                  type="button"
+                  disabled={savingConfig}
+                  onClick={handleToggleTiendaPublica}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${
+                    config.tienda_activa ? 'bg-emerald-500' : 'bg-gray-300'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                      config.tienda_activa ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
 
             {activeAdvisorsCount === 0 && (
               <div className="mt-4 flex items-start gap-2.5 bg-amber-50 border border-amber-200 text-amber-900 px-3.5 py-2.5 rounded-xl text-xs">
@@ -1263,6 +1296,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                 </div>
               </div>
             </div>
+            </div>
           </div>
 
           {/* Tarjeta 2: Distribución de la App (Google Play Store y Código QR) */}
@@ -1300,22 +1334,33 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
             };
 
             return (
-              <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#F0F4FA] mb-5">
-                  <div className="flex items-center gap-3">
+              <div className="border-b border-[#F0F4FA] pb-4 md:bg-white md:rounded-3xl md:p-7 md:border md:border-[#E2E8F0] md:shadow-xs">
+                <div className="flex items-center justify-between gap-3 md:pb-5 md:border-b md:border-[#F0F4FA] md:mb-5">
+                  <button
+                    type="button"
+                    onClick={() => toggleMobileSection("distribucion")}
+                    className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer md:cursor-default md:pointer-events-none"
+                  >
                     <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                       <Smartphone size={18} />
                     </div>
-                    <div>
-                      <h3 className="text-base font-bold text-[#0B1929]">Distribución de la App (Google Play y Código QR)</h3>
-                      <p className="text-xs text-[#6B7A8D] mt-0.5">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-sm sm:text-base font-bold text-[#0B1929] truncate">Distribución de la App (Play Store y QR)</h3>
+                      <p className="md:hidden text-[11px] text-[#6B7A8D] mt-0.5 truncate">
+                        Play Store: {config.playstore_activo ? "Público" : "Fase Beta"} · {config.qr_imagen_url ? "QR personalizado" : "QR dinámico"}
+                      </p>
+                      <p className="hidden md:block text-xs text-[#6B7A8D] mt-0.5">
                         Configura el enlace oficial a Play Store y el código QR de descarga para la Landing Page sin necesidad de modificar código.
                       </p>
                     </div>
-                  </div>
+                    <ChevronDown
+                      size={18}
+                      className={`md:hidden text-[#6B7A8D] shrink-0 transition-transform duration-200 ${openMobileSection === "distribucion" ? "rotate-180" : ""}`}
+                    />
+                  </button>
 
-                  {/* Switch Play Store Público vs Beta */}
-                  <div className="flex items-center gap-3 bg-[#F8FAFC] px-4 py-2 rounded-2xl border border-[#E2E8F0] shrink-0 self-start sm:self-auto">
+                  {/* Switch Play Store Público vs Beta (Desktop header) */}
+                  <div className="hidden md:flex items-center gap-3 bg-[#F8FAFC] px-4 py-2 rounded-2xl border border-[#E2E8F0] shrink-0">
                     <span className="text-xs font-bold text-[#0B1929]">
                       Play Store:
                     </span>
@@ -1338,6 +1383,26 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                     </span>
                   </div>
                 </div>
+
+                <div className={openMobileSection === "distribucion" ? "block pt-3 md:pt-0" : "hidden md:block"}>
+                  {/* Switch Play Store (Mobile inline) */}
+                  <div className="flex md:hidden items-center justify-between bg-[#F8FAFC] px-3.5 py-2.5 rounded-xl mb-4">
+                    <span className="text-xs font-bold text-[#0B1929]">Play Store: <span className={config.playstore_activo ? 'text-emerald-700' : 'text-[#6B7A8D]'}>{config.playstore_activo ? "Público" : "Fase Beta"}</span></span>
+                    <button
+                      type="button"
+                      disabled={savingConfig}
+                      onClick={handleTogglePlayStore}
+                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${
+                        config.playstore_activo ? 'bg-emerald-500' : 'bg-gray-300'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-sm ${
+                          config.playstore_activo ? 'translate-x-6' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {/* Sección Google Play Store */}
@@ -1479,6 +1544,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                     </div>
                   </div>
                 </div>
+                </div>
               </div>
             );
           })()}
@@ -1500,26 +1566,38 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
             const supportWaUrl = formatWhatsAppUrl(config.whatsapp_soporte, "Hola, necesito soporte técnico con FLUX.");
 
             return (
-              <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#F0F4FA] mb-5">
-                  <div className="flex items-center gap-3">
+              <div className="border-b border-[#F0F4FA] pb-4 md:bg-white md:rounded-3xl md:p-7 md:border md:border-[#E2E8F0] md:shadow-xs">
+                <div className="flex items-center justify-between gap-3 md:pb-5 md:border-b md:border-[#F0F4FA] md:mb-5">
+                  <button
+                    type="button"
+                    onClick={() => toggleMobileSection("redes")}
+                    className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer md:cursor-default md:pointer-events-none"
+                  >
                     <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                       <Share2 size={18} />
                     </div>
-                    <div>
-                      <h3 className="text-base font-bold text-[#0B1929]">Redes Sociales y Enlaces Oficiales</h3>
-                      <p className="text-xs text-[#6B7A8D] mt-0.5">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-sm sm:text-base font-bold text-[#0B1929] truncate">Redes Sociales y Enlaces Oficiales</h3>
+                      <p className="md:hidden text-[11px] text-[#6B7A8D] mt-0.5 truncate font-mono flux-num">
+                        {configuredCount}/6 configurados
+                      </p>
+                      <p className="hidden md:block text-xs text-[#6B7A8D] mt-0.5">
                         Estos enlaces se mostrarán en la Landing Page, en el pie de página y en los botones de contacto.
                       </p>
                     </div>
-                  </div>
+                    <ChevronDown
+                      size={18}
+                      className={`md:hidden text-[#6B7A8D] shrink-0 transition-transform duration-200 ${openMobileSection === "redes" ? "rotate-180" : ""}`}
+                    />
+                  </button>
 
-                  <div className="flex items-center gap-2 bg-[#F8FAFC] px-3.5 py-2 rounded-2xl border border-[#E2E8F0] shrink-0 self-start sm:self-auto">
+                  <div className="hidden md:flex items-center gap-2 bg-[#F8FAFC] px-3.5 py-2 rounded-2xl border border-[#E2E8F0] shrink-0">
                     <span className={`w-2 h-2 rounded-full ${configuredCount > 0 ? 'bg-emerald-500' : 'bg-gray-300'}`} />
                     <span className="text-xs font-bold text-[#0B1929] flux-num">{configuredCount}/6 configurados</span>
                   </div>
                 </div>
 
+                <div className={openMobileSection === "redes" ? "block pt-3 md:pt-0" : "hidden md:block"}>
                 {/* Subgrupo 1: Redes Sociales */}
                 <div>
                   <p className="text-[11px] font-bold text-[#9BA5B0] uppercase tracking-wider mb-3">Redes Sociales</p>
@@ -1625,6 +1703,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                     </div>
                   </div>
                 </div>
+                </div>
               </div>
             );
           })()}
@@ -1632,21 +1711,32 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
           {/* Showcase del Landing emparejado en 2 columnas simétricas */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 md:gap-6 items-stretch">
           {/* Tarjeta 4: Video Vertical de la App (Showcase en Hero del Landing) */}
-          <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs flex flex-col">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-[#F0F4FA] mb-5">
-              <div className="flex items-center gap-3 min-w-0">
+          <div className="border-b border-[#F0F4FA] pb-4 md:bg-white md:rounded-3xl md:p-7 md:border md:border-[#E2E8F0] md:shadow-xs flex flex-col">
+            <div className="flex items-center justify-between gap-3 md:pb-5 md:border-b md:border-[#F0F4FA] md:mb-5">
+              <button
+                type="button"
+                onClick={() => toggleMobileSection("video")}
+                className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer md:cursor-default md:pointer-events-none"
+              >
                 <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                   <Video size={18} />
                 </div>
-                <div className="min-w-0">
-                  <h3 className="text-base font-bold text-[#0B1929]">Video de la App (Showcase en Celular)</h3>
-                  <p className="text-xs text-[#6B7A8D] mt-0.5">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm sm:text-base font-bold text-[#0B1929] truncate">Video de la App (Showcase)</h3>
+                  <p className="md:hidden text-[11px] text-[#6B7A8D] mt-0.5 truncate">
+                    {config.app_video_url ? "Video activo" : "Sin video"}
+                  </p>
+                  <p className="hidden md:block text-xs text-[#6B7A8D] mt-0.5">
                     Video vertical 9:16 en bucle para el Hero (el marco se adapta a las medidas del video).
                   </p>
                 </div>
-              </div>
+                <ChevronDown
+                  size={18}
+                  className={`md:hidden text-[#6B7A8D] shrink-0 transition-transform duration-200 ${openMobileSection === "video" ? "rotate-180" : ""}`}
+                />
+              </button>
 
-              <label className={`w-full sm:w-auto h-[40px] inline-flex items-center justify-center gap-2 bg-[var(--brand-primary)] text-white px-4 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap shrink-0 ${uploadingVideo ? 'opacity-50 pointer-events-none' : ''}`}>
+              <label className={`hidden md:inline-flex h-[40px] items-center justify-center gap-2 bg-[var(--brand-primary)] text-white px-4 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap shrink-0 ${uploadingVideo ? 'opacity-50 pointer-events-none' : ''}`}>
                 <Upload size={14} />
                 <span>{uploadingVideo ? "Subiendo..." : "Subir Video"}</span>
                 <input
@@ -1657,6 +1747,19 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                 />
               </label>
             </div>
+
+            <div className={openMobileSection === "video" ? "flex-1 flex flex-col pt-3 md:pt-0" : "hidden md:flex md:flex-1 md:flex-col"}>
+              {/* Botón Subir Video en móvil dentro del acordeón */}
+              <label className={`md:hidden w-full h-[40px] mb-3 inline-flex items-center justify-center gap-2 bg-[var(--brand-primary)] text-white px-4 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap shrink-0 ${uploadingVideo ? 'opacity-50 pointer-events-none' : ''}`}>
+                <Upload size={14} />
+                <span>{uploadingVideo ? "Subiendo..." : "Subir Video"}</span>
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime,video/mov"
+                  onChange={handleUploadVideo}
+                  className="hidden"
+                />
+              </label>
 
             {config.app_video_url ? (
               <div className="flex-1 flex flex-col sm:flex-row items-start sm:items-center gap-5 bg-[#F8FAFC] p-4 rounded-2xl border border-[#E2E8F0]">
@@ -1745,30 +1848,44 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                 </div>
               </div>
             )}
+            </div>
           </div>
 
           {/* Tarjeta 5: Capturas de la App (Showcase para el Landing) */}
-          <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs flex flex-col">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-[#F0F4FA] mb-5">
-              <div className="flex items-center gap-3 min-w-0">
+          <div className="border-b border-[#F0F4FA] pb-4 md:bg-white md:rounded-3xl md:p-7 md:border md:border-[#E2E8F0] md:shadow-xs flex flex-col">
+            <div className="flex items-center justify-between gap-3 md:pb-5 md:border-b md:border-[#F0F4FA] md:mb-5">
+              <button
+                type="button"
+                onClick={() => toggleMobileSection("capturas")}
+                className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer md:cursor-default md:pointer-events-none"
+              >
                 <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                   <Smartphone size={18} />
                 </div>
-                <div className="min-w-0">
-                  <h3 className="text-base font-bold text-[#0B1929]">Capturas de la App (Showcase)</h3>
-                  <p className="text-xs text-[#6B7A8D] mt-0.5">
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm sm:text-base font-bold text-[#0B1929] truncate">Capturas de la App (Showcase)</h3>
+                  <p className="md:hidden text-[11px] text-[#6B7A8D] mt-0.5 truncate font-mono flux-num">
+                    {(config.app_screenshots || []).length} {(config.app_screenshots || []).length === 1 ? "captura" : "capturas"}
+                  </p>
+                  <p className="hidden md:block text-xs text-[#6B7A8D] mt-0.5">
                     Sube capturas de pantalla para mostrarlas dentro del teléfono interactivo en el Hero.
                   </p>
                 </div>
-              </div>
+                <ChevronDown
+                  size={18}
+                  className={`md:hidden text-[#6B7A8D] shrink-0 transition-transform duration-200 ${openMobileSection === "capturas" ? "rotate-180" : ""}`}
+                />
+              </button>
 
-              <div className="flex items-center gap-2 bg-[#F8FAFC] px-3.5 py-2 rounded-2xl border border-[#E2E8F0] shrink-0 self-start sm:self-auto">
+              <div className="hidden md:flex items-center gap-2 bg-[#F8FAFC] px-3.5 py-2 rounded-2xl border border-[#E2E8F0] shrink-0">
                 <span className={`w-2 h-2 rounded-full ${(config.app_screenshots || []).length > 0 ? 'bg-emerald-500' : 'bg-gray-300'}`} />
                 <span className="text-xs font-bold text-[#0B1929] flux-num whitespace-nowrap">
                   {(config.app_screenshots || []).length} {(config.app_screenshots || []).length === 1 ? "captura" : "capturas"}
                 </span>
               </div>
             </div>
+
+            <div className={openMobileSection === "capturas" ? "flex-1 flex flex-col pt-3 md:pt-0" : "hidden md:flex md:flex-1 md:flex-col"}>
 
             {config.app_video_url && (
               <div className="mb-4 flex items-start gap-2.5 bg-[#F0F4FA] border border-[#E2E8F0] text-[#0B1929] px-3.5 py-2.5 rounded-xl text-xs">
@@ -1846,12 +1963,15 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                 </label>
               </div>
             </div>
+            </div>
           </div>
           </div>
 
           {/* Barra final limpia para Guardar Ajustes (con indicador de cambios pendientes) */}
-          <div className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs transition-colors ${
-            hasUnsavedConfig ? "bg-amber-50/70 border-amber-300" : "bg-white border-[#E2E8F0]"
+          <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors md:rounded-2xl md:border md:p-4 md:shadow-xs ${
+            hasUnsavedConfig
+              ? "bg-amber-50/70 rounded-xl p-3 border border-amber-200 md:border-amber-300"
+              : "pt-1 md:bg-white md:border-[#E2E8F0]"
           }`}>
             <p className={`text-xs font-medium ${hasUnsavedConfig ? "text-amber-900" : "text-[#6B7A8D]"}`}>
               {hasUnsavedConfig
