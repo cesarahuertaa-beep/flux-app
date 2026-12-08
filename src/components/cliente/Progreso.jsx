@@ -897,7 +897,7 @@ export default function Progreso({
                     ]}
                   />
                 </>
-              ) : activeView === "metricas" && metricas.length > 0 ? (
+              ) : view === "metricas" && metricas.length > 0 ? (
                 <button
                   type="button"
                   onClick={() => {
