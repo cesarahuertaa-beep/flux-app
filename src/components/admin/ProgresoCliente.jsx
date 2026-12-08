@@ -1297,8 +1297,8 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             : await (force ? dbGetFresh : dbGet)(`ejercicios?rutina_id=eq.${r.id}&order=orden.asc`).catch(() => []);
           return { ...r, ejercicios: ejs };
         }));
-        setRutinas(rsFull);
       }
+      setRutinas(rsFull);
 
       const allIds = rsFull.flatMap(r => (r.ejercicios || []).map(e => e.id));
       const [ps, sesRows] = await Promise.all([
@@ -1329,33 +1329,27 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
 
     // 2. Plan de Nutrición y progreso de hábitos (solo si mode no es "rutinas")
     if (mode !== "rutinas") {
-      let diasLoaded = (Array.isArray(initialNutriDias) && initialNutriDias.length > 0) ? initialNutriDias : null;
-
-      const promises = [
-        dbGet(`nutricion_progreso?cliente_id=eq.${selected.id}&limit=1000`).catch(() => [])
-      ];
+      let diasLoaded = (!force && Array.isArray(initialNutriDias) && initialNutriDias.length > 0) ? initialNutriDias : null;
 
       if (!diasLoaded) {
-        promises.push(
-          (async () => {
-            const ns = await dbGet(`nutricion?cliente_id=eq.${selected.id}&${cicloFiltro}`).catch(() => []);
-            if (Array.isArray(ns) && ns.length > 0) {
-              const ds = await dbGet(`nutricion_dias?nutricion_id=eq.${ns[0].id}&select=*,comidas(*)&order=orden.asc`).catch(() => []);
-              return (ds || []).map(d => ({
-                ...d,
-                comidas: (d.comidas || []).sort((a, b) => (a.orden || 0) - (b.orden || 0))
-              }));
-            }
-            return [];
-          })()
-        );
+        const ns = await (force ? dbGetFresh : dbGet)(`nutricion?cliente_id=eq.${selected.id}&${cicloFiltro}`).catch(() => []);
+        if (Array.isArray(ns) && ns.length > 0) {
+          const ds = await (force ? dbGetFresh : dbGet)(`nutricion_dias?nutricion_id=eq.${ns[0].id}&select=*,comidas(*)&order=orden.asc`).catch(() => []);
+          diasLoaded = (ds || []).map(d => ({
+            ...d,
+            comidas: (d.comidas || []).sort((a, b) => (a.orden || 0) - (b.orden || 0))
+          }));
+        } else {
+          diasLoaded = [];
+        }
       }
+      setNutriDias(diasLoaded);
 
-      const [npRows, loadedFromDb] = await Promise.all(promises);
-      if (!diasLoaded && loadedFromDb) {
-        diasLoaded = loadedFromDb;
-        setNutriDias(diasLoaded);
-      }
+      const diaIds = (diasLoaded || []).map(d => d?.id).filter(Boolean);
+      const npQuery = diaIds.length > 0
+        ? `nutricion_progreso?cliente_id=eq.${selected.id}&dia_id=in.(${diaIds.join(",")})&order=semana.asc&limit=1000`
+        : `nutricion_progreso?cliente_id=eq.${selected.id}&order=updated_at.desc&limit=1000`;
+      const npRows = await (force ? dbGetFresh : dbGet)(npQuery).catch(() => []);
 
       const npMap = {};
       if (Array.isArray(npRows)) {
@@ -1367,8 +1361,10 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
       }
 
       // Respaldo de lectura desde localStorage si se consulta en el mismo dispositivo
+      const cicloWeeks = ciclo?.nombre?.includes("|") ? (parseInt(ciclo.nombre.split("|")[1], 10) || 4) : 4;
+      const maxLocalWeeks = Math.max(12, cicloWeeks);
       if (diasLoaded && diasLoaded.length > 0) {
-        for (let w = 1; w <= 12; w++) {
+        for (let w = 1; w <= maxLocalWeeks; w++) {
           diasLoaded.forEach((d, idx) => {
             const mapKey = `${d.id}-${w}`;
             if (npMap[mapKey]) return;
@@ -1413,6 +1409,19 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
       loadCicloData(cicloActivo);
     }
   }, [cicloActivo?.id, cicloSel?.id, loadCicloData]);
+
+  // Mantener sincronizadas las tablas de Tracking cuando se editan rutinas o días desde Mi Plan sin desmontar el panel
+  useEffect(() => {
+    if (mode !== "nutricion" && Array.isArray(initialRutinas)) {
+      setRutinas(initialRutinas);
+    }
+  }, [mode, initialRutinas]);
+
+  useEffect(() => {
+    if (mode !== "rutinas" && Array.isArray(initialNutriDias)) {
+      setNutriDias(initialNutriDias);
+    }
+  }, [mode, initialNutriDias]);
 
   const load = useCallback(async (force = false) => {
     if (!selected?.id) return;
@@ -4273,7 +4282,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
               <div className="text-[15px] font-bold text-[#0B1929] mb-1.5">Sin dieta asignada</div>
             </div>
           ) : (() => {
-            const visibleNutriWeeks = getVisibleCycleWeeks(rutinas[0] || null, cicloSel);
+            const visibleNutriWeeks = getVisibleCycleWeeks(null, cicloSel);
             const validWeeks = visibleNutriWeeks.length > 0
               ? visibleNutriWeeks
               : [{ weekNum: 1, label: "Semana 1", isCurrent: true }];
@@ -4281,7 +4290,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
               nutriDias,
               nutriProgreso,
               ciclo: cicloSel,
-              refItem: rutinas[0] || null,
+              refItem: null,
               clientePeso: selected?.peso || displayedMetricas?.[0]?.peso || activeMetricas?.[0]?.peso || null,
             });
 

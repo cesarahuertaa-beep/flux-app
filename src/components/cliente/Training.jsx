@@ -687,9 +687,9 @@ export default function Training({
     };
   };
 
-  const totalSemanas = parseInt(rutinaActiva?.semanas) ||
-    (ciclo?.nombre?.includes("|") ? parseInt(ciclo.nombre.split("|")[1]) : 0) ||
-    Math.max(semanaActualCiclo, 4);
+  const cycleWeeks = ciclo?.nombre?.includes("|") ? (parseInt(ciclo.nombre.split("|")[1], 10) || 0) : 0;
+  const routineWeeks = parseInt(rutinaActiva?.semanas, 10) || 0;
+  const totalSemanas = Math.max(cycleWeeks, routineWeeks, semanaActualCiclo, 4);
 
   const calcular1RMForGraph = (peso, reps) => {
     const p = parseFloat(peso), r = parseFloat(reps);
@@ -698,22 +698,23 @@ export default function Training({
     return p * (1 + r / 30);
   };
 
-  const getExerciseGraphData = (ex, activeObj, variantId) => {
+  const getExerciseGraphData = (ex, activeObj, variantId, unit = "kg") => {
     if (!ex || !activeObj) return [];
-    const nSeries = parseInt(activeObj.num_series || ex.num_series) || 4;
+    const nSeries = parseInt(activeObj.num_series || ex.num_series, 10) || 3;
+    const factor = unit === "lb" ? 2.20462262 : 1;
     const raw = Array.from({ length: totalSemanas }, (_, w) => {
       const dataPoint = { week: `Sem ${w + 1}` };
       let hasData = false;
       for (let s = 0; s < nSeries; s++) {
         if (isWarmupSeries(activeObj, s)) continue;
-        const p = parseFloat(progreso[`${ex.id}-${w}-${s}-peso-${variantId}`]);
+        const pKg = parseRawWeightToKg(progreso[`${ex.id}-${w}-${s}-peso-${variantId}`]);
         const rVal = progreso[`${ex.id}-${w}-${s}-reps-${variantId}`];
         const r = rVal === "Falta" ? 0 : parseFloat(rVal);
 
-        if (!isNaN(p) && !isNaN(r) && p > 0 && r > 0) {
-          const e1rm = calcular1RMForGraph(p, r);
+        if (pKg !== null && !isNaN(r) && pKg > 0 && r > 0) {
+          const e1rm = calcular1RMForGraph(pKg, r);
           if (e1rm) {
-            dataPoint[`serie_${s}`] = Math.round(e1rm * 10) / 10;
+            dataPoint[`serie_${s}`] = Math.round(e1rm * factor * 10) / 10;
             hasData = true;
           }
         }
@@ -1387,9 +1388,8 @@ export default function Training({
                   if (vid !== activeVarId) otherVariants.push({ obj: alt, variantId: vid });
                 });
 
-                const exGraphData = getExerciseGraphData(ex, activeObj, activeVarId);
-                const exNumSeries = parseInt(activeObj?.num_series || ex.num_series) || 4;
-                const graphSeries = getSeriesVisualLabels(activeObj, exNumSeries).filter((l) => !l.isWarmup);
+                const exGraphData = getExerciseGraphData(ex, activeObj, activeVarId, prefUnit);
+                const graphSeries = visualLabels.filter((l) => !l.isWarmup);
                 const seriesColors = ["#0ea5e9", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444", "#14b8a6"];
 
                 return (
@@ -1519,7 +1519,7 @@ export default function Training({
                             <TrendingUp size={14} className="text-[var(--brand-primary)]" />
                             <span>Progresión de 1RM Estimado</span>
                           </div>
-                          <span className="text-[10px] text-[#6B7A8D] font-mono">Por serie (kg)</span>
+                          <span className="text-[10px] text-[#6B7A8D] font-mono">Por serie ({prefUnit})</span>
                         </div>
                         <div className="bg-[#F8FAFC] rounded-xl p-3 border border-[#E2E8F0] h-[160px] w-full">
                           <ResponsiveContainer width="100%" height="100%">
@@ -1535,7 +1535,7 @@ export default function Training({
                                   borderRadius: 8,
                                   boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)"
                                 }}
-                                formatter={(value, name) => [`${value} kg`, name]}
+                                formatter={(value, name) => [`${value} ${prefUnit}`, name]}
                               />
                               {graphSeries.map((gl, idx) => (
                                 <Line

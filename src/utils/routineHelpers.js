@@ -1082,7 +1082,8 @@ export function buildExerciseChartSeries({
       }
     }
 
-    if (weekSets > 0) {
+    const weekHasChartData = weekMax1RMKg > 0 || weekVolumeKg > 0;
+    if (weekHasChartData) {
       lastValidWeekIdx = w;
       totalVolumeKgAll += weekVolumeKg;
       if (weekMax1RMKg > best1RMKg) best1RMKg = weekMax1RMKg;
@@ -1092,7 +1093,7 @@ export function buildExerciseChartSeries({
     rawPoints.push({
       week: `Sem ${w + 1}`,
       weekIdx: w,
-      hasData: weekSets > 0,
+      hasData: weekHasChartData,
       max1RM: weekMax1RMKg > 0 ? Math.round(weekMax1RMKg * factor * 10) / 10 : null,
       max1RMKg: weekMax1RMKg,
       totalVolume: weekVolumeKg > 0 ? Math.round(weekVolumeKg * factor) : 0,
