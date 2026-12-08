@@ -1646,21 +1646,21 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
           {/* Tarjeta 4: Video Vertical de la App (Showcase en Hero del Landing) */}
           <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs flex flex-col">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-[#F0F4FA] mb-5">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
-                  <Video size={20} />
+                  <Video size={18} />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-base font-bold text-[#0B1929]">Video de la App (Showcase en Celular)</h3>
                   <p className="text-xs text-[#6B7A8D] mt-0.5">
-                    Video vertical de tu app que se reproduce en bucle en el Hero (el marco del teléfono se adapta automáticamente a las medidas de tu video).
+                    Video vertical 9:16 en bucle para el Hero (el marco se adapta a las medidas del video).
                   </p>
                 </div>
               </div>
 
-              <label className={`flex items-center gap-2 bg-[var(--brand-primary)] text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition-opacity cursor-pointer ${uploadingVideo ? 'opacity-50 pointer-events-none' : ''}`}>
+              <label className={`h-[40px] inline-flex items-center justify-center gap-2 bg-[var(--brand-primary)] text-white px-4 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto ${uploadingVideo ? 'opacity-50 pointer-events-none' : ''}`}>
                 <Upload size={14} />
-                <span>{uploadingVideo ? "Subiendo video..." : "Subir Video"}</span>
+                <span>{uploadingVideo ? "Subiendo..." : "Subir Video"}</span>
                 <input
                   type="file"
                   accept="video/mp4,video/webm,video/quicktime,video/mov"
@@ -1671,7 +1671,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
             </div>
 
             {config.app_video_url ? (
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 bg-[#F7F9FC] p-4 rounded-2xl border border-[#E2E8F0]">
+              <div className="flex-1 flex flex-col sm:flex-row items-start sm:items-center gap-5 bg-[#F8FAFC] p-4 rounded-2xl border border-[#E2E8F0]">
                 {/* Mini preview del video */}
                 <div className="relative w-24 sm:w-28 aspect-[9/19.5] bg-black rounded-2xl overflow-hidden shrink-0 shadow-md border-2 border-slate-800">
                   <video
@@ -1687,14 +1687,14 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1.5">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <h4 className="text-xs sm:text-sm font-bold text-[#0B1929]">Video Activo en el Landing (Auto-adaptable)</h4>
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                    <h4 className="text-xs sm:text-sm font-bold text-[#0B1929]">Video Activo en el Landing</h4>
                   </div>
-                  <p className="text-[11px] text-[#6B7A8D] break-all line-clamp-2 mb-3 bg-white px-3 py-1.5 rounded-lg border border-[#E2E8F0]">
+                  <p className="text-[11px] font-mono text-[#6B7A8D] break-all line-clamp-2 mb-3 bg-white px-3 py-1.5 rounded-lg border border-[#E2E8F0]">
                     {config.app_video_url}
                   </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label className={`inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl bg-white border border-[#E2E8F0] text-[#0B1929] hover:bg-gray-50 cursor-pointer transition-colors shadow-2xs ${uploadingVideo ? 'opacity-50 pointer-events-none' : ''}`}>
+                  <div className="flex items-center gap-2">
+                    <label className={`h-[36px] inline-flex items-center gap-1.5 text-xs font-bold px-3.5 rounded-xl bg-white border border-[#E2E8F0] text-[#0B1929] hover:bg-[#F0F4FA] cursor-pointer transition-colors whitespace-nowrap ${uploadingVideo ? 'opacity-50 pointer-events-none' : ''}`}>
                       <Upload size={13} />
                       <span>{uploadingVideo ? "Subiendo..." : "Reemplazar video"}</span>
                       <input
@@ -1704,20 +1704,33 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                         className="hidden"
                       />
                     </label>
-                    <button
-                      type="button"
-                      onClick={handleRemoveVideo}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 transition-colors cursor-pointer"
-                    >
-                      <Trash2 size={13} />
-                      <span>Quitar video</span>
-                    </button>
+                    <ActionMenu
+                      title="Video Showcase"
+                      size="sm"
+                      variant="subtle"
+                      buttonLabel="Opciones del video"
+                      items={[
+                        {
+                          id: "open_video",
+                          label: "Abrir video en nueva pestaña",
+                          icon: <ExternalLink size={14} />,
+                          onClick: () => window.open(config.app_video_url, "_blank", "noopener,noreferrer"),
+                        },
+                        {
+                          id: "remove_video",
+                          label: "Quitar video",
+                          icon: <Trash2 size={14} />,
+                          danger: true,
+                          onClick: handleRemoveVideo,
+                        },
+                      ]}
+                    />
                   </div>
                 </div>
               </div>
             ) : (
-              <div className="space-y-3">
-                <div className="text-center py-7 bg-[#F7F9FC] rounded-2xl border border-dashed border-[#E2E8F0]">
+              <div className="flex-1 flex flex-col justify-between gap-3">
+                <div className="flex-1 flex flex-col items-center justify-center text-center py-7 px-4 bg-[#F8FAFC] rounded-2xl border border-dashed border-[#E2E8F0]">
                   <Video className="w-10 h-10 text-[#CBD5E1] mx-auto mb-2" />
                   <p className="text-xs font-bold text-[#0B1929]">Aún no has subido un video para el smartphone</p>
                   <p className="text-[11px] text-[#6B7A8D] max-w-sm mx-auto mt-1">
@@ -1725,19 +1738,19 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                   </p>
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-center gap-2 pt-1">
+                <div className="flex flex-col sm:flex-row items-center gap-2">
                   <input
                     type="url"
                     value={videoUrlDraft}
                     onChange={e => setVideoUrlDraft(e.target.value)}
                     placeholder="O pega directamente una URL de video (https://.../video.mp4)"
-                    className="flex-1 w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-xs outline-none"
+                    className="flex-1 w-full h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-xs outline-none"
                   />
                   <button
                     type="button"
                     onClick={handleLinkVideoUrl}
                     disabled={savingConfig}
-                    className="w-full sm:w-auto px-4 py-2.5 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 text-[#0B1929] rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                    className="w-full sm:w-auto h-[40px] px-4 bg-[#F8FAFC] hover:bg-[#F0F4FA] border border-[#E2E8F0] disabled:opacity-50 text-[#0B1929] rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     Vincular URL
                   </button>
@@ -1749,27 +1762,91 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
           {/* Tarjeta 5: Capturas de la App (Showcase para el Landing) */}
           <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs flex flex-col">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-[#F0F4FA] mb-5">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                   <Smartphone size={18} />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 className="text-base font-bold text-[#0B1929]">Capturas de la App (Showcase)</h3>
                   <p className="text-xs text-[#6B7A8D] mt-0.5">
-                    Sube capturas de pantalla de la app para mostrarlas dentro del teléfono interactivo en el Hero del Landing.
+                    Sube capturas de pantalla para mostrarlas dentro del teléfono interactivo en el Hero.
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 bg-[#F8FAFC] px-3.5 py-2 rounded-2xl border border-[#E2E8F0] shrink-0 self-start sm:self-auto">
+                <span className={`w-2 h-2 rounded-full ${(config.app_screenshots || []).length > 0 ? 'bg-emerald-500' : 'bg-gray-300'}`} />
+                <span className="text-xs font-bold text-[#0B1929] flux-num whitespace-nowrap">
+                  {(config.app_screenshots || []).length} {(config.app_screenshots || []).length === 1 ? "captura" : "capturas"}
+                </span>
+              </div>
+            </div>
+
+            {config.app_video_url && (
+              <div className="mb-4 flex items-start gap-2.5 bg-[#F0F4FA] border border-[#E2E8F0] text-[#0B1929] px-3.5 py-2.5 rounded-xl text-xs">
+                <Video size={15} className="text-[var(--brand-primary)] shrink-0 mt-0.5" />
+                <span>
+                  Hay un <strong>video activo</strong> en el showcase del Landing. Mientras esté vinculado, el Hero mostrará el video con prioridad sobre estas capturas.
+                </span>
+              </div>
+            )}
+
+            <div className="flex-1 flex flex-col justify-between gap-3">
+              {/* Lista de capturas subidas */}
+              {(!config.app_screenshots || config.app_screenshots.length === 0) ? (
+                <div className="flex-1 flex flex-col items-center justify-center text-center py-7 px-4 bg-[#F8FAFC] rounded-2xl border border-dashed border-[#E2E8F0]">
+                  <Smartphone className="w-10 h-10 text-[#CBD5E1] mx-auto mb-2" />
+                  <p className="text-xs font-bold text-[#0B1929]">Aún no has subido capturas reales</p>
+                  <p className="text-[11px] text-[#6B7A8D] max-w-sm mx-auto mt-1">
+                    Mientras no subas capturas, la landing mostrará automáticamente la previsualización interactiva simulada en CSS (con temporizador y macros).
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {config.app_screenshots.map((s, idx) => (
+                    <div key={s.id || idx} className="bg-[#F8FAFC] rounded-2xl p-2 border border-[#E2E8F0] flex flex-col">
+                      <div className="aspect-[9/16] bg-black rounded-xl overflow-hidden mb-2">
+                        <img src={s.url} alt={s.title || "Captura"} className="w-full h-full object-cover" />
+                      </div>
+                      <div className="flex items-center justify-between gap-1 px-0.5">
+                        <span className="text-[11px] font-bold text-[#0B1929] truncate">{s.title || `Captura ${idx + 1}`}</span>
+                        <ActionMenu
+                          title={s.title || `Captura ${idx + 1}`}
+                          size="sm"
+                          variant="subtle"
+                          buttonLabel="Opciones de captura"
+                          items={[
+                            {
+                              id: "open_screen",
+                              label: "Ver imagen completa",
+                              icon: <ExternalLink size={14} />,
+                              onClick: () => window.open(s.url, "_blank", "noopener,noreferrer"),
+                            },
+                            {
+                              id: "del_screen",
+                              label: "Eliminar captura",
+                              icon: <Trash2 size={14} />,
+                              danger: true,
+                              onClick: () => handleRemoveScreenshot(s),
+                            },
+                          ]}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Barra inferior alineada con la tarjeta de Video */}
+              <div className="flex flex-col sm:flex-row items-center gap-2">
                 <input
                   type="text"
                   value={newScreenTitle}
                   onChange={e => setNewScreenTitle(e.target.value)}
-                  placeholder="Título opcional (ej. Dieta)"
-                  className="bg-[#F0F4FA] border border-[#E2E8F0] focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-3 py-2 text-xs font-medium outline-none w-full sm:w-44"
+                  placeholder="Título opcional (ej. Dieta, Rutina)"
+                  className="flex-1 w-full h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-xs font-medium outline-none"
                 />
-                <label className={`flex items-center justify-center gap-2 bg-[var(--brand-primary)] text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition-opacity cursor-pointer shrink-0 ${uploadingScreen ? 'opacity-50 pointer-events-none' : ''}`}>
+                <label className={`w-full sm:w-auto h-[40px] inline-flex items-center justify-center gap-2 bg-[var(--brand-primary)] text-white px-4 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap shrink-0 ${uploadingScreen ? 'opacity-50 pointer-events-none' : ''}`}>
                   <Upload size={14} />
                   <span>{uploadingScreen ? "Subiendo..." : "Subir Captura"}</span>
                   <input
@@ -1781,45 +1858,6 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                 </label>
               </div>
             </div>
-
-            {config.app_video_url && (
-              <div className="mb-4 flex items-start gap-2.5 bg-sky-50 border border-sky-200 text-sky-900 px-3.5 py-2.5 rounded-xl text-xs">
-                <Video size={15} className="text-sky-600 shrink-0 mt-0.5" />
-                <span>
-                  Hay un <strong>video activo</strong> en el showcase del Landing. Mientras el video esté vinculado, el Hero mostrará el video con prioridad sobre estas capturas.
-                </span>
-              </div>
-            )}
-
-            {/* Lista de capturas subidas */}
-            {(!config.app_screenshots || config.app_screenshots.length === 0) ? (
-              <div className="text-center py-8 bg-[#F7F9FC] rounded-2xl border border-dashed border-[#E2E8F0]">
-                <Smartphone className="w-10 h-10 text-[#CBD5E1] mx-auto mb-2" />
-                <p className="text-xs font-bold text-[#0B1929]">Aún no has subido capturas reales</p>
-                <p className="text-[11px] text-[#6B7A8D] max-w-sm mx-auto mt-1">
-                  Mientras no subas capturas, la landing mostrará automáticamente la previsualización interactiva simulada en CSS (con temporizador y macros).
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-                {config.app_screenshots.map((s, idx) => (
-                  <div key={s.id || idx} className="bg-[#F0F4FA] rounded-2xl p-2.5 border border-[#E2E8F0] relative group flex flex-col">
-                    <div className="aspect-[9/16] bg-black rounded-xl overflow-hidden mb-2 relative">
-                      <img src={s.url} alt={s.title || "Captura"} className="w-full h-full object-cover" />
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveScreenshot(s)}
-                        className="absolute top-2 right-2 bg-red-600 text-white p-1.5 rounded-lg opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity shadow-md cursor-pointer"
-                        title="Eliminar captura"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                    <span className="text-[11px] font-bold text-[#0B1929] truncate">{s.title || `Captura ${idx + 1}`}</span>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
           </div>
 
