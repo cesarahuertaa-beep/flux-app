@@ -21,6 +21,7 @@ import {
   normalizeExternalUrl,
   normalizeWhatsAppDigits,
   formatPhoneDisplay,
+  formatWhatsAppUrl,
 } from "../../lib/landingConfig";
 
 const safeFileExt = (file, fallback = "jpg") => {
@@ -1136,45 +1137,60 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
               </label>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {(config.whatsapp_ventas_numeros || []).map((adv, idx) => (
+                {(config.whatsapp_ventas_numeros || []).map((adv, idx) => {
+                  const previewMsg = (config.whatsapp_mensaje || "¡Hola FLUX! Me interesa adquirir [producto] por $[precio].")
+                    .replace(/\[producto\]/gi, "Proteína Whey")
+                    .replace(/\[precio\]/gi, "899");
+                  const testUrl = formatWhatsAppUrl(adv.numero, previewMsg);
+                  return (
                   <div key={adv.id || idx} className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-2.5 min-w-0 ${
-                    adv.activo ? 'bg-[#F7FDF9] border-emerald-200 shadow-2xs' : 'bg-gray-50 border-gray-200 opacity-60'
+                    adv.activo ? 'bg-[#F8FAFC] border-[#E2E8F0]' : 'bg-gray-50 border-[#E2E8F0] opacity-60'
                   }`}>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className={`w-2 h-2 rounded-full shrink-0 ${adv.activo ? 'bg-emerald-500' : 'bg-gray-400'}`} />
                         <p className="text-xs font-bold text-[#0B1929] truncate">{adv.nombre || `Asesor ${idx + 1}`}</p>
+                        {!adv.activo && (
+                          <span className="text-[10px] font-semibold text-[#6B7A8D] shrink-0">· Pausado</span>
+                        )}
                       </div>
-                      <p className="text-xs font-mono flux-num font-bold text-emerald-700 mt-0.5 truncate">{formatPhoneDisplay(adv.numero)}</p>
+                      <p className="text-xs font-mono flux-num font-bold text-[#0B1929] mt-0.5 truncate">{formatPhoneDisplay(adv.numero)}</p>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        disabled={savingConfig}
-                        onClick={() => handleToggleAdvisor(adv.id)}
-                        className={`text-[11px] font-bold px-2 py-1 rounded-lg border cursor-pointer disabled:opacity-50 ${
-                          adv.activo
-                            ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                            : 'bg-gray-200 text-gray-700 border-gray-300'
-                        }`}
-                        title={adv.activo ? "Pausar este asesor" : "Activar este asesor"}
-                      >
-                        {adv.activo ? "Activo" : "Pausado"}
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={savingConfig}
-                        onClick={() => handleRemoveAdvisor(adv.id)}
-                        className="text-red-500 hover:text-red-700 p-1 rounded-lg hover:bg-red-50 cursor-pointer disabled:opacity-50"
-                        title="Eliminar número"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
+                    <ActionMenu
+                      title={adv.nombre || `Asesor ${idx + 1}`}
+                      size="sm"
+                      variant="subtle"
+                      buttonLabel="Opciones de línea WhatsApp"
+                      items={[
+                        {
+                          id: "test_wa",
+                          label: "Probar WhatsApp",
+                          subtitle: "Abrir chat de prueba",
+                          icon: <ExternalLink size={14} />,
+                          onClick: () => { if (testUrl !== "#") window.open(testUrl, "_blank", "noopener,noreferrer"); },
+                        },
+                        {
+                          id: "toggle_wa",
+                          label: adv.activo ? "Pausar línea" : "Activar línea",
+                          subtitle: adv.activo ? "Dejará de recibir leads" : "Volverá a rotar pedidos",
+                          icon: <CheckCircle2 size={14} />,
+                          disabled: savingConfig,
+                          onClick: () => handleToggleAdvisor(adv.id),
+                        },
+                        {
+                          id: "del_wa",
+                          label: "Eliminar número",
+                          icon: <Trash2 size={14} />,
+                          danger: true,
+                          disabled: savingConfig,
+                          onClick: () => handleRemoveAdvisor(adv.id),
+                        },
+                      ]}
+                    />
                   </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Formulario para Agregar Nuevo Asesor */}
@@ -1186,26 +1202,31 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                     value={newAdvisorName}
                     onChange={e => setNewAdvisorName(e.target.value)}
                     placeholder="Ej: Ventas Sucursal 2"
-                    className="w-full bg-white border border-[#E2E8F0] focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-3 py-2 text-xs font-medium outline-none"
+                    className="w-full h-[40px] bg-white border border-[#E2E8F0] focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-3 text-xs font-medium outline-none"
                   />
                 </div>
-                <div className="w-full sm:w-48">
+                <div className="w-full sm:w-52">
                   <label className="block text-[11px] font-bold text-[#6B7A8D] uppercase mb-1">Teléfono (10 dígitos)</label>
                   <div className="relative">
-                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#9BA5B0]">+52</span>
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-[#9BA5B0]">+52</span>
                     <input
                       type="text"
+                      inputMode="numeric"
                       value={newAdvisorPhone}
-                      onChange={e => setNewAdvisorPhone(e.target.value)}
+                      onChange={e => {
+                        const digits = normalizeWhatsAppDigits(e.target.value);
+                        const cleaned = digits.length > 10 && digits.startsWith("52") ? digits.slice(2, 12) : digits.slice(0, 10);
+                        setNewAdvisorPhone(cleaned);
+                      }}
                       placeholder="7751234567"
-                      className="w-full bg-white border border-[#E2E8F0] focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl pl-10 pr-3 py-2 text-xs font-mono font-bold outline-none"
+                      className="w-full h-[40px] bg-white border border-[#E2E8F0] focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl pl-11 pr-3 text-xs font-mono flux-num font-bold outline-none"
                     />
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={handleAddAdvisor}
-                  className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
+                  className="w-full sm:w-auto h-[40px] bg-[var(--brand-primary)] hover:opacity-90 text-white px-4 rounded-xl text-xs font-bold transition-opacity shrink-0 cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
                 >
                   <Plus size={14} /> Agregar Número
                 </button>
@@ -1221,11 +1242,36 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                   value={config.whatsapp_mensaje || ""}
                   onChange={e => setConfig(prev => ({ ...prev, whatsapp_mensaje: e.target.value }))}
                   placeholder="¡Hola FLUX! Me interesa adquirir [producto] por $[precio]."
-                  className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none font-medium"
+                  className="w-full h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-sm outline-none font-medium"
                 />
-                <p className="text-[11px] text-[#9BA5B0] mt-1.5">
-                  Usa <code className="text-emerald-700 bg-emerald-50 px-1 py-0.5 rounded font-mono">[producto]</code> y <code className="text-emerald-700 bg-emerald-50 px-1 py-0.5 rounded font-mono">[precio]</code> para que se completen automáticamente al hacer clic.
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+                  <div className="flex items-center gap-1.5 text-[11px] text-[#6B7A8D]">
+                    <span>Insertar variable:</span>
+                    {["[producto]", "[precio]"].map((token) => (
+                      <button
+                        key={token}
+                        type="button"
+                        onClick={() =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            whatsapp_mensaje: `${(prev.whatsapp_mensaje || "").trimEnd()}${prev.whatsapp_mensaje ? " " : ""}${token}`,
+                          }))
+                        }
+                        className="px-2 py-0.5 rounded-md bg-[#F0F4FA] hover:bg-[var(--brand-primary)]/15 text-[var(--brand-primary)] font-mono text-[11px] font-bold transition-colors cursor-pointer"
+                      >
+                        {token}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-[#6B7A8D] truncate">
+                    Vista previa:{" "}
+                    <span className="italic text-[#0B1929]">
+                      "{(config.whatsapp_mensaje || "¡Hola FLUX! Me interesa adquirir [producto] por $[precio].")
+                        .replace(/\[producto\]/gi, "Proteína Whey")
+                        .replace(/\[precio\]/gi, "899")}"
+                    </span>
+                  </p>
+                </div>
               </div>
             </div>
           </div>
