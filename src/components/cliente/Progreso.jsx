@@ -835,7 +835,7 @@ export default function Progreso({
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#F7F9FC] min-h-full">
+    <div className="flex-1 flex flex-col bg-white md:bg-[#F7F9FC] min-h-full">
       {/* HEADER BLANCO UNIFICADO MINIMAL-EDITORIAL (Regla 1 + ⋮) */}
       <div className="px-4 md:px-8 pt-3 pb-1.5 md:pt-7 md:pb-5 bg-white md:border-b md:border-[#E2E8F0]">
         <div className="max-w-5xl mx-auto">
@@ -1644,7 +1644,7 @@ export default function Progreso({
 
         {/* ── PESTAÑA GALERÍA ── */}
         {view === 'galeria' && (
-          <div className="space-y-3 md:space-y-5 pt-2 md:pt-0">
+          <div className="space-y-3 md:space-y-5 pt-0">
             <input
               type="file"
               multiple
