@@ -47,7 +47,8 @@ AS $$
                 FROM public.profiles st
                 WHERE st.id = (SELECT auth.uid())
                   AND st.role IN ('staff', 'administrativo')
-                  AND (st.owner_id = c.nutriologo_id OR st.owner_id IS NULL)
+                  AND COALESCE(st.activo, true) = true
+                  AND (st.nutriologo_id = c.nutriologo_id OR st.nutriologo_id IS NULL)
               )
           END
         )
