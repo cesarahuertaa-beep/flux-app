@@ -6,7 +6,8 @@ import {
   Minus, Lock, Camera, Image as ImageIcon, UploadCloud, Trash2, X,
   ChevronDown, ChevronLeft, ChevronRight, Layers, Sparkles, Filter,
   Stethoscope, Download, ArrowLeftRight, Check, Eye, Calendar,
-  FileText, ArrowUp, ArrowDown, Flame, Target, Zap, CheckCircle2, HelpCircle, Award
+  FileText, ArrowUp, ArrowDown, Flame, Target, Zap, CheckCircle2, HelpCircle, Award,
+  Utensils, Moon, AlertCircle
 } from "lucide-react";
 import { parseFotos, compressImageIfNeeded, getCurrentCycleWeekInfo } from "../../utils/helpers";
 import { useBrand } from "../BrandContext";
@@ -1387,29 +1388,48 @@ export default function Progreso({
                                           </div>
                                         </div>
 
-                                        {/* Check-in de Sensaciones */}
+                                        {/* Check-in de Sensaciones (las 5 métricas completas) */}
                                         {Boolean(
                                           ev.checkin_energia ||
                                             ev.checkin_saciedad ||
+                                            ev.checkin_digestion ||
+                                            ev.checkin_descanso ||
+                                            ev.nivel_estres ||
                                             ev.checkin_observaciones
                                         ) && (
-                                          <div className="text-[11px] text-[#6B7A8D] pt-1 space-y-1">
-                                            <div className="flex items-center justify-between gap-2 flex-wrap">
-                                              <span className="font-semibold text-[#0B1929]">Check-in</span>
-                                              <span className="flex items-center gap-2.5 flex-wrap font-mono flux-num text-[#0B1929]">
-                                                {ev.checkin_energia && (
-                                                  <span className="inline-flex items-center gap-1">
-                                                    <Zap className="w-3 h-3 text-amber-500" />
-                                                    <span>Energía {ev.checkin_energia}/5</span>
-                                                  </span>
-                                                )}
-                                                {ev.checkin_saciedad && (
-                                                  <span className="inline-flex items-center gap-1">
-                                                    <Flame className="w-3 h-3 text-emerald-600" />
-                                                    <span>Saciedad {ev.checkin_saciedad}/5</span>
-                                                  </span>
-                                                )}
-                                              </span>
+                                          <div className="text-[11px] text-[#6B7A8D] pt-1 space-y-1.5">
+                                            <div className="font-semibold text-[#0B1929]">Check-in</div>
+                                            <div className="flex items-center gap-1.5 flex-wrap font-mono flux-num text-[#0B1929]">
+                                              {ev.checkin_energia && (
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F7F9FC] font-semibold">
+                                                  <Zap className="w-3 h-3 text-amber-500" />
+                                                  <span>Energía {ev.checkin_energia}/5</span>
+                                                </span>
+                                              )}
+                                              {ev.checkin_saciedad && (
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F7F9FC] font-semibold">
+                                                  <Utensils className="w-3 h-3 text-emerald-600" />
+                                                  <span>Saciedad {ev.checkin_saciedad}/5</span>
+                                                </span>
+                                              )}
+                                              {ev.checkin_digestion && (
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F7F9FC] font-semibold">
+                                                  <Stethoscope className="w-3 h-3 text-purple-600" />
+                                                  <span>Digestión {ev.checkin_digestion}/5</span>
+                                                </span>
+                                              )}
+                                              {ev.checkin_descanso && (
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F7F9FC] font-semibold">
+                                                  <Moon className="w-3 h-3 text-indigo-500" />
+                                                  <span>Sueño {ev.checkin_descanso}/5</span>
+                                                </span>
+                                              )}
+                                              {ev.nivel_estres && (
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F7F9FC] font-semibold">
+                                                  <AlertCircle className="w-3 h-3 text-[var(--brand-primary)]" />
+                                                  <span>Estrés {ev.nivel_estres}/5</span>
+                                                </span>
+                                              )}
                                             </div>
                                             {ev.checkin_observaciones && (
                                               <p className="line-clamp-2 italic text-[#475569]">
