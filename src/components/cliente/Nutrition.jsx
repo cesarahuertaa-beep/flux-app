@@ -437,7 +437,7 @@ export default function Nutrition({
   return (
     <div className="flex-1 flex flex-col bg-[#F7F9FC]">
       {/* ── Header unificado Minimal-Editorial (Regla 1 + ⋮ + macros tabulares) ── */}
-      <div className="px-4 sm:px-6 md:px-8 py-3.5 md:pt-7 md:pb-5 bg-white flux-hairline-b shrink-0">
+      <div className="px-4 sm:px-6 md:px-8 pt-3 pb-1.5 md:pt-7 md:pb-5 bg-white md:border-b md:border-[#E2E8F0] shrink-0">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-3 md:gap-4">
           <div className="min-w-0 flex-1">
             <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1 whitespace-nowrap">
@@ -553,7 +553,7 @@ export default function Nutrition({
         </div>
 
         <div className="md:px-8">
-          <div className="bg-white md:bg-transparent flux-hairline-t flux-hairline-b md:border-t-0 md:border-b-0">
+          <div className="bg-white md:bg-transparent flux-hairline-b md:border-b-0">
             <div className="px-4 md:px-0 pt-3.5 pb-3 space-y-2.5 flux-hairline-b md:border-b-0">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase">

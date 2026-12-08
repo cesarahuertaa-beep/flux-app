@@ -929,7 +929,7 @@ export default function Training({
         </div>
       )}
       {/* ── Header ── */}
-      <div className="px-4 md:px-8 py-3.5 md:pt-7 md:pb-5 bg-white flux-hairline-b shrink-0">
+      <div className="px-4 md:px-8 pt-3 pb-1.5 md:pt-7 md:pb-5 bg-white md:border-b md:border-[#E2E8F0] shrink-0">
         <div className="max-w-6xl mx-auto flex items-start justify-between gap-4">
           <div>
             <p className="hidden md:block text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase mb-1">
@@ -1830,7 +1830,7 @@ export default function Training({
 
                 const mobileAccordions = (
                   <div className="lg:hidden">
-                    <div className="bg-white md:bg-transparent flux-hairline-t flux-hairline-b md:border-t-0 md:border-b-0">
+                    <div className="bg-white md:bg-transparent flux-hairline-b md:border-b-0">
                       <div className="px-4 md:px-0 pt-3.5 pb-3 flex items-center justify-between gap-2 flux-hairline-b md:border-b-0">
                         <p className="text-[10px] font-mono tracking-widest text-[#6B7A8D] uppercase truncate">
                           {mobileRoutineTitle}

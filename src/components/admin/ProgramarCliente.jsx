@@ -5479,7 +5479,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         </div>
       ) : (
         /* ── CABECERA BLANCA UNIFICADA PARA MI PLAN Y PACIENTE (ESTÁNDAR FLUX 42px) ── */
-        <div className="px-4 md:px-8 pt-2.5 pb-2.5 md:pt-6 md:pb-5 bg-white border-b-0 md:border-b border-[#E2E8F0] space-y-2 md:space-y-3.5">
+        <div className="px-4 md:px-8 pt-2.5 pb-1.5 md:pt-6 md:pb-5 bg-white border-b-0 md:border-b border-[#E2E8F0] space-y-2 md:space-y-3.5">
           {/* Fila 1: Identidad (Mi Plan o Paciente) + Acciones (Histórico en Paciente / Expediente) */}
           <div className={`flex ${isMiPlan ? "flex-row items-center" : "flex-col md:flex-row md:items-center"} justify-between gap-2 md:gap-4`}>
             <div className="flex items-center justify-between gap-2.5 min-w-0 flex-1">

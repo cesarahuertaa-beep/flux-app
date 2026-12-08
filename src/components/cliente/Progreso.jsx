@@ -837,7 +837,7 @@ export default function Progreso({
   return (
     <div className="flex-1 flex flex-col bg-[#F7F9FC] min-h-full">
       {/* HEADER BLANCO UNIFICADO MINIMAL-EDITORIAL (Regla 1 + ⋮) */}
-      <div className="px-4 md:px-8 pt-3.5 pb-3 md:pt-7 md:pb-5 bg-white flux-hairline-b">
+      <div className="px-4 md:px-8 pt-3 pb-1.5 md:pt-7 md:pb-5 bg-white md:border-b md:border-[#E2E8F0]">
         <div className="max-w-5xl mx-auto">
           {/* Fila 1: Título + 1 CTA Principal + Menú ⋮ contextual */}
           <div className="flex items-center sm:items-end justify-between gap-3">
@@ -1485,32 +1485,44 @@ export default function Progreso({
               </div>
             )}
 
-            <div className={`bg-white rounded-none md:rounded-3xl px-4 py-5 md:p-8 shadow-none md:shadow-sm border-t md:border border-[#E2E8F0] overflow-hidden relative ${isEstandar ? 'pointer-events-none select-none opacity-40 blur-sm' : ''}`}>
+            <div className={`bg-white rounded-none md:rounded-3xl px-4 pt-2.5 pb-5 md:p-8 shadow-none md:shadow-sm border-t-0 md:border border-[#E2E8F0] overflow-hidden relative ${isEstandar ? 'pointer-events-none select-none opacity-40 blur-sm' : ''}`}>
               {/* Resumen superior compacto */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 md:mb-7 pb-4 border-b border-[#F0F4FA] relative z-10">
-                <div>
-                  <h2 className="text-base md:text-lg font-bold text-[#0B1929]">Desarrollo Muscular</h2>
-                  <p className="text-xs md:text-sm text-[#6B7A8D] mt-0.5">
-                    Progreso de fuerza y consistencia según tu historial de entrenamiento.
-                  </p>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 mb-3 md:mb-7 pb-0 md:pb-4 md:border-b md:border-[#F0F4FA] relative z-10">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base md:text-lg font-bold text-[#0B1929]">Desarrollo Muscular</h2>
+                    <p className="hidden md:block text-sm text-[#6B7A8D] mt-0.5">
+                      Progreso de fuerza y consistencia según tu historial de entrenamiento.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowXpHelp(prev => !prev)}
+                    aria-label="¿Cómo ganar XP?"
+                    title="¿Cómo ganar XP?"
+                    className={`sm:hidden w-8 h-8 rounded-xl border transition-all cursor-pointer inline-flex items-center justify-center shrink-0 ${
+                      showXpHelp
+                        ? "bg-[var(--brand-primary-light)] border-[var(--brand-primary)]/30 text-[var(--brand-primary)]"
+                        : "bg-[#F8FAFC] border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929]"
+                    }`}
+                  >
+                    <HelpCircle className="w-4 h-4" />
+                  </button>
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
                   {muscleSummary.totalCount > 0 && (
-                    <div className="inline-flex items-center gap-2 bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-1.5 rounded-xl">
-                      <Award className="w-4 h-4 shrink-0" style={{ color: muscleSummary.rank.color }} />
-                      <div className="leading-tight">
-                        <span className="text-[10px] font-bold text-[#6B7A8D] uppercase block">Nivel promedio</span>
-                        <span className="text-xs font-bold" style={{ color: muscleSummary.rank.color }}>
-                          {muscleSummary.rank.name} · {muscleSummary.avgXp} XP
-                        </span>
-                      </div>
+                    <div className="inline-flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] px-2.5 py-1.5 rounded-xl">
+                      <Award className="w-3.5 h-3.5 shrink-0" style={{ color: muscleSummary.rank.color }} />
+                      <span className="text-xs font-bold font-mono flux-num" style={{ color: muscleSummary.rank.color }}>
+                        {muscleSummary.rank.name} · {muscleSummary.avgXp} XP
+                      </span>
                     </div>
                   )}
 
                   {muscleSummary.totalCount > 0 && (
-                    <div className="inline-flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-1.5 rounded-xl text-xs font-bold text-[#0B1929]">
-                      <span>{muscleSummary.activeCount}/{muscleSummary.totalCount}</span>
+                    <div className="inline-flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#0B1929]">
+                      <span className="font-mono flux-num">{muscleSummary.activeCount}/{muscleSummary.totalCount}</span>
                       <span className="text-[11px] font-normal text-[#6B7A8D]">activos</span>
                     </div>
                   )}
@@ -1518,9 +1530,9 @@ export default function Progreso({
                   <button
                     type="button"
                     onClick={() => setShowXpHelp(prev => !prev)}
-                    className={`h-[34px] px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                    className={`hidden sm:inline-flex h-[34px] px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer items-center gap-1.5 ${
                       showXpHelp
-                        ? "bg-blue-50 border-blue-200 text-[var(--brand-primary)]"
+                        ? "bg-[var(--brand-primary-light)] border-[var(--brand-primary)]/30 text-[var(--brand-primary)]"
                         : "bg-white border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929]"
                     }`}
                   >
