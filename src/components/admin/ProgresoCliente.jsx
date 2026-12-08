@@ -4639,9 +4639,9 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             {/* Main Responsive Grid Container */}
             <div className="max-w-7xl w-full mx-auto px-0 py-0 pb-32 md:p-8 lg:py-6 lg:pb-6 lg:flex-1 lg:min-h-0 lg:overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-0 md:gap-6">
               {/* Left Column: Protocol & Anthropometric Fields (scroll independiente en escritorio) */}
-              <div className="lg:col-span-8 flex flex-col gap-0 md:gap-5 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2 lg:pb-6">
+              <div className="lg:col-span-8 space-y-0 md:space-y-5 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2 lg:pb-6">
                 {/* Paso 1: Check-in de Seguimiento */}
-                <div className={`${wizardStep === 1 ? "block" : "hidden lg:block"} bg-white rounded-none md:rounded-2xl border-b border-[#E2E8F0] md:border p-4 sm:p-6 shadow-none md:shadow-xs relative overflow-hidden space-y-4 sm:space-y-5`}>
+                <div className={`${wizardStep === 1 ? "block" : "hidden lg:block"} shrink-0 bg-white rounded-none md:rounded-2xl border-b border-[#E2E8F0] md:border p-4 sm:p-6 shadow-none md:shadow-xs relative overflow-hidden space-y-4 sm:space-y-5`}>
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
                     <div className="flex items-start sm:items-center gap-3 min-w-0">
                       <div className="hidden sm:flex w-10 h-10 rounded-xl bg-blue-50 text-[var(--brand-primary)] items-center justify-center shrink-0">
@@ -6130,7 +6130,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
               </div>
 
               {/* Right Column: Live Clinical Summary & AI Macro Prescription (scroll independiente en escritorio) */}
-              <div className={`${wizardStep === 5 ? "flex" : "hidden lg:flex"} lg:col-span-4 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pl-1 lg:pb-6 flex-col gap-0 md:gap-4`}>
+              <div className={`${wizardStep === 5 ? "block" : "hidden lg:block"} lg:col-span-4 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pl-1 lg:pb-6 space-y-0 md:space-y-4`}>
                 <div className="bg-white rounded-none md:rounded-2xl border-b border-[#CBD5E1] md:border md:border-[#E2E8F0] p-4 sm:p-5 shadow-none md:shadow-sm">
                   <div className="flex items-center gap-2 mb-3 pb-0 md:pb-2.5 border-b-0 md:border-b md:border-[#F0F4FA]">
                     <Activity className="w-4 h-4 text-[var(--brand-primary)]" />
