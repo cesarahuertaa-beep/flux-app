@@ -189,7 +189,12 @@ function HeroPhoneMockup({ config }) {
   const [videoAspect, setVideoAspect] = useState(null);
 
   const hasScreenshots = screenshots.length > 0;
+  const safeScreenIdx = Math.min(selectedScreenIdx, Math.max(0, screenshots.length - 1));
   const videoUrl = config?.app_video_url;
+
+  useEffect(() => {
+    setVideoAspect(null);
+  }, [videoUrl]);
 
   const handleLoadedMetadata = (e) => {
     const { videoWidth, videoHeight } = e.target;
@@ -244,8 +249,8 @@ function HeroPhoneMockup({ config }) {
             <div className="w-full h-full flex flex-col">
               <div className="flex-1 relative overflow-hidden bg-black">
                 <img
-                  src={screenshots[selectedScreenIdx]?.url}
-                  alt={screenshots[selectedScreenIdx]?.title || "App Screen"}
+                  src={screenshots[safeScreenIdx]?.url}
+                  alt={screenshots[safeScreenIdx]?.title || "App Screen"}
                   className="w-full h-full object-cover animate-in fade-in duration-300"
                 />
               </div>
@@ -257,14 +262,14 @@ function HeroPhoneMockup({ config }) {
                       key={s.id || idx}
                       onClick={() => setSelectedScreenIdx(idx)}
                       className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                        selectedScreenIdx === idx ? 'w-6 bg-[var(--brand-primary)]' : 'w-2 bg-gray-300'
+                        safeScreenIdx === idx ? 'w-6 bg-[var(--brand-primary)]' : 'w-2 bg-gray-300'
                       }`}
                       title={s.title || `Captura ${idx + 1}`}
                     />
                   ))}
                 </div>
                 <p className="text-[10px] font-bold text-center text-[#6B7A8D] mt-1 truncate">
-                  {screenshots[selectedScreenIdx]?.title || "Previsualización Oficial"}
+                  {screenshots[safeScreenIdx]?.title || "Previsualización Oficial"}
                 </p>
               </div>
             </div>
@@ -653,6 +658,11 @@ function ApparelSection({ apparel, config }) {
                       onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/flux_logo.jpeg'; }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
+                    {a.tag && (
+                      <span className={`absolute top-3 left-3 text-[10px] font-bold px-2.5 py-1 rounded-lg ${a.badge || 'bg-gray-100 text-[#0B1929]'}`}>
+                        {a.tag}
+                      </span>
+                    )}
                   </div>
 
                   <div className="p-5 flex flex-col flex-1">
@@ -670,7 +680,9 @@ function ApparelSection({ apparel, config }) {
                     )}
 
                     <div className="flex items-center justify-between mt-auto pt-3 border-t border-[#F0F4FA]">
-                      <span className="text-lg font-bold text-[#0B1929]">${a.price}</span>
+                      <span className="text-lg font-bold text-[#0B1929]">
+                        ${a.price || 0} <span className="text-[11px] font-normal text-[#6B7A8D]">MXN</span>
+                      </span>
                       <a
                         href={url}
                         target="_blank"
@@ -838,7 +850,7 @@ function NutritionistsSection({ nutritionists }) {
 function Downloads({ config }) {
   const playStoreHref = normalizeExternalUrl(config?.playstore_url);
   const isPlayStoreActive = Boolean(config?.playstore_activo && playStoreHref);
-  const qrTarget = config?.qr_destino_url || (typeof window !== "undefined" ? `${window.location.origin}/app` : "https://www.flux-sport.com/app");
+  const qrTarget = normalizeExternalUrl(config?.qr_destino_url) || (typeof window !== "undefined" ? `${window.location.origin}/app` : "https://www.flux-sport.com/app");
   const qrSrc = config?.qr_imagen_url || `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrTarget)}`;
 
   return (

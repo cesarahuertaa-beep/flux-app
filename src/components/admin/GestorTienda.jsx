@@ -79,6 +79,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
   const [savingConfig, setSavingConfig] = useState(false);
   const [uploadingScreen, setUploadingScreen] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [videoUrlDraft, setVideoUrlDraft] = useState("");
   const [newScreenTitle, setNewScreenTitle] = useState("");
   const [newAdvisorName, setNewAdvisorName] = useState("");
   const [newAdvisorPhone, setNewAdvisorPhone] = useState("");
@@ -513,16 +514,23 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
   };
 
   const handleLinkVideoUrl = async () => {
-    const raw = String(config.app_video_url || "").trim();
+    const raw = String(videoUrlDraft || "").trim();
+    if (!raw) {
+      setMsg("Pega una URL de video válida (por ejemplo https://.../video.mp4).");
+      return;
+    }
     const cleanUrl = normalizeExternalUrl(raw);
-    if (raw && !cleanUrl) {
+    if (!cleanUrl) {
       setMsg("Ingresa una URL de video válida (por ejemplo https://.../video.mp4).");
       return;
     }
-    await persistConfigPatch(
+    const ok = await persistConfigPatch(
       { app_video_url: cleanUrl },
-      cleanUrl ? "✓ URL del video vinculada correctamente" : "URL de video eliminada"
+      "✓ URL del video vinculada correctamente"
     );
+    if (ok) {
+      setVideoUrlDraft("");
+    }
   };
 
   const handleRemoveVideo = () => {
@@ -1525,8 +1533,8 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                 <div className="flex flex-col sm:flex-row items-center gap-2 pt-1">
                   <input
                     type="url"
-                    value={config.app_video_url || ""}
-                    onChange={e => setConfig(prev => ({ ...prev, app_video_url: e.target.value }))}
+                    value={videoUrlDraft}
+                    onChange={e => setVideoUrlDraft(e.target.value)}
                     placeholder="O pega directamente una URL de video (https://.../video.mp4)"
                     className="flex-1 w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-xs outline-none"
                   />
