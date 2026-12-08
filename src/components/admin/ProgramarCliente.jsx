@@ -5475,8 +5475,8 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
       ) : (
         /* ── CABECERA BLANCA UNIFICADA PARA MI PLAN Y PACIENTE (ESTÁNDAR FLUX 42px) ── */
         <div className="px-4 md:px-8 pt-2.5 pb-2.5 md:pt-6 md:pb-5 bg-white border-b-0 md:border-b border-[#E2E8F0] space-y-2 md:space-y-3.5">
-          {/* Fila 1: Identidad (Mi Plan o Paciente) + Acciones (Histórico / Expediente) */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-4">
+          {/* Fila 1: Identidad (Mi Plan o Paciente) + Acciones (Histórico en Paciente / Expediente) */}
+          <div className={`flex ${isMiPlan ? "flex-row items-center" : "flex-col md:flex-row md:items-center"} justify-between gap-2 md:gap-4`}>
             <div className="flex items-center justify-between gap-2.5 min-w-0 flex-1">
               <div className="flex items-center gap-2.5 md:gap-3.5 min-w-0 flex-1">
                 {!isMiPlan && (
@@ -5633,17 +5633,19 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               )}
             </div>
 
-            {/* Botones de acción derecha: Histórico + Expediente (+ Editar en escritorio) */}
-            <div className="grid grid-cols-2 md:flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowHistorico(true)}
-                className="h-[38px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
-                title="Abrir progreso histórico plan a plan en pantalla completa"
-              >
-                <TrendingUp className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
-                <span>Histórico</span>
-              </button>
+            {/* Botones de acción derecha: Histórico (solo clínico) + Expediente (+ Editar en escritorio) */}
+            <div className={`${isMiPlan ? "flex" : "grid grid-cols-2 md:flex"} items-center gap-2 shrink-0`}>
+              {!isMiPlan && (
+                <button
+                  type="button"
+                  onClick={() => setShowHistorico(true)}
+                  className="h-[38px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                  title="Abrir progreso histórico plan a plan en pantalla completa"
+                >
+                  <TrendingUp className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
+                  <span>Histórico</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -5815,12 +5817,12 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                           const isSelected = cicloSel?.id === c.id;
                           if (isSelected) {
                             return (
-                              <div key={c.id} className="relative max-w-full" ref={planMenuRef}>
-                                <div className="h-[38px] inline-flex items-center max-w-full rounded-xl bg-[var(--brand-primary)] text-white border border-[var(--brand-primary)] font-bold shadow-2xs">
+                              <div key={c.id} className="relative w-full md:w-auto max-w-full" ref={planMenuRef}>
+                                <div className="h-[38px] w-full md:w-auto inline-flex items-center justify-between max-w-full rounded-xl bg-[var(--brand-primary)] text-white border border-[var(--brand-primary)] font-bold shadow-2xs">
                                   <button
                                     type="button"
                                     onClick={() => { setCicloSel(c); setPlanMenuOpen(false); }}
-                                    className="min-w-0 h-full pl-3.5 pr-1 text-[13px] truncate cursor-pointer text-left"
+                                    className="min-w-0 flex-1 md:flex-initial h-full pl-3.5 pr-1 text-[13px] truncate cursor-pointer text-left"
                                   >
                                     {c.nombre.split("|")[0]}
                                   </button>
@@ -5857,9 +5859,9 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
 
                         {/* Si está viendo un ciclo del histórico, mostrar su pill con ⋮ integrado */}
                         {cicloSel && !cicloSel.activo && (
-                          <div className="relative max-w-full" ref={planMenuRef}>
-                            <div className="h-[38px] inline-flex items-center max-w-full rounded-xl bg-[#6B7A8D] text-white border border-[#6B7A8D] font-bold shadow-2xs">
-                              <span className="min-w-0 pl-3.5 pr-1 text-[13px] truncate">
+                          <div className="relative w-full md:w-auto max-w-full" ref={planMenuRef}>
+                            <div className="h-[38px] w-full md:w-auto inline-flex items-center justify-between max-w-full rounded-xl bg-[#6B7A8D] text-white border border-[#6B7A8D] font-bold shadow-2xs">
+                              <span className="min-w-0 flex-1 md:flex-initial pl-3.5 pr-1 text-[13px] truncate">
                                 {cicloSel.nombre.split("|")[0]}
                               </span>
                               <button
@@ -5956,85 +5958,6 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   </button>
                 ))}
               </div>
-
-              {/* Escritorio: Programar | Tracking inline (+ Acceso rápido en Mi Plan) */}
-              {subtab === "nutri" && (
-                <div className="hidden md:flex items-center gap-2 shrink-0">
-                  <div className="inline-flex gap-1 bg-[#F0F4FA] rounded-xl p-1 h-[38px]">
-                    <button
-                      type="button"
-                      onClick={() => setNutriView("programar")}
-                      className={`flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        nutriView === "programar"
-                          ? "bg-white shadow-sm text-[var(--brand-primary)]"
-                          : "text-[#6B7A8D] hover:text-[#0B1929]"
-                      }`}
-                    >
-                      <Utensils className="w-3.5 h-3.5" /> Programar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setNutriView("tracking")}
-                      className={`flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        nutriView === "tracking"
-                          ? "bg-white shadow-sm text-[var(--brand-primary)]"
-                          : "text-[#6B7A8D] hover:text-[#0B1929]"
-                      }`}
-                    >
-                      <Activity className="w-3.5 h-3.5" /> Tracking
-                    </button>
-                  </div>
-                  {isMiPlan && dias.length > 0 && serviciosActivos.nutricion && (
-                    <button
-                      type="button"
-                      onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "nutricion" } }))}
-                      className="h-[38px] px-3.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)]/10 hover:bg-[var(--brand-primary)]/15 text-[var(--brand-primary)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
-                    >
-                      <span>Ir a mi dieta</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {subtab === "deporte" && (
-                <div className="hidden md:flex items-center gap-2 shrink-0">
-                  <div className="inline-flex gap-1 bg-[#F0F4FA] rounded-xl p-1 h-[38px]">
-                    <button
-                      type="button"
-                      onClick={() => setEntrenoView("programar")}
-                      className={`flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        entrenoView === "programar"
-                          ? "bg-white shadow-sm text-[var(--brand-primary)]"
-                          : "text-[#6B7A8D] hover:text-[#0B1929]"
-                      }`}
-                    >
-                      <Dumbbell className="w-3.5 h-3.5" /> Programar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEntrenoView("tracking")}
-                      className={`flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        entrenoView === "tracking"
-                          ? "bg-white shadow-sm text-[var(--brand-primary)]"
-                          : "text-[#6B7A8D] hover:text-[#0B1929]"
-                      }`}
-                    >
-                      <Activity className="w-3.5 h-3.5" /> Tracking
-                    </button>
-                  </div>
-                  {isMiPlan && rutinas.length > 0 && serviciosActivos.entrenamiento && (
-                    <button
-                      type="button"
-                      onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "entrenamiento" } }))}
-                      className="h-[38px] px-3.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)]/10 hover:bg-[var(--brand-primary)]/15 text-[var(--brand-primary)] transition-colors cursor-pointer inline-flex items-center gap-1.5"
-                    >
-                      <span>Ir a entrenar</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              )}
             </div>
           )}
         </div>
@@ -6049,43 +5972,6 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         {/* ── NUTRICIÓN ── */}
         {subtab ==="nutri" && (
           <div>
-            {/* Sub-barra móvil compacta: Programar vs Tracking (sin doble cabecera gris) */}
-            {!isTemplateMode && (
-              <div className="md:hidden flex items-center justify-between gap-2 px-4 pt-1.5 pb-2.5 bg-white">
-                <button
-                  type="button"
-                  onClick={() => setNutriView(v => v === "programar" ? "tracking" : "programar")}
-                  className={`h-[36px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                    nutriView === "tracking"
-                      ? "bg-[var(--brand-primary)] text-white"
-                      : "bg-[#F3F6FA] text-[#0B1929]"
-                  }`}
-                >
-                  {nutriView === "tracking" ? (
-                    <>
-                      <Utensils className="w-3.5 h-3.5" />
-                      <span>Volver al editor</span>
-                    </>
-                  ) : (
-                    <>
-                      <Activity className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
-                      <span>Ver adherencia</span>
-                    </>
-                  )}
-                </button>
-                {isMiPlan && dias.length > 0 && serviciosActivos.nutricion && (
-                  <button
-                    type="button"
-                    onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "nutricion" } }))}
-                    className="h-[34px] px-3 rounded-xl text-xs font-bold bg-[var(--brand-primary)]/[0.1] text-[var(--brand-primary)] inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>Ir a dieta</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            )}
-
             <div className={isTemplateMode || nutriView === "programar" ? "" : "hidden"}>
               {/* ── Taller Manual de Kcal, Macros y SMAE (Solo en Modo Plantilla) ── */}
               {isTemplateMode && (
@@ -6756,13 +6642,27 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                     <span>Día</span>
                   </button>
                 )}
-                {(dias.length > 0 || (!isReadOnly && !isTemplateMode)) && (
+                {(!isTemplateMode || dias.length > 0 || !isReadOnly) && (
                   <ActionMenu
                     title="Opciones de nutrición"
                     size="md"
                     variant="subtle"
                     buttonLabel="Más opciones de nutrición"
                     items={[
+                      !isTemplateMode && {
+                        id: "tracking_nutri",
+                        label: "Tracking",
+                        subtitle: "Adherencia y cumplimiento diario",
+                        icon: <Activity size={16} />,
+                        onClick: () => setNutriView("tracking"),
+                      },
+                      isMiPlan && dias.length > 0 && serviciosActivos.nutricion && {
+                        id: "go_nutri",
+                        label: "Ir a mi dieta",
+                        subtitle: "Abrir vista diaria de alimentación",
+                        icon: <ArrowRight size={16} />,
+                        onClick: () => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "nutricion" } })),
+                      },
                       !isReadOnly && !isTemplateMode && {
                         id: "templates_nutri",
                         label: "Plantillas",
@@ -6839,7 +6739,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               const targetSmaeTotals = targetSmaeMap ? calculateSmaeTotals(targetSmaeMap) : null;
 
               return (
-                <div className="mx-4 md:mx-0 mb-2.5 md:mb-3 bg-[#F7F9FC] md:bg-white rounded-2xl md:rounded-xl border border-[rgba(15,23,42,0.06)] md:border-[rgba(15,23,42,0.08)] px-3.5 py-2.5 md:px-4 md:py-3">
+                <div className="mx-4 md:mx-0 mb-2.5 md:mb-3 bg-[#F7F9FC] md:bg-white rounded-2xl md:rounded-xl border border-[rgba(15,23,42,0.06)] md:border-[rgba(15,23,42,0.08)] px-3.5 py-2.5 md:px-4 md:py-3 overflow-hidden">
                   <div className="flex flex-col items-start md:flex-row md:items-center md:justify-between gap-1 md:gap-2 mb-2">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B1929] flex-wrap sm:flex-nowrap">
                       <BarChart2 className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
@@ -6856,7 +6756,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                       </span>
                     )}
                   </div>
-                  <div className="flex flex-nowrap md:flex-wrap gap-1.5 overflow-x-auto scroll-hide -mx-4 px-4 md:mx-0 md:px-0">
+                  <div className="flex flex-nowrap md:flex-wrap gap-1.5 overflow-x-auto scroll-hide">
                     {activeSmaeGroups.map((g) => {
                       const avgVal = avgSmaeMap[g.id] || 0;
                       const targetVal = targetSmaeMap ? (Number(targetSmaeMap[g.id]) || 0) : 0;
@@ -6957,6 +6857,19 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
 
             {(nutriView === "tracking" || visitedNutriTracking) && (
               <div className={nutriView === "tracking" ? "" : "hidden"}>
+                <div className="flex items-center justify-between gap-2 px-4 md:px-0 pb-3">
+                  <button
+                    type="button"
+                    onClick={() => setNutriView("programar")}
+                    className="h-[36px] px-3 rounded-xl bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                    <span>Volver al editor</span>
+                  </button>
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#6B7A8D]">
+                    Tracking · Nutrición
+                  </span>
+                </div>
                 <Suspense fallback={<ListSkeleton rows={4} />}>
                   <ProgresoCliente
                     key={`track_nutri_${selected?.id || "sel"}_${cicloSel?.id || "act"}`}
@@ -6977,43 +6890,6 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     {/* ── ENTRENAMIENTO ── */}
     {subtab === "deporte" && (
       <div>
-        {/* Sub-barra móvil compacta: Programar vs Tracking (sin doble cabecera gris) */}
-        {!isTemplateMode && (
-          <div className="md:hidden flex items-center justify-between gap-2 px-4 pt-1.5 pb-2.5 bg-white">
-            <button
-              type="button"
-              onClick={() => setEntrenoView(v => v === "programar" ? "tracking" : "programar")}
-              className={`h-[36px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                entrenoView === "tracking"
-                  ? "bg-[var(--brand-primary)] text-white"
-                  : "bg-[#F3F6FA] text-[#0B1929]"
-              }`}
-            >
-              {entrenoView === "tracking" ? (
-                <>
-                  <Dumbbell className="w-3.5 h-3.5" />
-                  <span>Volver al editor</span>
-                </>
-              ) : (
-                <>
-                  <Activity className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
-                  <span>Ver adherencia</span>
-                </>
-              )}
-            </button>
-            {isMiPlan && rutinas.length > 0 && serviciosActivos.entrenamiento && (
-              <button
-                type="button"
-                onClick={() => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "entrenamiento" } }))}
-                className="h-[34px] px-3 rounded-xl text-xs font-bold bg-[var(--brand-primary)]/[0.1] text-[var(--brand-primary)] inline-flex items-center gap-1 cursor-pointer"
-              >
-                <span>Entrenar</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        )}
-
         <div className={isTemplateMode || entrenoView === "programar" ? "" : "hidden"}>
           {/* ── Tarjeta Inteligente de Prescripción de Entrenamiento (IA & Biomecánica) ── */}
             {(() => {
@@ -7279,13 +7155,27 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                     <span>Rutina</span>
                   </button>
                 )}
-                {(rutinas.length > 0 || (!isReadOnly && !isTemplateMode)) && (
+                {(!isTemplateMode || rutinas.length > 0 || !isReadOnly) && (
                   <ActionMenu
                     title="Opciones de entrenamiento"
                     size="md"
                     variant="subtle"
                     buttonLabel="Más opciones de entrenamiento"
                     items={[
+                      !isTemplateMode && {
+                        id: "tracking_rutina",
+                        label: "Tracking",
+                        subtitle: "Series cumplidas y récords",
+                        icon: <Activity size={16} />,
+                        onClick: () => setEntrenoView("tracking"),
+                      },
+                      isMiPlan && rutinas.length > 0 && serviciosActivos.entrenamiento && {
+                        id: "go_rutina",
+                        label: "Ir a entrenar",
+                        subtitle: "Abrir vista diaria de entrenamiento",
+                        icon: <ArrowRight size={16} />,
+                        onClick: () => window.dispatchEvent(new CustomEvent("flux:navigate-tab", { detail: { tab: "entrenamiento" } })),
+                      },
                       !isReadOnly && !isTemplateMode && {
                         id: "templates_rutina",
                         label: "Plantillas",
@@ -7312,7 +7202,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               const recRange = parseRecommendedVolumeRange(smartTrainingPrescription);
               if (volSummary.totalEffectiveSets === 0 && volSummary.totalWarmupSets === 0) return null;
               return (
-                <div className="mx-4 md:mx-0 mb-2.5 md:mb-3 bg-[#F7F9FC] md:bg-white rounded-2xl md:rounded-xl border border-[rgba(15,23,42,0.06)] md:border-[rgba(15,23,42,0.08)] px-3.5 py-2.5 md:px-4 md:py-3">
+                <div className="mx-4 md:mx-0 mb-2.5 md:mb-3 bg-[#F7F9FC] md:bg-white rounded-2xl md:rounded-xl border border-[rgba(15,23,42,0.06)] md:border-[rgba(15,23,42,0.08)] px-3.5 py-2.5 md:px-4 md:py-3 overflow-hidden">
                   <div className="flex flex-col items-start md:flex-row md:items-center md:justify-between gap-1 md:gap-2 mb-2">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B1929] flex-wrap sm:flex-nowrap">
                       <BarChart2 className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
@@ -7326,7 +7216,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                     </span>
                   </div>
                   {volSummary.muscleList.length > 0 && (
-                    <div className="flex flex-nowrap md:flex-wrap gap-1.5 overflow-x-auto scroll-hide -mx-4 px-4 md:mx-0 md:px-0">
+                    <div className="flex flex-nowrap md:flex-wrap gap-1.5 overflow-x-auto scroll-hide">
                       {volSummary.muscleList.map((m) => {
                         const isAbove = m.sets > recRange.max;
                         const isOptimal = m.sets >= recRange.min && m.sets <= recRange.max;
@@ -7411,6 +7301,19 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
 
         {(entrenoView === "tracking" || visitedEntrenoTracking) && (
           <div className={entrenoView === "tracking" ? "" : "hidden"}>
+            <div className="flex items-center justify-between gap-2 px-4 md:px-0 pb-3">
+              <button
+                type="button"
+                onClick={() => setEntrenoView("programar")}
+                className="h-[36px] px-3 rounded-xl bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                <span>Volver al editor</span>
+              </button>
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#6B7A8D]">
+                Tracking · Rutina
+              </span>
+            </div>
             <Suspense fallback={<ListSkeleton rows={4} />}>
               <ProgresoCliente
                 key={`track_rutina_${selected?.id || "sel"}_${cicloSel?.id || "act"}`}
