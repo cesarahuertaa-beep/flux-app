@@ -1183,8 +1183,8 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
               </div>
 
               {/* Formulario para Agregar Nuevo Asesor */}
-              <div className="bg-[#F7F9FC] p-4 rounded-2xl border border-[#E2E8F0] mt-4 flex flex-col sm:flex-row items-end gap-3">
-                <div className="flex-1 w-full">
+              <div className="bg-[#F7F9FC] p-4 rounded-2xl border border-[#E2E8F0] mt-4 flex flex-col sm:flex-row sm:items-end gap-3">
+                <div className="w-full sm:flex-1">
                   <label className="block text-[11px] font-bold text-[#6B7A8D] uppercase mb-1">Nombre o Etiqueta</label>
                   <input
                     type="text"
@@ -1646,7 +1646,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                 </div>
               </div>
 
-              <label className={`h-[40px] inline-flex items-center justify-center gap-2 bg-[var(--brand-primary)] text-white px-4 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto ${uploadingVideo ? 'opacity-50 pointer-events-none' : ''}`}>
+              <label className={`w-full sm:w-auto h-[40px] inline-flex items-center justify-center gap-2 bg-[var(--brand-primary)] text-white px-4 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap shrink-0 ${uploadingVideo ? 'opacity-50 pointer-events-none' : ''}`}>
                 <Upload size={14} />
                 <span>{uploadingVideo ? "Subiendo..." : "Subir Video"}</span>
                 <input
@@ -1732,7 +1732,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                     value={videoUrlDraft}
                     onChange={e => setVideoUrlDraft(e.target.value)}
                     placeholder="O pega directamente una URL de video (https://.../video.mp4)"
-                    className="flex-1 w-full h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-xs outline-none"
+                    className="w-full sm:flex-1 h-[40px] shrink-0 bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-xs outline-none"
                   />
                   <button
                     type="button"
@@ -1832,7 +1832,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                   value={newScreenTitle}
                   onChange={e => setNewScreenTitle(e.target.value)}
                   placeholder="Título opcional (ej. Dieta, Rutina)"
-                  className="flex-1 w-full h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-xs font-medium outline-none"
+                  className="w-full sm:flex-1 h-[40px] shrink-0 bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-xs font-medium outline-none"
                 />
                 <label className={`w-full sm:w-auto h-[40px] inline-flex items-center justify-center gap-2 bg-[var(--brand-primary)] text-white px-4 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap shrink-0 ${uploadingScreen ? 'opacity-50 pointer-events-none' : ''}`}>
                   <Upload size={14} />
