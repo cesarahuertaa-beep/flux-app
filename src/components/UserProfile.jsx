@@ -27,7 +27,7 @@ import { updateClinicalRecord } from "../lib/clinicalRecord";
 import { lazyWithRetry as lazyRetry } from "../lib/chunkRecovery";
 import { ListSkeleton } from "./ui/Skeleton";
 import { calcEdadFromBirthdate } from "../lib/bodyComposition";
-import { getInitials } from "../utils/helpers";
+import { getInitials, splitFullName, joinFullName } from "../utils/helpers";
 import { isNativePlayApp } from "../lib/playBilling";
 
 const MiMembresiaCivil = lazyRetry(() => import("./admin/MiMembresiaCivil"));
@@ -309,7 +309,8 @@ export default function UserProfile({
     }
   };
 
-  const fullNameDisplay = [form.nombre, form.apellidos].filter(Boolean).join(" ").trim() || "Mi Cuenta";
+  const parsedNameDisplay = splitFullName(form.nombre, form.apellidos);
+  const fullNameDisplay = joinFullName(parsedNameDisplay.nombres, parsedNameDisplay.apellidos) || "Mi Cuenta";
   const edadCalculada = calcEdadFromBirthdate(form.fecha_nacimiento, null);
   const ubicacionDisplay = [form.estado_provincia, form.pais].filter(Boolean).join(", ");
   const metaPillParts = [

@@ -32,7 +32,7 @@ import { lazyWithRetry as lazyRetry } from "../../lib/chunkRecovery";
 import { ListSkeleton } from "../ui/Skeleton";
 import { CachedImage } from "../../lib/mediaCache";
 import { calcEdadFromBirthdate } from "../../lib/bodyComposition";
-import { getInitials } from "../../utils/helpers";
+import { getInitials, splitFullName, joinFullName } from "../../utils/helpers";
 import {
   getRatesForCutoff,
   resolveNutriPlanByVolume,
@@ -523,7 +523,8 @@ export default function PerfilNutriologo({
     };
   }, [hasMembresiaTab, clientes, profileId, recibosResumen, rawCfg, isEstudiante]);
 
-  const fullNameDisplay = [personalForm.nombre, personalForm.apellidos].filter(Boolean).join(" ").trim() || "Mi Cuenta";
+  const parsedNameDisplay = splitFullName(personalForm.nombre, personalForm.apellidos);
+  const fullNameDisplay = joinFullName(parsedNameDisplay.nombres, parsedNameDisplay.apellidos) || "Mi Cuenta";
   const edadCalculada = calcEdadFromBirthdate(personalForm.fecha_nacimiento, null);
   const ubicacionDisplay = [personalForm.estado_provincia, personalForm.pais].filter(Boolean).join(", ");
   const metaPillParts = [
