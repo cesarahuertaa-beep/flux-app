@@ -4,7 +4,8 @@ import {
   Plus, Search, Trash2, Edit2, Image as ImageIcon, Filter, Tag, X,
   ShoppingBag, Settings, MessageCircle, Globe, Video, ExternalLink,
   Smartphone, CheckCircle2, Save, Upload, Link2, Share2, Mail,
-  ChevronLeft, ChevronRight, ArrowLeft, AlertTriangle, Eye, EyeOff
+  ChevronLeft, ChevronRight, ArrowLeft, AlertTriangle, Eye, EyeOff,
+  Download, Copy
 } from "lucide-react";
 import { useBackButton } from "../../lib/backButtonHandler";
 import { ConfirmModal } from "../ui/ConfirmModal";
@@ -1277,119 +1278,222 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
           </div>
 
           {/* Tarjeta 2: Distribución de la App (Google Play Store y Código QR) */}
-          <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
-            <div className="flex items-center gap-3 pb-5 border-b border-[#F0F4FA] mb-5">
-              <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
-                <Smartphone size={18} />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-[#0B1929]">Distribución de la App (Google Play y Código QR)</h3>
-                <p className="text-xs text-[#6B7A8D] mt-0.5">
-                  Configura el enlace oficial a Play Store y el código QR de descarga para la Landing Page sin necesidad de modificar código.
-                </p>
-              </div>
-            </div>
+          {(() => {
+            const playStoreHref = normalizeExternalUrl(config.playstore_url);
+            const qrTargetUrl = normalizeExternalUrl(config.qr_destino_url) || "https://www.flux-sport.com/app";
+            const qrImageUrl = config.qr_imagen_url || `https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(qrTargetUrl)}`;
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Sección Google Play Store */}
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">
-                    Enlace de Google Play Store
-                  </label>
+            const handleDownloadQr = async () => {
+              try {
+                const res = await fetch(qrImageUrl);
+                if (!res.ok) throw new Error("fetch_failed");
+                const blob = await res.blob();
+                const objUrl = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = objUrl;
+                a.download = "flux-qr-descarga.png";
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(objUrl);
+                setMsg?.("QR descargado", "success");
+              } catch {
+                window.open(qrImageUrl, "_blank", "noopener,noreferrer");
+              }
+            };
 
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold text-[#0B1929]">
-                      {config.playstore_activo ? "Público en Tienda" : "Fase Beta / Testers"}
+            const handleCopyQrUrl = async () => {
+              try {
+                await navigator.clipboard.writeText(qrTargetUrl);
+                setMsg?.("URL del QR copiada al portapapeles", "success");
+              } catch {
+                setMsg?.("No se pudo copiar la URL automáticamente", "info");
+              }
+            };
+
+            return (
+              <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#F0F4FA] mb-5">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                      <Smartphone size={18} />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-[#0B1929]">Distribución de la App (Google Play y Código QR)</h3>
+                      <p className="text-xs text-[#6B7A8D] mt-0.5">
+                        Configura el enlace oficial a Play Store y el código QR de descarga para la Landing Page sin necesidad de modificar código.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Switch Play Store Público vs Beta */}
+                  <div className="flex items-center gap-3 bg-[#F8FAFC] px-4 py-2 rounded-2xl border border-[#E2E8F0] shrink-0 self-start sm:self-auto">
+                    <span className="text-xs font-bold text-[#0B1929]">
+                      Play Store:
                     </span>
                     <button
                       type="button"
                       disabled={savingConfig}
                       onClick={handleTogglePlayStore}
-                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
+                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
                         config.playstore_activo ? 'bg-emerald-500' : 'bg-gray-300'
                       }`}
                     >
                       <span
-                        className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                          config.playstore_activo ? 'translate-x-4.5' : 'translate-x-0.5'
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-sm ${
+                          config.playstore_activo ? 'translate-x-6' : 'translate-x-1'
                         }`}
                       />
                     </button>
+                    <span className={`text-xs font-bold ${config.playstore_activo ? 'text-emerald-700' : 'text-[#6B7A8D]'}`}>
+                      {config.playstore_activo ? "Público" : "Fase Beta"}
+                    </span>
                   </div>
                 </div>
 
-                <input
-                  type="url"
-                  value={config.playstore_url || ""}
-                  onChange={e => setConfig(prev => ({ ...prev, playstore_url: e.target.value }))}
-                  placeholder="https://play.google.com/store/apps/details?id=com.fluxsport.app"
-                  className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-xs font-mono outline-none"
-                />
-                <p className="text-[11px] text-[#9BA5B0]">
-                  {config.playstore_activo
-                    ? "✓ Activo: Los botones del Hero y de la sección de Descargas dirigirán directamente a la Play Store."
-                    : "ℹ En fase beta: La landing mostrará la etiqueta de «Próximamente / Versión de prueba»."}
-                </p>
-              </div>
-
-              {/* Sección Código QR */}
-              <div className="space-y-4">
-                <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">
-                  Configuración del Código QR
-                </label>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#6B7A8D] mb-1">URL de Destino del QR</label>
-                  <input
-                    type="url"
-                    value={config.qr_destino_url || ""}
-                    onChange={e => setConfig(prev => ({ ...prev, qr_destino_url: e.target.value }))}
-                    placeholder="https://www.flux-sport.com/app"
-                    className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2 text-xs font-mono outline-none"
-                  />
-                </div>
-
-                <div className="flex items-center gap-4 pt-1">
-                  {/* Vista Previa del QR */}
-                  <div className="w-20 h-20 bg-[#0B1929] rounded-xl p-1.5 flex items-center justify-center shrink-0 shadow-xs">
-                    <img
-                      src={config.qr_imagen_url || `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(normalizeExternalUrl(config.qr_destino_url) || 'https://www.flux-sport.com/app')}`}
-                      alt="QR Preview"
-                      className="w-full h-full object-contain rounded-lg bg-white p-0.5"
-                    />
-                  </div>
-
-                  <div className="flex-1">
-                    <label className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#F0F4FA] text-[#0B1929] hover:bg-[#E2E8F0] transition-colors cursor-pointer border border-[#E2E8F0] ${uploadingQr ? 'opacity-50 pointer-events-none' : ''}`}>
-                      <Upload size={13} />
-                      <span>{uploadingQr ? "Subiendo..." : "Subir QR Personalizado"}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleUploadCustomQr}
-                        className="hidden"
-                      />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Sección Google Play Store */}
+                  <div className="space-y-3 md:border-r md:border-[#F0F4FA] md:pr-6">
+                    <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">
+                      Enlace de Google Play Store
                     </label>
 
-                    {config.qr_imagen_url ? (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="url"
+                        value={config.playstore_url || ""}
+                        onChange={e => setConfig(prev => ({ ...prev, playstore_url: e.target.value }))}
+                        placeholder="https://play.google.com/store/apps/details?id=com.fluxsport.app"
+                        className="flex-1 min-w-0 h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-xs font-mono outline-none"
+                      />
                       <button
                         type="button"
-                        onClick={handleRemoveCustomQr}
-                        className="block text-[11px] text-red-600 hover:underline mt-1.5 font-semibold cursor-pointer"
+                        disabled={!playStoreHref}
+                        onClick={() => playStoreHref && window.open(playStoreHref, "_blank", "noopener,noreferrer")}
+                        title="Probar enlace en nueva pestaña"
+                        className="h-[40px] px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F0F4FA] text-[#0B1929] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
-                        Quitar imagen y usar QR automático
+                        <ExternalLink size={13} />
+                        <span className="hidden sm:inline">Probar</span>
                       </button>
+                    </div>
+
+                    {config.playstore_activo && !playStoreHref ? (
+                      <p className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex items-center gap-1.5">
+                        <AlertTriangle size={13} className="shrink-0" />
+                        Play Store está marcado como Público, pero falta una URL válida.
+                      </p>
                     ) : (
-                      <p className="text-[11px] text-[#9BA5B0] mt-1.5">
-                        Generando QR dinámico en tiempo real hacia la URL indicada.
+                      <p className="text-[11px] text-[#6B7A8D]">
+                        {config.playstore_activo
+                          ? "Los botones del Hero y Descargas dirigirán directamente a Google Play Store."
+                          : "En fase beta: la Landing mostrará la etiqueta «Próximamente / Versión de prueba»."}
                       </p>
                     )}
                   </div>
+
+                  {/* Sección Código QR */}
+                  <div className="space-y-3">
+                    <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">
+                      URL de Destino del Código QR
+                    </label>
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="url"
+                        value={config.qr_destino_url || ""}
+                        onChange={e => setConfig(prev => ({ ...prev, qr_destino_url: e.target.value }))}
+                        placeholder="https://www.flux-sport.com/app"
+                        className="flex-1 min-w-0 h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-xs font-mono outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleCopyQrUrl}
+                        title="Copiar URL del QR"
+                        className="h-[40px] px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F0F4FA] text-[#0B1929] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+                      >
+                        <Copy size={13} />
+                        <span className="hidden sm:inline">Copiar</span>
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-4 pt-1">
+                      {/* Vista Previa del QR */}
+                      <div className="w-20 h-20 bg-white border border-[#E2E8F0] rounded-2xl p-1.5 flex items-center justify-center shrink-0 shadow-xs">
+                        <img
+                          src={qrImageUrl}
+                          alt="QR Preview"
+                          className="w-full h-full object-contain rounded-lg"
+                        />
+                      </div>
+
+                      <div className="flex-1 min-w-0 space-y-1.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <label className={`h-[36px] inline-flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-bold bg-[#F0F4FA] text-[#0B1929] hover:bg-[#E2E8F0] transition-colors cursor-pointer border border-[#E2E8F0] ${uploadingQr ? 'opacity-50 pointer-events-none' : ''}`}>
+                            <Upload size={13} />
+                            <span>{uploadingQr ? "Subiendo..." : "Subir QR"}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={handleUploadCustomQr}
+                              className="hidden"
+                            />
+                          </label>
+
+                          <button
+                            type="button"
+                            onClick={handleDownloadQr}
+                            className="h-[36px] inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-bold bg-white text-[#0B1929] hover:bg-[#F8FAFC] transition-colors cursor-pointer border border-[#E2E8F0]"
+                          >
+                            <Download size={13} />
+                            <span>Descargar</span>
+                          </button>
+
+                          <ActionMenu
+                            title="Código QR"
+                            size="sm"
+                            variant="subtle"
+                            buttonLabel="Más opciones del QR"
+                            items={[
+                              ...(playStoreHref ? [{
+                                id: "use_playstore_url",
+                                label: "Usar URL de Play Store",
+                                subtitle: "Apuntar el QR directo a la tienda",
+                                icon: <Link2 size={14} />,
+                                onClick: () => setConfig(prev => ({ ...prev, qr_destino_url: playStoreHref })),
+                              }] : []),
+                              ...(config.qr_imagen_url ? [{
+                                id: "reset_qr",
+                                label: "Usar QR automático",
+                                subtitle: "Quitar imagen personalizada",
+                                icon: <Trash2 size={14} />,
+                                danger: true,
+                                onClick: handleRemoveCustomQr,
+                              }] : []),
+                              {
+                                id: "open_qr_target",
+                                label: "Abrir URL destino",
+                                icon: <ExternalLink size={14} />,
+                                onClick: () => window.open(qrTargetUrl, "_blank", "noopener,noreferrer"),
+                              },
+                            ]}
+                          />
+                        </div>
+
+                        <p className="text-[11px] text-[#6B7A8D] truncate">
+                          {config.qr_imagen_url
+                            ? "Usando imagen QR personalizada."
+                            : !config.qr_destino_url?.trim()
+                              ? "QR dinámico hacia https://www.flux-sport.com/app (predeterminado)."
+                              : `QR dinámico apuntando a ${qrTargetUrl}`}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* Tarjeta 3: Redes Sociales y Soporte */}
           <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
