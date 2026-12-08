@@ -292,7 +292,20 @@ async function cleanupClientStorage(clienteId) {
     console.warn("Aviso limpiando fotos del paciente:", storageErr);
   }
   try {
-    await storageRemoveMany("logos", [`personal_photos_${clienteId}.json`]).catch(() => {});
+    const fallbackPrefix = `progress-photos_${clienteId}_`;
+    const logoFallbackFiles = await storageListFolder("logos", "", {
+      search: fallbackPrefix,
+      limit: 1000,
+    }).catch(() => []);
+    const logoPaths = [`personal_photos_${clienteId}.json`];
+    if (Array.isArray(logoFallbackFiles)) {
+      logoFallbackFiles.forEach((f) => {
+        if (f?.name && String(f.name).startsWith(fallbackPrefix)) {
+          logoPaths.push(f.name);
+        }
+      });
+    }
+    await storageRemoveMany("logos", logoPaths).catch(() => {});
     localStorage.removeItem(`flux_personal_photos_${clienteId}`);
   } catch {}
   await deleteClinicalRecord(clienteId).catch(() => {});

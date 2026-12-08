@@ -1297,34 +1297,106 @@ export const storageUpload = async (bucket, path, file, opts = {}) => {
   throw lastError || new Error("No se pudo subir la foto.");
 };
 
+export const extractStorageBucketAndPath = (url) => {
+  if (!url || typeof url !== "string") return null;
+  const clean = url.split("?")[0].split("#")[0];
+  const m = clean.match(/\/storage\/v1\/object\/(?:public|sign|authenticated)\/([^/]+)\/(.+)$/);
+  if (m && m[1] && m[2]) {
+    try {
+      return { bucket: decodeURIComponent(m[1]), path: decodeURIComponent(m[2]) };
+    } catch {
+      return { bucket: m[1], path: m[2] };
+    }
+  }
+  for (const b of ["progress-photos", "logos", "comidas", "comprobantes", "ejercicios"]) {
+    const marker = `${b}/`;
+    const idx = clean.indexOf(marker);
+    if (idx !== -1) {
+      const rest = clean.slice(idx + marker.length).replace(/^\/+/, "");
+      if (rest) {
+        try {
+          return { bucket: b, path: decodeURIComponent(rest) };
+        } catch {
+          return { bucket: b, path: rest };
+        }
+      }
+    }
+  }
+  return null;
+};
+
+const fetchStorageWithAuthRetry = async (url, initBuilder) => {
+  const token = getValidToken();
+  let r = await fetch(url, initBuilder(token));
+  const hasRt = typeof window !== "undefined" && !!localStorage.getItem("flux_refresh_token");
+  if (r.status === 401 && hasRt) {
+    const refreshed = await refreshSession();
+    if (refreshed === true) {
+      r = await fetch(url, initBuilder(getValidToken()));
+    }
+  }
+  return r;
+};
+
 export const storageDelete = async (bucket, path) => {
-  const r = await fetch(`${SUPA_URL}/storage/v1/object/${bucket}/${path}`, {
-    method: "DELETE",
-    headers: { apikey: SUPA_KEY, Authorization: `Bearer ${_authToken || SUPA_KEY}` },
-  });
-  if (!r.ok) {
+  const cleanPath = String(path || "").split("?")[0].split("#")[0].replace(/^\/+/, "");
+  if (!bucket || !cleanPath) return;
+  const r = await fetchStorageWithAuthRetry(
+    `${SUPA_URL}/storage/v1/object/${bucket}/${cleanPath}`,
+    (token) => ({
+      method: "DELETE",
+      headers: { apikey: SUPA_KEY, Authorization: `Bearer ${token || SUPA_KEY}` },
+    })
+  );
+  if (!r.ok && r.status !== 404) {
     const e = await r.text();
     throw new Error(e);
   }
 };
 
-export const storageListFolder = async (bucket, prefix) => {
-  const r = await fetch(`${SUPA_URL}/storage/v1/object/list/${bucket}`, {
-    method: "POST",
-    headers: { apikey: SUPA_KEY, Authorization: `Bearer ${_authToken || SUPA_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ prefix }),
-  });
+export const storageListFolder = async (bucket, prefix, opts = {}) => {
+  const body = {
+    prefix: prefix ?? "",
+    limit: opts.limit || 1000,
+    offset: opts.offset || 0,
+  };
+  if (opts.search) body.search = opts.search;
+  if (opts.sortBy) body.sortBy = opts.sortBy;
+
+  const r = await fetchStorageWithAuthRetry(
+    `${SUPA_URL}/storage/v1/object/list/${bucket}`,
+    (token) => ({
+      method: "POST",
+      headers: {
+        apikey: SUPA_KEY,
+        Authorization: `Bearer ${token || SUPA_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    })
+  );
   if (!r.ok) return [];
   return await r.json();
 };
 
 export const storageRemoveMany = async (bucket, prefixes) => {
-  const r = await fetch(`${SUPA_URL}/storage/v1/object/${bucket}`, {
-    method: "DELETE",
-    headers: { apikey: SUPA_KEY, Authorization: `Bearer ${_authToken || SUPA_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ prefixes }),
-  });
-  if (!r.ok) {
+  const cleanPrefixes = (Array.isArray(prefixes) ? prefixes : [])
+    .map((p) => String(p || "").split("?")[0].split("#")[0].replace(/^\/+/, ""))
+    .filter(Boolean);
+  if (!bucket || cleanPrefixes.length === 0) return;
+  const r = await fetchStorageWithAuthRetry(
+    `${SUPA_URL}/storage/v1/object/${bucket}`,
+    (token) => ({
+      method: "DELETE",
+      headers: {
+        apikey: SUPA_KEY,
+        Authorization: `Bearer ${token || SUPA_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ prefixes: cleanPrefixes }),
+    })
+  );
+  if (!r.ok && r.status !== 404) {
     const e = await r.text();
     throw new Error(e);
   }

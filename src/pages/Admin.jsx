@@ -1396,7 +1396,18 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
     }
   }, [personalAthleteId, role, staffHasPasos]);
 
-  const staffHasPersonalProgreso = role !== "staff" || staffHasPasos || staffModules.includes("progreso_atleta");
+  const staffHasProgresoFull = role !== "staff" || staffModules.includes("progreso_atleta");
+  const staffHasPersonalProgreso = role !== "staff" || staffHasPasos || staffHasProgresoFull;
+  const staffAllowedProgresoViews =
+    role !== "staff"
+      ? null
+      : staffHasProgresoFull && staffHasPasos
+      ? null
+      : staffHasProgresoFull
+      ? ["metricas", "muscular", "galeria"]
+      : staffHasPasos
+      ? ["actividad"]
+      : [];
 
   const STAFF_ALL_CATALOG_ITEMS = [
     { id:"clientes",         label:"Directorio",          mobileLabel:"Directorio", group:"Operación", icon: <Users size={18} strokeWidth={1.5} />, activeAliases: ["programar"] },
@@ -3179,6 +3190,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                     : lastAthleteTab
                 }
                 progresoReq={progresoSectionReq}
+                allowedProgresoViews={staffAllowedProgresoViews}
                 isEmbeddedVisible={(isCivil && tab === 'inicio') || tab === 'nutricion' || tab === 'entrenamiento' || tab === 'pasos' || tab === 'progreso_atleta'}
                 onNavigateExternalTab={(next) => handleSetTab(next)}
                 onLogout={onLogout}

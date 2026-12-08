@@ -325,5 +325,67 @@ export const getInitials = (name) => {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 };
 
+/**
+ * Descarga o comparte una imagen (Blob o URL remota) de forma compatible con
+ * Android Capacitor WebView (Web Share API con archivo real) y navegadores Web/PWA/Electron
+ * (convirtiendo URLs cross-origin a Blob URL same-origin para respetar `a.download`).
+ */
+export const downloadOrShareMedia = async ({ blob = null, url = "", fileName = "FLUX_Foto.jpg", title = "FLUX" }) => {
+  if (typeof window === "undefined") return false;
+  const isNative = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+
+  let resolvedBlob = blob;
+  if (!resolvedBlob && url) {
+    try {
+      const resp = await fetch(url);
+      if (resp.ok) {
+        resolvedBlob = await resp.blob();
+      }
+    } catch {
+      // ignore fetch CORS/offline errors, handled below
+    }
+  }
+
+  if (resolvedBlob) {
+    const mime = resolvedBlob.type || (fileName.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg");
+    const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_") || "FLUX_Foto.jpg";
+
+    if (isNative && typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        const file = new File([resolvedBlob], safeName, { type: mime });
+        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title });
+          return true;
+        }
+      } catch (err) {
+        if (err?.name === "AbortError") return true;
+      }
+    }
+
+    try {
+      const blobUrl = URL.createObjectURL(resolvedBlob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = safeName;
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => {
+        try { URL.revokeObjectURL(blobUrl); } catch {}
+      }, 10000);
+      return true;
+    } catch {
+      // fallback below
+    }
+  }
+
+  if (url) {
+    window.open(url, "_blank", "noopener,noreferrer");
+    return true;
+  }
+  return false;
+};
+
 
 

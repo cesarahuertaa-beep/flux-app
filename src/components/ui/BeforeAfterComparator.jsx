@@ -16,6 +16,8 @@ import {
   Info,
 } from "lucide-react";
 import { useBackButton } from "../../lib/backButtonHandler";
+import { CachedImage } from "../../lib/mediaCache";
+import { downloadOrShareMedia } from "../../utils/helpers";
 
 const fmtDate = (d) => {
   if (!d) return "";
@@ -62,11 +64,18 @@ export function BeforeAfterComparator({
   // Sort photos chronologically if they have dates, but keep given order as fallback
   // Typically photos are passed newest-first or oldest-first
   // Default: oldest photo as "Before", newest photo as "After"
-  const defaultBefore = initialBeforeIdx ?? (photos.length > 1 ? photos.length - 1 : 0);
-  const defaultAfter = initialAfterIdx ?? 0;
+  const resolveBeforeIdx = (idx, len) =>
+    typeof idx === "number" && !Number.isNaN(idx) && idx >= 0
+      ? Math.min(idx, Math.max(0, len - 1))
+      : Math.max(0, len - 1);
 
-  const [beforeIdx, setBeforeIdx] = useState(defaultBefore);
-  const [afterIdx, setAfterIdx] = useState(defaultAfter);
+  const resolveAfterIdx = (idx, len) =>
+    typeof idx === "number" && !Number.isNaN(idx) && idx >= 0
+      ? Math.min(idx, Math.max(0, len - 1))
+      : 0;
+
+  const [beforeIdx, setBeforeIdx] = useState(() => resolveBeforeIdx(initialBeforeIdx, photos.length));
+  const [afterIdx, setAfterIdx] = useState(() => resolveAfterIdx(initialAfterIdx, photos.length));
   const [mode, setMode] = useState("slider"); // "slider" | "split" | "fade"
   const [sliderPos, setSliderPos] = useState(50);
   const [fadeOpacity, setFadeOpacity] = useState(50);
@@ -78,25 +87,26 @@ export function BeforeAfterComparator({
   const containerRef = useRef(null);
   const isDraggingRef = useRef(false);
 
-  // Sync if external props change
+  // Sync when external initial indices or photo count change (null/undefined -> default oldest vs newest)
   useEffect(() => {
-    if (initialBeforeIdx !== undefined) setBeforeIdx(initialBeforeIdx);
-  }, [initialBeforeIdx]);
+    setBeforeIdx(resolveBeforeIdx(initialBeforeIdx, photos.length));
+  }, [initialBeforeIdx, photos.length]);
 
   useEffect(() => {
-    if (initialAfterIdx !== undefined) setAfterIdx(initialAfterIdx);
-  }, [initialAfterIdx]);
+    setAfterIdx(resolveAfterIdx(initialAfterIdx, photos.length));
+  }, [initialAfterIdx, photos.length]);
 
-  const safeBeforeIdx = Math.max(0, Math.min(beforeIdx, photos.length - 1));
-  const safeAfterIdx = Math.max(0, Math.min(afterIdx, photos.length - 1));
+  const safeBeforeIdx = resolveBeforeIdx(beforeIdx, photos.length);
+  const safeAfterIdx = resolveAfterIdx(afterIdx, photos.length);
 
   const beforeItem = photos[safeBeforeIdx] || photos[photos.length - 1] || {};
   const afterItem = photos[safeAfterIdx] || photos[0] || {};
 
-  // Slider drag controls
+  // Slider drag controls (unified Pointer Events)
   const handleMove = (clientX) => {
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
+    if (!rect.width) return;
     const x = Math.max(0, Math.min(clientX - rect.left, rect.width));
     const pct = (x / rect.width) * 100;
     setSliderPos(Math.max(2, Math.min(98, pct)));
@@ -104,6 +114,9 @@ export function BeforeAfterComparator({
 
   const onPointerDown = (e) => {
     isDraggingRef.current = true;
+    try {
+      if (e.pointerId != null) e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {}
     handleMove(e.clientX ?? e.touches?.[0]?.clientX ?? 0);
   };
 
@@ -112,15 +125,18 @@ export function BeforeAfterComparator({
     handleMove(e.clientX ?? e.touches?.[0]?.clientX ?? 0);
   };
 
-  const onPointerUp = () => {
+  const onPointerUp = (e) => {
+    if (!isDraggingRef.current) return;
     isDraggingRef.current = false;
+    try {
+      if (e?.pointerId != null) e.currentTarget.releasePointerCapture?.(e.pointerId);
+    } catch {}
   };
 
   // Preset handlers
   const handleSwap = () => {
-    const temp = beforeIdx;
-    setBeforeIdx(afterIdx);
-    setAfterIdx(temp);
+    setBeforeIdx(safeAfterIdx);
+    setAfterIdx(safeBeforeIdx);
   };
 
 
@@ -204,25 +220,54 @@ export function BeforeAfterComparator({
       drawCover(imgBefore, 60, topY, cardW, cardH, 24);
       drawCover(imgAfter, 560, topY, cardW, cardH, 24);
 
-      // Badges over photos
+      // Helper to truncate canvas text safely within maxPx
+      const truncateCanvasText = (text, maxPx) => {
+        if (!text) return "";
+        if (ctx.measureText(text).width <= maxPx) return text;
+        let trimmed = text;
+        while (trimmed.length > 1 && ctx.measureText(`${trimmed}…`).width > maxPx) {
+          trimmed = trimmed.slice(0, -1);
+        }
+        return `${trimmed}…`;
+      };
+
+      // Badges over photos (dynamic width up to card width - 48px, zero text overflow)
       const drawBadge = (x, y, title, sub, bg, titleColor = "#FFFFFF") => {
         ctx.save();
+        const maxBadgeW = cardW - 48; // 412px max inside 460px card
+        const maxInnerTextW = maxBadgeW - 40;
+
+        ctx.font = "bold 22px 'DM Sans', sans-serif";
+        const safeTitle = truncateCanvasText(title, maxInnerTextW);
+        const titleW = ctx.measureText(safeTitle).width;
+
+        let safeSub = "";
+        let subW = 0;
+        if (sub) {
+          ctx.font = "600 17px 'DM Sans', sans-serif";
+          safeSub = truncateCanvasText(sub, maxInnerTextW);
+          subW = ctx.measureText(safeSub).width;
+        }
+
+        const badgeW = Math.min(maxBadgeW, Math.max(220, Math.ceil(Math.max(titleW, subW)) + 40));
+        const badgeH = safeSub ? 80 : 54;
+
         ctx.fillStyle = bg;
         ctx.beginPath();
         if (ctx.roundRect) {
-          ctx.roundRect(x, y, 240, sub ? 80 : 54, 16);
+          ctx.roundRect(x, y, badgeW, badgeH, 16);
         } else {
-          ctx.rect(x, y, 240, sub ? 80 : 54);
+          ctx.rect(x, y, badgeW, badgeH);
         }
         ctx.fill();
 
         ctx.fillStyle = titleColor;
         ctx.font = "bold 22px 'DM Sans', sans-serif";
-        ctx.fillText(title, x + 20, y + 34);
-        if (sub) {
+        ctx.fillText(safeTitle, x + 20, y + 34);
+        if (safeSub) {
           ctx.fillStyle = "#E2E8F0";
           ctx.font = "600 17px 'DM Sans', sans-serif";
-          ctx.fillText(sub, x + 20, y + 62);
+          ctx.fillText(safeSub, x + 20, y + 62);
         }
         ctx.restore();
       };
@@ -257,14 +302,21 @@ export function BeforeAfterComparator({
         ctx.fillText(`Diferencia neta: ${diffText}`, 740, 1280);
       }
 
-      const dataUrl = canvas.toDataURL("image/png");
-      const a = document.createElement("a");
-      a.href = dataUrl;
-      a.download = `Comparativa_${(clienteNombre || "Progreso").replace(/\s+/g, "_")}.png`;
-      a.click();
+      const exportBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      const exportName = `Comparativa_${(clienteNombre || "Progreso").replace(/\s+/g, "_")}.png`;
+      await downloadOrShareMedia({
+        blob: exportBlob,
+        url: afterItem.url,
+        fileName: exportName,
+        title: `Comparativa ${clienteNombre || "FLUX"}`,
+      });
     } catch (err) {
       console.warn("No se pudo exportar canvas directamente:", err);
-      window.open(afterItem.url, "_blank");
+      await downloadOrShareMedia({
+        url: afterItem.url,
+        fileName: `Progreso_${(clienteNombre || "FLUX").replace(/\s+/g, "_")}.jpg`,
+        title: `Progreso ${clienteNombre || "FLUX"}`,
+      });
     }
     setExporting(false);
   };
@@ -388,7 +440,7 @@ export function BeforeAfterComparator({
           >
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-14 h-14 rounded-lg overflow-hidden shrink-0 bg-gray-100 border border-[#E2E8F0] relative">
-                <img
+                <CachedImage
                   src={beforeItem.url}
                   alt="Antes"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform"
@@ -431,7 +483,7 @@ export function BeforeAfterComparator({
           >
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-14 h-14 rounded-lg overflow-hidden shrink-0 bg-gray-100 border border-[#E2E8F0] relative">
-                <img
+                <CachedImage
                   src={afterItem.url}
                   alt="Después"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform"
@@ -501,17 +553,14 @@ export function BeforeAfterComparator({
       {mode === "slider" && (
         <div
           ref={containerRef}
-          onMouseDown={onPointerDown}
-          onMouseMove={onPointerMove}
-          onMouseUp={onPointerUp}
-          onMouseLeave={onPointerUp}
-          onTouchStart={onPointerDown}
-          onTouchMove={onPointerMove}
-          onTouchEnd={onPointerUp}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
           className="relative w-full max-w-xl mx-auto aspect-[4/5] rounded-3xl overflow-hidden select-none cursor-ew-resize border border-[#E2E8F0] bg-[#0B1929] shadow-lg touch-none"
         >
           {/* AFTER Image (Full Base Layer) */}
-          <img
+          <CachedImage
             src={afterItem.url}
             alt="Después"
             draggable={false}
@@ -523,7 +572,7 @@ export function BeforeAfterComparator({
             className="absolute inset-0 overflow-hidden pointer-events-none"
             style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}
           >
-            <img
+            <CachedImage
               src={beforeItem.url}
               alt="Antes"
               draggable={false}
@@ -564,7 +613,7 @@ export function BeforeAfterComparator({
         <div className="grid grid-cols-2 gap-3 md:gap-5 max-w-3xl mx-auto">
           {/* Card Antes */}
           <div className="relative aspect-[4/5] rounded-3xl overflow-hidden border border-[#E2E8F0] bg-[#0B1929] shadow-md group">
-            <img src={beforeItem.url} alt="Antes" className="w-full h-full object-cover" />
+            <CachedImage src={beforeItem.url} alt="Antes" className="w-full h-full object-cover" />
             <div className="absolute top-3 left-3 bg-[#0B1929]/80 backdrop-blur-md text-white px-3 py-1.5 rounded-xl border border-white/15">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-300">ANTES</p>
               <p className="text-xs font-bold">
@@ -576,7 +625,7 @@ export function BeforeAfterComparator({
 
           {/* Card Después */}
           <div className="relative aspect-[4/5] rounded-3xl overflow-hidden border border-[#E2E8F0] bg-[#0B1929] shadow-md group">
-            <img src={afterItem.url} alt="Después" className="w-full h-full object-cover" />
+            <CachedImage src={afterItem.url} alt="Después" className="w-full h-full object-cover" />
             <div className="absolute top-3 right-3 bg-[var(--brand-primary)]/90 backdrop-blur-md text-white px-3 py-1.5 rounded-xl border border-white/20 text-right">
               <p className="text-[10px] font-bold uppercase tracking-wider text-white/80">DESPUÉS</p>
               <p className="text-xs font-bold">
@@ -592,14 +641,14 @@ export function BeforeAfterComparator({
         <div className="max-w-xl mx-auto">
           <div className="relative aspect-[4/5] rounded-3xl overflow-hidden border border-[#E2E8F0] bg-[#0B1929] shadow-lg">
             {/* Base: BEFORE */}
-            <img
+            <CachedImage
               src={beforeItem.url}
               alt="Antes"
               className="absolute inset-0 w-full h-full object-cover"
             />
 
             {/* Overlay: AFTER with dynamic opacity */}
-            <img
+            <CachedImage
               src={afterItem.url}
               alt="Después"
               style={{ opacity: fadeOpacity / 100 }}
@@ -697,9 +746,10 @@ export function BeforeAfterComparator({
                         : "border-[#E2E8F0] hover:border-gray-400"
                     }`}
                   >
-                    <img
+                    <CachedImage
                       src={p.url}
                       alt=""
+                      loading="lazy"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex flex-col justify-end p-2 text-white">

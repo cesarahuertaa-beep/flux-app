@@ -1,6 +1,15 @@
 import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from "react";
 import Model from "@phelian/react-body-highlighter";
-import { dbPeek, dbGet, dbGetFresh, storageUpload, storageListFolder, storageDelete } from "../../lib/supabase";
+import {
+  dbPeek,
+  dbGet,
+  dbGetFresh,
+  storageUpload,
+  storageListFolder,
+  storageDelete,
+  extractStorageBucketAndPath,
+  getValidToken,
+} from "../../lib/supabase";
 import {
   Activity, Scale, Ruler, BicepsFlexed, TrendingUp, TrendingDown,
   Minus, Lock, Camera, Image as ImageIcon, UploadCloud, Trash2, X,
@@ -9,7 +18,7 @@ import {
   FileText, ArrowUp, ArrowDown, Flame, Target, Zap, CheckCircle2, HelpCircle, Award,
   Utensils, Moon, AlertCircle
 } from "lucide-react";
-import { parseFotos, compressImageIfNeeded, getCurrentCycleWeekInfo } from "../../utils/helpers";
+import { parseFotos, compressImageIfNeeded, getCurrentCycleWeekInfo, downloadOrShareMedia } from "../../utils/helpers";
 import { useBrand } from "../BrandContext";
 import { EvolutionCharts } from "../ui/EvolutionCharts";
 import { BeforeAfterComparator } from "../ui/BeforeAfterComparator";
@@ -88,17 +97,61 @@ const getNextRank = (xp) => {
 };
 
 const PHOTOS_PER_PAGE = 24;
+const MAX_UPLOAD_BATCH = 12;
+const UPLOAD_CONCURRENCY = 3;
+const ALL_PROGRESO_VIEWS = ["metricas", "actividad", "muscular", "galeria"];
+
+const readLocalPersonalPhotos = (cId) => {
+  if (!cId || typeof window === "undefined") return [];
+  try {
+    const saved = localStorage.getItem(`flux_personal_photos_${cId}`);
+    if (!saved) return [];
+    const parsed = JSON.parse(saved);
+    if (!Array.isArray(parsed)) return [];
+    return Array.from(
+      new Set(parsed.filter((u) => typeof u === "string" && u.trim() && !u.startsWith("blob:")))
+    );
+  } catch {
+    return [];
+  }
+};
+
+const formatLocalDateISO = (ts) => {
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return null;
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+};
+
+const makeRandomPhotoToken = () => {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+  }
+  return Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+};
 
 export default function Progreso({
   cliente,
   isSelfManaged,
   isActive = true,
   requestedView = null,
+  allowedViews = null,
   ultimoPeso = null,
   ultimaEstatura = null,
   sexoFallback = null,
   metaPasos = null,
 }) {
+  const permittedViews = useMemo(() => {
+    if (Array.isArray(allowedViews) && allowedViews.length > 0) {
+      const filtered = ALL_PROGRESO_VIEWS.filter((v) => allowedViews.includes(v));
+      return filtered.length > 0 ? filtered : ALL_PROGRESO_VIEWS;
+    }
+    return ALL_PROGRESO_VIEWS;
+  }, [allowedViews]);
+  const defaultView = permittedViews[0] || "metricas";
+
   const _peekMetricas = cliente?.id ? dbPeek(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc`) : null;
   const [metricas, setMetricas] = useState(() => Array.isArray(_peekMetricas) ? _peekMetricas.map(enrichMetrica) : []);
   const _peekCiclos = cliente?.id ? dbPeek(`ciclos?cliente_id=eq.${cliente.id}&order=created_at.desc`) : null;
@@ -122,23 +175,32 @@ export default function Progreso({
   
   const [viewState, setViewState] = useState(() => {
     const req = requestedView?.view;
-    const initial = req === "actividad" || req === "muscular" || req === "galeria" || req === "metricas" ? req : "metricas";
+    const initial =
+      (req === "actividad" || req === "muscular" || req === "galeria" || req === "metricas") &&
+      permittedViews.includes(req)
+        ? req
+        : defaultView;
     return { view: initial, nonce: requestedView?.nonce || 0 };
   }); // 'metricas' | 'actividad' | 'muscular' | 'galeria'
 
   const reqView = requestedView?.view;
-  const isValidReqView = reqView === "actividad" || reqView === "muscular" || reqView === "galeria" || reqView === "metricas";
-  const view =
+  const isValidReqView =
+    (reqView === "actividad" || reqView === "muscular" || reqView === "galeria" || reqView === "metricas") &&
+    permittedViews.includes(reqView);
+  const rawView =
     isValidReqView && requestedView?.nonce && requestedView.nonce > viewState.nonce
       ? reqView
       : viewState.view;
-  const setView = (nextView) =>
+  const view = permittedViews.includes(rawView) ? rawView : defaultView;
+  const setView = (nextView) => {
+    if (!permittedViews.includes(nextView)) return;
     setViewState({ view: nextView, nonce: requestedView?.nonce || viewState.nonce });
+  };
   const [kpiCompareMode, setKpiCompareMode] = useState('prev'); // 'prev' | 'initial'
   const [expandedPlans, setExpandedPlans] = useState({});
   const [showXpHelp, setShowXpHelp] = useState(false);
   const [galleryPage, setGalleryPage] = useState(1);
-  const [personalPhotos, setPersonalPhotos] = useState([]);
+  const [personalPhotos, setPersonalPhotos] = useState(() => readLocalPersonalPhotos(cliente?.id));
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [uploadingPersonal, setUploadingPersonal] = useState(false);
   const [showAllMetrics, setShowAllMetrics] = useState(false);
@@ -149,9 +211,448 @@ export default function Progreso({
   const [lightboxIndex, setLightboxIndex] = useState(null);
   const fileInputRef = useRef(null);
   const touchStartXRef = useRef(null);
+  const activeClientIdRef = useRef(cliente?.id || null);
+  activeClientIdRef.current = cliente?.id || null;
+  const prevClientIdRef = useRef(cliente?.id || null);
+  const indexWriteChainRef = useRef(Promise.resolve());
+
+  const saveIndex = useCallback((urls, targetClientId) => {
+    const cId = targetClientId || activeClientIdRef.current;
+    if (!cId) return Promise.resolve([]);
+    const cleanUrls = Array.from(
+      new Set((urls || []).filter((u) => typeof u === "string" && u.trim() && !u.startsWith("blob:")))
+    );
+    const cacheKey = `flux_personal_photos_${cId}`;
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify(cleanUrls));
+    } catch {}
+    precacheMediaList(cleanUrls).catch(() => {});
+
+    const writeTask = indexWriteChainRef.current
+      .catch(() => {})
+      .then(async () => {
+        const blob = new Blob([JSON.stringify(cleanUrls)], { type: "application/json" });
+        const uploadedIndexUrl = await storageUpload(
+          "progress-photos",
+          `${cId}/personal/index.json`,
+          blob,
+          { upsert: true }
+        );
+        // Si se guardó en progress-photos, retirar cualquier índice público legado en logos
+        if (uploadedIndexUrl && uploadedIndexUrl.includes("/progress-photos/")) {
+          storageDelete("logos", `personal_photos_${cId}.json`).catch(() => {});
+        }
+        return cleanUrls;
+      });
+
+    indexWriteChainRef.current = writeTask;
+    return writeTask;
+  }, []);
+
+  // Limpiar estado de galería inmediatamente al cambiar de rol/cuenta para evitar fugas entre perfiles
+  useEffect(() => {
+    const nextId = cliente?.id || null;
+    if (prevClientIdRef.current !== nextId) {
+      prevClientIdRef.current = nextId;
+      setPersonalPhotos(readLocalPersonalPhotos(nextId));
+      setGalleryPage(1);
+      setGalleryFilter("todas");
+      setLightboxIndex(null);
+      setShowComparator(false);
+      setComparatorBeforeIdx(null);
+      setComparatorAfterIdx(null);
+      setConfirmDelete(null);
+    }
+  }, [cliente?.id]);
+
+  const loadPersonalPhotos = useCallback(async () => {
+    const targetClientId = cliente?.id;
+    if (!targetClientId) {
+      setPersonalPhotos([]);
+      return;
+    }
+    const cacheKey = `flux_personal_photos_${targetClientId}`;
+    // 1. Cargar versión local del cliente actual (si no tiene, limpiar cualquier residuo previo)
+    const localSaved = readLocalPersonalPhotos(targetClientId);
+    setPersonalPhotos((prev) => {
+      const activeBlobs = prev.filter((u) => typeof u === "string" && u.startsWith("blob:"));
+      return [...localSaved, ...activeBlobs];
+    });
+
+    try {
+      const SUPA_URL = import.meta.env.VITE_SUPABASE_URL;
+      const SUPA_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+      const token = getValidToken();
+      const authHeaders = SUPA_KEY
+        ? { apikey: SUPA_KEY, Authorization: `Bearer ${token || SUPA_KEY}` }
+        : {};
+
+      const primaryIndexUrl = `${SUPA_URL}/storage/v1/object/public/progress-photos/${targetClientId}/personal/index.json?t=${Date.now()}`;
+      const fallbackLogoIndexUrl = `${SUPA_URL}/storage/v1/object/public/logos/progress-photos_${targetClientId}_personal_index.json?t=${Date.now()}`;
+      const legacyLogoIndexUrl = `${SUPA_URL}/storage/v1/object/public/logos/personal_photos_${targetClientId}.json?t=${Date.now()}`;
+
+      let usedLegacyLogos = false;
+      let r = await fetch(primaryIndexUrl, { headers: authHeaders });
+      if (!r.ok) {
+        r = await fetch(fallbackLogoIndexUrl, { headers: authHeaders });
+      }
+      if (!r.ok) {
+        r = await fetch(legacyLogoIndexUrl, { headers: authHeaders });
+        if (r.ok) usedLegacyLogos = true;
+      }
+
+      if (activeClientIdRef.current !== targetClientId) return;
+
+      if (r.ok) {
+        const urls = await r.json();
+        const validUrls = Array.isArray(urls)
+          ? Array.from(new Set(urls.filter((u) => typeof u === "string" && u.trim() && !u.startsWith("blob:"))))
+          : [];
+        if (activeClientIdRef.current !== targetClientId) return;
+        setPersonalPhotos((prev) => {
+          const activeBlobs = prev.filter((u) => typeof u === "string" && u.startsWith("blob:"));
+          return [...validUrls, ...activeBlobs];
+        });
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify(validUrls));
+        } catch {}
+        precacheMediaList(validUrls).catch(() => {});
+
+        // Migrar índice legado público de logos hacia la carpeta personal del usuario
+        if (usedLegacyLogos) {
+          saveIndex(validUrls, targetClientId).catch(() => {});
+        }
+        return;
+      }
+
+      // Si el servidor respondió 400/404 (no existe index.json), recuperar posibles fotos huérfanas de la carpeta personal
+      if (r.status === 400 || r.status === 404) {
+        const folderFiles = await storageListFolder("progress-photos", `${targetClientId}/personal`).catch(() => []);
+        if (activeClientIdRef.current !== targetClientId) return;
+        const recoveredUrls = (Array.isArray(folderFiles) ? folderFiles : [])
+          .filter(
+            (f) =>
+              f?.name &&
+              f.name !== "index.json" &&
+              f.name !== ".emptyFolderPlaceholder" &&
+              /\.(jpe?g|png|webp|gif|heic|avif)$/i.test(f.name)
+          )
+          .map((f) => `${SUPA_URL}/storage/v1/object/public/progress-photos/${targetClientId}/personal/${encodeURIComponent(f.name)}`);
+
+        if (recoveredUrls.length > 0) {
+          setPersonalPhotos((prev) => {
+            const activeBlobs = prev.filter((u) => typeof u === "string" && u.startsWith("blob:"));
+            return [...recoveredUrls, ...activeBlobs];
+          });
+          saveIndex(recoveredUrls, targetClientId).catch(() => {});
+        } else {
+          setPersonalPhotos((prev) => prev.filter((u) => typeof u === "string" && u.startsWith("blob:")));
+          try {
+            localStorage.removeItem(cacheKey);
+          } catch {}
+        }
+      }
+    } catch {
+      console.warn("Sin conexión o error cargando fotos personales, usando versión local.");
+    }
+  }, [cliente?.id, saveIndex]);
+
+  useEffect(() => { if (view === 'galeria') loadPersonalPhotos(); }, [view, loadPersonalPhotos]);
+
+  const handlePersonalUpload = async (e) => {
+    const targetClientId = cliente?.id;
+    const rawFiles = e.target.files ? Array.from(e.target.files) : [];
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (!targetClientId || rawFiles.length === 0) return;
+
+    const imageFiles = rawFiles.filter((f) => f?.type?.startsWith("image/") || /\.(jpe?g|png|webp|gif|heic|avif)$/i.test(f?.name || ""));
+    if (imageFiles.length === 0) {
+      showFluxAlert("Archivo no válido", "Selecciona únicamente archivos de imagen (JPG, PNG, WEBP).");
+      return;
+    }
+
+    const wasCapped = imageFiles.length > MAX_UPLOAD_BATCH;
+    const fileList = imageFiles.slice(0, MAX_UPLOAD_BATCH);
+
+    // Si estaba filtrando "evaluaciones", cambiar a "todas" para que vea de inmediato sus fotos subidas
+    setGalleryFilter((prev) => (prev === "evaluaciones" ? "todas" : prev));
+
+    // 1. Mostrar vista previa en 0ms de forma optimista sin capturar un snapshot obsoleto
+    const batchTs = Date.now();
+    const tempEntries = fileList.map((file, idx) => ({
+      file,
+      idx,
+      tempUrl: URL.createObjectURL(file),
+    }));
+    const tempUrls = tempEntries.map((x) => x.tempUrl);
+    setPersonalPhotos((prev) => [...prev, ...tempUrls]);
+    setUploadingPersonal(true);
+
+    const tempToUploaded = new Map();
+    const failedMessages = [];
+
+    try {
+      for (let offset = 0; offset < tempEntries.length; offset += UPLOAD_CONCURRENCY) {
+        const chunk = tempEntries.slice(offset, offset + UPLOAD_CONCURRENCY);
+        const results = await Promise.allSettled(
+          chunk.map(async ({ file, idx, tempUrl }) => {
+            const rand = makeRandomPhotoToken();
+            const path = `${targetClientId}/personal/${batchTs + idx}_${idx}_${rand}.jpg`;
+            const compressedFile = await compressImageIfNeeded(file);
+            const url = await storageUpload("progress-photos", path, compressedFile);
+            return { tempUrl, url };
+          })
+        );
+        results.forEach((res) => {
+          if (res.status === "fulfilled" && res.value?.url) {
+            tempToUploaded.set(res.value.tempUrl, res.value.url);
+          } else if (res.status === "rejected") {
+            failedMessages.push(res.reason?.message || "No se pudo subir una imagen.");
+          }
+        });
+      }
+
+      if (activeClientIdRef.current !== targetClientId) return;
+
+      let nextUrlsToPersist = [];
+      setPersonalPhotos((prev) => {
+        const merged = [];
+        prev.forEach((u) => {
+          if (tempUrls.includes(u)) {
+            const realUrl = tempToUploaded.get(u);
+            if (realUrl) merged.push(realUrl);
+          } else {
+            merged.push(u);
+          }
+        });
+        nextUrlsToPersist = merged.filter((u) => typeof u === "string" && !u.startsWith("blob:"));
+        return merged;
+      });
+
+      if (tempToUploaded.size > 0) {
+        try {
+          await saveIndex(nextUrlsToPersist, targetClientId);
+        } catch (idxErr) {
+          console.error("Error sincronizando índice de galería:", idxErr);
+          showFluxAlert(
+            "Sincronización pendiente",
+            "Tus fotos se subieron, pero no pudimos confirmar el índice en la nube. Revisa tu conexión antes de cerrar sesión."
+          );
+        }
+      }
+
+      if (failedMessages.length > 0) {
+        showFluxAlert(
+          failedMessages.length === tempEntries.length ? "Error subiendo fotos" : "Algunas fotos no se subieron",
+          failedMessages[0]
+        );
+      } else if (wasCapped) {
+        showFluxAlert(
+          "Lote máximo aplicado",
+          `Se subieron las primeras ${MAX_UPLOAD_BATCH} fotos para proteger la memoria de tu dispositivo. Puedes seleccionar el resto en seguida.`
+        );
+      }
+    } finally {
+      tempUrls.forEach((u) => {
+        try { URL.revokeObjectURL(u); } catch {}
+      });
+      setUploadingPersonal(false);
+    }
+  };
+
+  const handlePersonalDelete = (url) => {
+    const targetClientId = cliente?.id;
+    if (!url || !targetClientId || String(url).startsWith("blob:")) return;
+    setConfirmDelete({
+      title: "¿Eliminar foto personal?",
+      description: "Esta foto se eliminará permanentemente de tu galería privada.",
+      confirmText: "Eliminar foto",
+      danger: true,
+      icon: "trash",
+      onConfirm: async () => {
+        setConfirmDelete(null);
+        let updatedForIndex = [];
+        setPersonalPhotos((prev) => {
+          const next = prev.filter((u) => u !== url);
+          updatedForIndex = next.filter((u) => typeof u === "string" && !u.startsWith("blob:"));
+          return next;
+        });
+        try {
+          await saveIndex(updatedForIndex, targetClientId);
+        } catch (e) {
+          console.error("Error actualizando índice al eliminar:", e);
+          showFluxAlert(
+            "Aviso de sincronización",
+            "La foto se quitó de este dispositivo, pero hubo un problema de red al actualizar la nube. Intenta nuevamente con conexión."
+          );
+        }
+        try {
+          const loc = extractStorageBucketAndPath(url);
+          if (loc) {
+            await storageDelete(loc.bucket, loc.path);
+          }
+        } catch (e) {
+          console.warn("Aviso eliminando objeto en Storage:", e);
+        }
+      }
+    });
+  };
+
+  const extractDateFromUrl = (url) => {
+    if (!url || typeof url !== "string") return { fecha: null, timestamp: 0 };
+    try {
+      const match = url.match(/personal[/_](\d{10,13})(?=[_/.]|$)/);
+      if (match && match[1]) {
+        const rawTs = parseInt(match[1], 10);
+        const ts = match[1].length === 10 ? rawTs * 1000 : rawTs;
+        if (!Number.isNaN(ts) && ts > 1500000000000 && ts < 2500000000000) {
+          return {
+            fecha: formatLocalDateISO(ts),
+            timestamp: ts,
+          };
+        }
+      }
+    } catch {}
+    return { fecha: null, timestamp: 0 };
+  };
+
+  const unifiedPhotos = useMemo(() => {
+    const list = [];
+    // 1. Fotos registradas por el nutriólogo / evaluaciones
+    metricas.forEach((m) => {
+      const urls = parseFotos(m.fotos).filter(Boolean);
+      urls.forEach((url, fIdx) => {
+        list.push({
+          id: `eval-${m.id || m.fecha}-${fIdx}`,
+          url,
+          type: "evaluacion",
+          isUploading: false,
+          sourceLabel: isSelfManaged ? "Evaluación Física" : "Nutriólogo",
+          fecha: m.fecha,
+          label: m.fecha ? fmtDate(m.fecha) : "Evaluación",
+          peso: m.peso,
+          grasa_pct: m.grasa_pct,
+          musculo_pct: m.inbody_smm || m.calc_masa_muscular || m.musculo_pct || null,
+          imc: m.imc || null,
+          notas: m.notas || null,
+          timestamp: m.fecha ? new Date(m.fecha + "T12:00:00").getTime() : 0,
+        });
+      });
+    });
+
+    // 2. Fotos personales subidas por el usuario
+    personalPhotos.forEach((url, pIdx) => {
+      if (!url) return;
+      const isBlob = typeof url === "string" && url.startsWith("blob:");
+      const { fecha, timestamp } = extractDateFromUrl(url);
+      const resolvedTimestamp = isBlob
+        ? Number.MAX_SAFE_INTEGER - pIdx
+        : timestamp || (1000000 - pIdx);
+      list.push({
+        id: `pers-${pIdx}-${url.slice(-20)}`,
+        url,
+        type: "personal",
+        isUploading: isBlob,
+        sourceLabel: "Foto Personal Privada",
+        fecha: isBlob ? formatLocalDateISO(Date.now()) : fecha,
+        label: isBlob
+          ? "Subiendo..."
+          : fecha
+          ? fmtDate(fecha)
+          : `Foto #${personalPhotos.length - pIdx}`,
+        peso: null,
+        grasa_pct: null,
+        musculo_pct: null,
+        imc: null,
+        notas: null,
+        timestamp: resolvedTimestamp,
+      });
+    });
+
+    // Ordenar de más reciente a más antigua (Instagram style)
+    return list.sort((a, b) => b.timestamp - a.timestamp);
+  }, [metricas, personalPhotos, isSelfManaged]);
+
+  const comparablePhotos = useMemo(
+    () => unifiedPhotos.filter((p) => !p.isUploading),
+    [unifiedPhotos]
+  );
 
   useBackButton(isActive && lightboxIndex !== null, () => setLightboxIndex(null), 100);
-  useBackButton(isActive && showComparator && lightboxIndex === null && !confirmDelete, () => setShowComparator(false), 90);
+  useBackButton(
+    isActive && showComparator && comparablePhotos.length >= 2 && lightboxIndex === null && !confirmDelete,
+    () => setShowComparator(false),
+    90
+  );
+
+  const evalCount = useMemo(() => unifiedPhotos.filter((p) => p.type === "evaluacion").length, [unifiedPhotos]);
+  const personalCount = useMemo(() => unifiedPhotos.filter((p) => p.type === "personal").length, [unifiedPhotos]);
+
+  // Si se elimina la última foto de evaluación mientras ese filtro estaba activo, volver a "todas"
+  useEffect(() => {
+    if (galleryFilter === "evaluaciones" && evalCount === 0 && unifiedPhotos.length > 0) {
+      setGalleryFilter("todas");
+    }
+  }, [galleryFilter, evalCount, unifiedPhotos.length]);
+
+  const filteredPhotos = useMemo(() => {
+    if (galleryFilter === "evaluaciones") return unifiedPhotos.filter((p) => p.type === "evaluacion");
+    if (galleryFilter === "personales") return unifiedPhotos.filter((p) => p.type === "personal");
+    return unifiedPhotos;
+  }, [unifiedPhotos, galleryFilter]);
+
+  useEffect(() => {
+    setGalleryPage(1);
+  }, [galleryFilter]);
+
+  // Ajustar o cerrar el visor si la lista filtrada cambia por borrado o actualización remota
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    if (filteredPhotos.length === 0) {
+      setLightboxIndex(null);
+    } else if (lightboxIndex >= filteredPhotos.length) {
+      setLightboxIndex(filteredPhotos.length - 1);
+    }
+  }, [lightboxIndex, filteredPhotos.length]);
+
+  // Cerrar el comparador automáticamente si quedan menos de 2 fotos comparables
+  useEffect(() => {
+    if (showComparator && comparablePhotos.length < 2) {
+      setShowComparator(false);
+    }
+  }, [showComparator, comparablePhotos.length]);
+
+  const galleryTotalPages = Math.max(1, Math.ceil(filteredPhotos.length / PHOTOS_PER_PAGE));
+  const safeGalleryPage = Math.min(galleryPage, galleryTotalPages);
+  const paginatedPhotos = useMemo(() => {
+    const start = (safeGalleryPage - 1) * PHOTOS_PER_PAGE;
+    return filteredPhotos.slice(start, start + PHOTOS_PER_PAGE);
+  }, [filteredPhotos, safeGalleryPage]);
+
+  const muscleSummary = useMemo(() => {
+    const entries = Object.entries(groupAvg);
+    if (entries.length === 0) return { avgXp: 0, activeCount: 0, totalCount: 0, rank: RANKS[0] };
+    const totalXp = entries.reduce((acc, [, v]) => acc + (Number(v) || 0), 0);
+    const activeCount = entries.filter(([, v]) => (Number(v) || 0) > 0).length;
+    const avgXp = Math.round(totalXp / entries.length);
+    return { avgXp, activeCount, totalCount: entries.length, rank: getRank(avgXp) };
+  }, [groupAvg]);
+
+  const handleStartComparisonWithPhoto = (photoItem) => {
+    if (!photoItem || photoItem.isUploading || comparablePhotos.length < 2) return;
+    const idx = comparablePhotos.findIndex((p) => p.url === photoItem.url);
+    if (idx !== -1) {
+      if (idx === 0) {
+        setComparatorAfterIdx(0);
+        setComparatorBeforeIdx(comparablePhotos.length - 1);
+      } else {
+        setComparatorBeforeIdx(idx);
+        setComparatorAfterIdx(0);
+      }
+    }
+    setShowComparator(true);
+    setLightboxIndex(null);
+  };
 
   const loadData = useCallback(async () => {
     if (!cliente?.id) return;
@@ -366,38 +867,6 @@ export default function Progreso({
     setLoading(false);
   }, [cliente?.id]);
 
-  const loadPersonalPhotos = useCallback(async () => {
-    if (!cliente?.id) return;
-    const cacheKey = `flux_personal_photos_${cliente.id}`;
-    // Cargar primero de local para disponibilidad instantánea y offline
-    try {
-      const saved = localStorage.getItem(cacheKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) setPersonalPhotos(parsed);
-      }
-    } catch (e) {}
-
-    try {
-      const SUPA_URL = import.meta.env.VITE_SUPABASE_URL;
-      const primaryIndexUrl = `${SUPA_URL}/storage/v1/object/public/logos/personal_photos_${cliente.id}.json?t=${Date.now()}`;
-      let r = await fetch(primaryIndexUrl);
-      if (!r.ok) {
-        const legacyIndexUrl = `${SUPA_URL}/storage/v1/object/public/progress-photos/${cliente.id}/personal/index.json?t=${Date.now()}`;
-        r = await fetch(legacyIndexUrl);
-      }
-      if (r.ok) {
-        const urls = await r.json();
-        const validUrls = Array.isArray(urls) ? urls : [];
-        setPersonalPhotos(validUrls);
-        try { localStorage.setItem(cacheKey, JSON.stringify(validUrls)); } catch (e) {}
-        precacheMediaList(validUrls).catch(() => {});
-      }
-    } catch (e) {
-      console.warn("Sin conexión o error cargando fotos personales, usando versión local.");
-    }
-  }, [cliente?.id]);
-
   useEffect(() => {
     if (isActive && pendingRefreshRef.current) {
       pendingRefreshRef.current = false;
@@ -430,198 +899,6 @@ export default function Progreso({
       window.removeEventListener("flux:plan-updated", onCacheUpdated);
     };
   }, [loadData]);
-  useEffect(() => { if (view === 'galeria') loadPersonalPhotos(); }, [view, loadPersonalPhotos]);
-
-  const saveIndex = async (urls) => {
-    try {
-      const cleanUrls = (urls || []).filter(u => typeof u === "string" && !u.startsWith("blob:"));
-      const cacheKey = `flux_personal_photos_${cliente.id}`;
-      try { localStorage.setItem(cacheKey, JSON.stringify(cleanUrls)); } catch (e) {}
-      precacheMediaList(cleanUrls).catch(() => {});
-
-      const blob = new Blob([JSON.stringify(cleanUrls)], { type: "application/json" });
-      await storageUpload("logos", `personal_photos_${cliente.id}.json`, blob, { upsert: true });
-    } catch (e) {
-      console.error("Error saving index", e);
-    }
-  };
-
-  const handlePersonalUpload = async (e) => {
-    const fileList = e.target.files ? Array.from(e.target.files) : [];
-    if (fileInputRef.current) fileInputRef.current.value = "";
-    if (fileList.length === 0) return;
-
-    // 1. Mostrar vista previa en 0ms de forma optimista
-    const tempEntries = fileList.map((file) => ({
-      file,
-      tempUrl: URL.createObjectURL(file),
-    }));
-    const tempUrls = tempEntries.map((x) => x.tempUrl);
-    const basePhotos = personalPhotos.filter((u) => !u.startsWith("blob:"));
-    setPersonalPhotos([...basePhotos, ...tempUrls]);
-    setUploadingPersonal(true);
-
-    try {
-      const uploadedUrls = await Promise.all(
-        tempEntries.map(async ({ file }, idx) => {
-          const cleanName = (file.name || "foto.jpg").replace(/[^a-zA-Z0-9._-]/g, "_");
-          const path = `${cliente.id}/personal/${Date.now()}_${idx}_${cleanName}`;
-          const compressedFile = await compressImageIfNeeded(file);
-          return await storageUpload("progress-photos", path, compressedFile);
-        })
-      );
-
-      const finalUrls = [...basePhotos, ...uploadedUrls];
-      setPersonalPhotos(finalUrls);
-      await saveIndex(finalUrls);
-    } catch (error) {
-      console.error(error);
-      setPersonalPhotos(basePhotos);
-      const msg = error?.message || "No se pudieron subir las fotos personales. Intenta de nuevo.";
-      showFluxAlert("Error subiendo fotos", msg);
-    } finally {
-      tempUrls.forEach((u) => {
-        try { URL.revokeObjectURL(u); } catch {}
-      });
-      setUploadingPersonal(false);
-    }
-  };
-
-  const handlePersonalDelete = (url) => {
-    setConfirmDelete({
-      title: "¿Eliminar foto personal?",
-      description: "Esta foto se eliminará permanentemente de tu galería privada.",
-      confirmText: "Eliminar foto",
-      danger: true,
-      icon: "trash",
-      onConfirm: async () => {
-        // Eliminación instantánea en 0ms en la interfaz
-        setConfirmDelete(null);
-        const updatedUrls = personalPhotos.filter((u) => u !== url);
-        setPersonalPhotos(updatedUrls);
-        try {
-          await saveIndex(updatedUrls);
-          if (url.includes("progress-photos/")) {
-            const pathPart = url.split("progress-photos/")[1];
-            if (pathPart) await storageDelete("progress-photos", pathPart).catch(() => {});
-          } else if (url.includes("logos/")) {
-            const pathPart = url.split("logos/")[1];
-            if (pathPart) await storageDelete("logos", pathPart).catch(() => {});
-          }
-        } catch (e) {
-          console.error("Error deleting", e);
-        }
-      }
-    });
-  };
-
-  const extractDateFromUrl = (url) => {
-    if (!url || typeof url !== "string") return { fecha: null, timestamp: 0 };
-    try {
-      const match = url.match(/personal\/(\d{10,13})/);
-      if (match && match[1]) {
-        const ts = parseInt(match[1]);
-        if (!isNaN(ts) && ts > 1500000000000 && ts < 2500000000000) {
-          return {
-            fecha: new Date(ts).toISOString().split("T")[0],
-            timestamp: ts,
-          };
-        }
-      }
-    } catch {}
-    return { fecha: null, timestamp: 0 };
-  };
-
-  const unifiedPhotos = useMemo(() => {
-    const list = [];
-    // 1. Fotos registradas por el nutriólogo / evaluaciones
-    metricas.forEach((m) => {
-      const urls = parseFotos(m.fotos).filter(Boolean);
-      urls.forEach((url, fIdx) => {
-        list.push({
-          id: `eval-${m.id || m.fecha}-${fIdx}`,
-          url,
-          type: "evaluacion",
-          sourceLabel: isSelfManaged ? "Evaluación Física" : "Nutriólogo",
-          fecha: m.fecha,
-          label: m.fecha ? fmtDate(m.fecha) : "Evaluación",
-          peso: m.peso,
-          grasa_pct: m.grasa_pct,
-          musculo_pct: m.inbody_smm || m.calc_masa_muscular || m.musculo_pct || null,
-          imc: m.imc || null,
-          notas: m.notas || null,
-          timestamp: m.fecha ? new Date(m.fecha + "T12:00:00").getTime() : 0,
-        });
-      });
-    });
-
-    // 2. Fotos personales subidas por el usuario
-    personalPhotos.forEach((url, pIdx) => {
-      if (!url) return;
-      const { fecha, timestamp } = extractDateFromUrl(url);
-      list.push({
-        id: `pers-${pIdx}-${url.slice(-20)}`,
-        url,
-        type: "personal",
-        sourceLabel: "Foto Personal Privada",
-        fecha,
-        label: fecha ? fmtDate(fecha) : `Foto #${personalPhotos.length - pIdx}`,
-        peso: null,
-        grasa_pct: null,
-        musculo_pct: null,
-        imc: null,
-        notas: null,
-        timestamp: timestamp || (Date.now() - pIdx * 1000),
-      });
-    });
-
-    // Ordenar de más reciente a más antigua (Instagram style)
-    return list.sort((a, b) => b.timestamp - a.timestamp);
-  }, [metricas, personalPhotos, isSelfManaged]);
-
-  const evalCount = useMemo(() => unifiedPhotos.filter((p) => p.type === "evaluacion").length, [unifiedPhotos]);
-  const personalCount = useMemo(() => unifiedPhotos.filter((p) => p.type === "personal").length, [unifiedPhotos]);
-
-  const filteredPhotos = useMemo(() => {
-    if (galleryFilter === "evaluaciones") return unifiedPhotos.filter((p) => p.type === "evaluacion");
-    if (galleryFilter === "personales") return unifiedPhotos.filter((p) => p.type === "personal");
-    return unifiedPhotos;
-  }, [unifiedPhotos, galleryFilter]);
-
-  useEffect(() => {
-    setGalleryPage(1);
-  }, [galleryFilter]);
-
-  const galleryTotalPages = Math.max(1, Math.ceil(filteredPhotos.length / PHOTOS_PER_PAGE));
-  const safeGalleryPage = Math.min(galleryPage, galleryTotalPages);
-  const paginatedPhotos = useMemo(() => {
-    const start = (safeGalleryPage - 1) * PHOTOS_PER_PAGE;
-    return filteredPhotos.slice(start, start + PHOTOS_PER_PAGE);
-  }, [filteredPhotos, safeGalleryPage]);
-
-  const muscleSummary = useMemo(() => {
-    const entries = Object.entries(groupAvg);
-    if (entries.length === 0) return { avgXp: 0, activeCount: 0, totalCount: 0, rank: RANKS[0] };
-    const totalXp = entries.reduce((acc, [, v]) => acc + (Number(v) || 0), 0);
-    const activeCount = entries.filter(([, v]) => (Number(v) || 0) > 0).length;
-    const avgXp = Math.round(totalXp / entries.length);
-    return { avgXp, activeCount, totalCount: entries.length, rank: getRank(avgXp) };
-  }, [groupAvg]);
-
-  const handleStartComparisonWithPhoto = (photoItem) => {
-    const idx = unifiedPhotos.findIndex((p) => p.url === photoItem.url);
-    if (idx !== -1) {
-      if (idx === 0 && unifiedPhotos.length > 1) {
-        setComparatorAfterIdx(0);
-        setComparatorBeforeIdx(unifiedPhotos.length - 1);
-      } else {
-        setComparatorBeforeIdx(idx);
-        setComparatorAfterIdx(0);
-      }
-    }
-    setShowComparator(true);
-    setLightboxIndex(null);
-  };
 
   const handlePrevLightbox = useCallback(() => {
     setLightboxIndex((prev) => {
@@ -856,10 +1133,14 @@ export default function Progreso({
             <div className="flex items-center gap-2 shrink-0">
               {view === "galeria" ? (
                 <>
-                  {unifiedPhotos.length >= 2 && (
+                  {comparablePhotos.length >= 2 && (
                     <button
                       type="button"
-                      onClick={() => setShowComparator(true)}
+                      onClick={() => {
+                        setComparatorBeforeIdx(null);
+                        setComparatorAfterIdx(null);
+                        setShowComparator(true);
+                      }}
                       className="h-[40px] md:h-[42px] px-3 md:px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
                       title="Comparar fotos (Antes / Después)"
                     >
@@ -903,48 +1184,66 @@ export default function Progreso({
             </div>
           </div>
 
-          {/* Fila 2: Switch 4 pestañas */}
-          <div className="mt-3 md:mt-4 flex items-center justify-between gap-3">
-            <div className="grid grid-cols-4 sm:inline-flex bg-[#F3F6FA] p-1 rounded-xl h-[42px] w-full sm:w-max">
-              <button
-                type="button"
-                onClick={() => setView('metricas')}
-                className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center truncate ${
-                  view === 'metricas' ? 'bg-white text-[var(--brand-primary)] shadow-xs' : 'text-[#6B7A8D] hover:text-[#0B1929]'
-                }`}
+          {/* Fila 2: Switch pestañas permitidas */}
+          {permittedViews.length > 1 && (
+            <div className="mt-3 md:mt-4 flex items-center justify-between gap-3">
+              <div
+                className={`grid ${
+                  permittedViews.length === 4
+                    ? "grid-cols-4"
+                    : permittedViews.length === 3
+                    ? "grid-cols-3"
+                    : "grid-cols-2"
+                } sm:inline-flex bg-[#F3F6FA] p-1 rounded-xl h-[42px] w-full sm:w-max`}
               >
-                Métricas
-              </button>
-              <button
-                type="button"
-                onClick={() => setView('actividad')}
-                className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center truncate ${
-                  view === 'actividad' ? 'bg-white text-[var(--brand-primary)] shadow-xs' : 'text-[#6B7A8D] hover:text-[#0B1929]'
-                }`}
-              >
-                Actividad
-              </button>
-              <button
-                type="button"
-                onClick={() => setView('muscular')}
-                className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1 truncate ${
-                  view === 'muscular' ? 'bg-white text-[var(--brand-primary)] shadow-xs' : 'text-[#6B7A8D] hover:text-[#0B1929]'
-                }`}
-              >
-                <span className="truncate">Muscular</span>
-                {isEstandar && <Lock className="w-3 h-3 text-amber-500 shrink-0" />}
-              </button>
-              <button
-                type="button"
-                onClick={() => setView('galeria')}
-                className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center truncate ${
-                  view === 'galeria' ? 'bg-white text-[var(--brand-primary)] shadow-xs' : 'text-[#6B7A8D] hover:text-[#0B1929]'
-                }`}
-              >
-                Galería
-              </button>
+                {permittedViews.includes('metricas') && (
+                  <button
+                    type="button"
+                    onClick={() => setView('metricas')}
+                    className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center truncate ${
+                      view === 'metricas' ? 'bg-white text-[var(--brand-primary)] shadow-xs' : 'text-[#6B7A8D] hover:text-[#0B1929]'
+                    }`}
+                  >
+                    Métricas
+                  </button>
+                )}
+                {permittedViews.includes('actividad') && (
+                  <button
+                    type="button"
+                    onClick={() => setView('actividad')}
+                    className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center truncate ${
+                      view === 'actividad' ? 'bg-white text-[var(--brand-primary)] shadow-xs' : 'text-[#6B7A8D] hover:text-[#0B1929]'
+                    }`}
+                  >
+                    Actividad
+                  </button>
+                )}
+                {permittedViews.includes('muscular') && (
+                  <button
+                    type="button"
+                    onClick={() => setView('muscular')}
+                    className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-1 truncate ${
+                      view === 'muscular' ? 'bg-white text-[var(--brand-primary)] shadow-xs' : 'text-[#6B7A8D] hover:text-[#0B1929]'
+                    }`}
+                  >
+                    <span className="truncate">Muscular</span>
+                    {isEstandar && <Lock className="w-3 h-3 text-amber-500 shrink-0" />}
+                  </button>
+                )}
+                {permittedViews.includes('galeria') && (
+                  <button
+                    type="button"
+                    onClick={() => setView('galeria')}
+                    className={`px-2 sm:px-4 rounded-lg text-[11px] sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center truncate ${
+                      view === 'galeria' ? 'bg-white text-[var(--brand-primary)] shadow-xs' : 'text-[#6B7A8D] hover:text-[#0B1929]'
+                    }`}
+                  >
+                    Galería
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 
@@ -1724,8 +2023,12 @@ export default function Progreso({
                     return (
                       <div
                         key={p.id}
-                        onClick={() => setLightboxIndex(globalIdx)}
-                        className="relative aspect-[4/5] rounded-2xl overflow-hidden cursor-pointer border border-[#E2E8F0] shadow-2xs hover:shadow-lg transition-all duration-300 group bg-gray-100"
+                        onClick={() => {
+                          if (!p.isUploading) setLightboxIndex(globalIdx);
+                        }}
+                        className={`relative aspect-[4/5] rounded-2xl overflow-hidden border border-[#E2E8F0] shadow-2xs transition-all duration-300 group bg-gray-100 ${
+                          p.isUploading ? "cursor-wait opacity-80" : "cursor-pointer hover:shadow-lg"
+                        }`}
                       >
                         <CachedImage
                           src={p.url}
@@ -1740,6 +2043,13 @@ export default function Progreso({
                             )
                           }
                         />
+
+                        {p.isUploading && (
+                          <div className="absolute inset-0 bg-black/45 backdrop-blur-[1px] flex flex-col items-center justify-center gap-1.5 z-20 text-white">
+                            <UploadCloud size={22} className="animate-bounce" />
+                            <span className="text-[11px] font-bold">Subiendo...</span>
+                          </div>
+                        )}
 
                         {/* Gradiente inferior para legibilidad */}
                         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent opacity-85 group-hover:opacity-95 transition-opacity pointer-events-none" />
@@ -1759,32 +2069,36 @@ export default function Progreso({
                           )}
 
                           {/* Acciones flotantes solo en hover de escritorio (en móvil se abren desde el visor fullscreen) */}
-                          <div className="hidden sm:flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleStartComparisonWithPhoto(p);
-                              }}
-                              title="Comparar esta foto"
-                              className="w-7 h-7 rounded-full bg-white/95 hover:bg-white text-[#0B1929] flex items-center justify-center shadow-md transition-all cursor-pointer"
-                            >
-                              <Sparkles size={12} className="text-[var(--brand-primary)]" />
-                            </button>
-                            {p.type === 'personal' && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handlePersonalDelete(p.url);
-                                }}
-                                title="Eliminar foto"
-                                className="w-7 h-7 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition-all cursor-pointer"
-                              >
-                                <Trash2 size={12} />
-                              </button>
-                            )}
-                          </div>
+                          {!p.isUploading && (
+                            <div className="hidden sm:flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                              {comparablePhotos.length >= 2 && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleStartComparisonWithPhoto(p);
+                                  }}
+                                  title="Comparar esta foto"
+                                  className="w-7 h-7 rounded-full bg-white/95 hover:bg-white text-[#0B1929] flex items-center justify-center shadow-md transition-all cursor-pointer"
+                                >
+                                  <Sparkles size={12} className="text-[var(--brand-primary)]" />
+                                </button>
+                              )}
+                              {p.type === 'personal' && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handlePersonalDelete(p.url);
+                                  }}
+                                  title="Eliminar foto"
+                                  className="w-7 h-7 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-md transition-all cursor-pointer"
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
 
                         {/* Información inferior */}
@@ -1869,15 +2183,18 @@ export default function Progreso({
                   {galleryFilter === 'personales'
                     ? 'Registra fotos privadas para monitorear tu propio cambio físico con total privacidad.'
                     : galleryFilter === 'evaluaciones'
-                    ? 'Tu nutriólogo o entrenador agregará fotos en tus consultas físicas.'
+                    ? (isSelfManaged
+                        ? 'Agrega fotos en tus evaluaciones físicas desde Mi Plan para visualizarlas aquí.'
+                        : 'Tu nutriólogo o entrenador agregará fotos en tus consultas físicas.')
                     : 'Comienza subiendo tus fotos para ver tu evolución en el comparador.'}
                 </p>
                 <button
+                  type="button"
                   onClick={() => fileInputRef.current?.click()}
                   className="px-5 py-2.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)] text-white hover:opacity-90 shadow-sm cursor-pointer inline-flex items-center gap-2"
                 >
                   <Camera size={14} />
-                  <span>Subir mi primera foto</span>
+                  <span>{galleryFilter === 'evaluaciones' ? 'Subir foto personal' : 'Subir mi primera foto'}</span>
                 </button>
               </div>
             )}
@@ -2021,27 +2338,37 @@ export default function Progreso({
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  onClick={() => handleStartComparisonWithPhoto(currentPhoto)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--brand-primary)] text-white hover:opacity-90 transition-opacity cursor-pointer shadow-sm"
-                >
-                  <Sparkles size={14} />
-                  <span>Comparar esta foto</span>
-                </button>
-
-                <a
-                  href={currentPhoto.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  download
-                  className="p-2 rounded-xl text-slate-300 hover:text-white bg-white/10 hover:bg-white/20 transition-colors"
-                  title="Abrir imagen completa"
-                >
-                  <Download size={16} />
-                </a>
-
-                {currentPhoto.type === 'personal' && (
+                {comparablePhotos.length >= 2 && !currentPhoto.isUploading && (
                   <button
+                    type="button"
+                    onClick={() => handleStartComparisonWithPhoto(currentPhoto)}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--brand-primary)] text-white hover:opacity-90 transition-opacity cursor-pointer shadow-sm"
+                  >
+                    <Sparkles size={14} />
+                    <span>Comparar esta foto</span>
+                  </button>
+                )}
+
+                {!currentPhoto.isUploading && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadOrShareMedia({
+                        url: currentPhoto.url,
+                        fileName: `FLUX_Foto_${currentPhoto.fecha || "Progreso"}.jpg`,
+                        title: `Progreso ${cliente?.nombre || "FLUX"}`,
+                      })
+                    }
+                    className="p-2 rounded-xl text-slate-300 hover:text-white bg-white/10 hover:bg-white/20 transition-colors cursor-pointer"
+                    title="Guardar o compartir imagen"
+                  >
+                    <Download size={16} />
+                  </button>
+                )}
+
+                {currentPhoto.type === 'personal' && !currentPhoto.isUploading && (
+                  <button
+                    type="button"
                     onClick={() => {
                       setLightboxIndex(null);
                       handlePersonalDelete(currentPhoto.url);
@@ -2059,7 +2386,7 @@ export default function Progreso({
       })()}
 
       {/* ── MODAL COMPARADOR ANTES VS DESPUÉS ── */}
-      {showComparator && unifiedPhotos.length >= 2 && (
+      {showComparator && comparablePhotos.length >= 2 && (
         <div
           onClick={() => setShowComparator(false)}
           className="fixed inset-0 z-[110] bg-[#0B1929]/65 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-6"
@@ -2069,13 +2396,13 @@ export default function Progreso({
             className="w-full md:max-w-4xl bg-white rounded-t-3xl md:rounded-3xl max-h-[94dvh] md:max-h-[90vh] overflow-y-auto shadow-2xl border-t md:border border-[#E2E8F0] modal-safe-footer"
           >
             <BeforeAfterComparator
-              photos={unifiedPhotos}
+              photos={comparablePhotos}
               brand={brand}
               clienteNombre={cliente?.nombre}
               initialBeforeIdx={comparatorBeforeIdx}
               initialAfterIdx={comparatorAfterIdx}
               onClose={() => setShowComparator(false)}
-              isActive={isActive && showComparator && lightboxIndex === null && !confirmDelete}
+              isActive={isActive && showComparator && comparablePhotos.length >= 2 && lightboxIndex === null && !confirmDelete}
               embedded
             />
           </div>

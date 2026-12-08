@@ -110,6 +110,7 @@ export default function ClienteView({
   isEmbeddedVisible = true,
   isCivilHost = false,
   progresoReq: externalProgresoReq = null,
+  allowedProgresoViews = null,
   onNavigateExternalTab = null,
 }) {
   const { data: cliente } = session;
@@ -868,6 +869,7 @@ export default function ClienteView({
                 isActive={(!isEmbedded || isEmbeddedVisible) && tab === "progreso"}
                 isSelfManaged={cliente?.nutriologo_id === null || isAtletaMode || isEmbedded}
                 requestedView={activeProgresoReq}
+                allowedViews={allowedProgresoViews}
                 ultimoPeso={ultimoPeso || parseFloat(clinicalRec?.anamnesis?.peso) || null}
                 ultimaEstatura={ultimaEstatura || parseFloat(clinicalRec?.anamnesis?.estatura) || null}
                 sexoFallback={clinicalRec?.anamnesis?.genero || clinicalRec?.anamnesis?.sexo || null}

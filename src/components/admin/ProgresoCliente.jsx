@@ -32,12 +32,13 @@ import {
   extractCycleStepGoal,
 } from "../../lib/steps";
 import { createPortal } from "react-dom";
-import { dbPeek, dbGet, dbGetFresh, updateQueryCache, invalidateCache, dbPost, dbPatch, dbUpsert, dbDel, storageUpload, storageDelete } from "../../lib/supabase";
+import { dbPeek, dbGet, dbGetFresh, updateQueryCache, invalidateCache, dbPost, dbPatch, dbUpsert, dbDel, storageUpload, storageDelete, extractStorageBucketAndPath } from "../../lib/supabase";
 import { useBrand } from "../BrandContext";
 import { useBackButton } from "../../lib/backButtonHandler";
+import { CachedImage } from "../../lib/mediaCache";
 import { ActionMenu } from "../ui/ActionMenu";
 import { generateProgresoPDF } from "../../utils/pdf";
-import { parseFotos, parseLocalDateNoon, getSemanasConFecha, getCurrentCycleWeekInfo, getVisibleCycleWeeks, compressImageIfNeeded } from "../../utils/helpers";
+import { parseFotos, parseLocalDateNoon, getSemanasConFecha, getCurrentCycleWeekInfo, getVisibleCycleWeeks, compressImageIfNeeded, downloadOrShareMedia } from "../../utils/helpers";
 import {
   ResponsiveContainer,
   LineChart,
@@ -52,7 +53,7 @@ import {
 import {
   Scale, Microscope, Ruler, Stethoscope, BarChart2, Dumbbell,
   Calendar, Edit2, Eye, Camera, FileText, Activity, BicepsFlexed, Plus, Trash2, Heart, ArrowUp, ArrowDown, X, AlertCircle, CheckCircle2, Target, Lock,
-  UtensilsCrossed, Droplets, Check, ChevronDown, ClipboardList, ArrowLeft, Save, Layers, Clock, Zap, Utensils, Moon, Sparkles, Flame, Calculator, Ban, Loader2, SlidersHorizontal, RotateCcw, Upload, Footprints, Info, TrendingUp, Trophy, ChevronRight
+  UtensilsCrossed, Droplets, Check, ChevronDown, ClipboardList, ArrowLeft, Save, Layers, Clock, Zap, Utensils, Moon, Sparkles, Flame, Calculator, Ban, Loader2, SlidersHorizontal, RotateCcw, Upload, Footprints, Info, TrendingUp, Trophy, ChevronLeft, ChevronRight, ArrowLeftRight, Download
 } from "lucide-react";
 import { EvolutionCharts } from "../ui/EvolutionCharts";
 import { BeforeAfterComparator } from "../ui/BeforeAfterComparator";
@@ -964,6 +965,11 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
   const [pendingFotos, setPendingFotos] = useState([]);   // File objects
   const [previewUrls,  setPreviewUrls]  = useState([]);   // object URLs
   const [lightbox,     setLightbox]     = useState(null); // URL shown fullscreen
+  const [showClientGalleryModal, setShowClientGalleryModal] = useState(false);
+  const [showClientComparator, setShowClientComparator] = useState(false);
+  const [clientCompBeforeIdx, setClientCompBeforeIdx] = useState(null);
+  const [clientCompAfterIdx, setClientCompAfterIdx] = useState(null);
+  const lightboxTouchXRef = useRef(null);
   const [editingId,    setEditingId]    = useState(null); // null=new, ID=editing
   const [existingFotos,setExistingFotos]= useState([]);   // fotos ya guardadas al editar
   const [analyzingInbody, setAnalyzingInbody] = useState(false);
@@ -1063,7 +1069,17 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
     }
   };
 
+  useEffect(() => {
+    setShowClientGalleryModal(false);
+    setShowClientComparator(false);
+    setClientCompBeforeIdx(null);
+    setClientCompAfterIdx(null);
+    setLightbox(null);
+  }, [selected?.id]);
+
   useBackButton(!!lightbox, () => setLightbox(null), 100);
+  useBackButton(showClientComparator && !lightbox, () => setShowClientComparator(false), 95);
+  useBackButton(showClientGalleryModal && !showClientComparator && !lightbox && !confirmDelete, () => setShowClientGalleryModal(false), 90);
   useBackButton(!!exerciseChartModal, () => setExerciseChartModal(null), 65);
   useBackButton(!!nutriEditModal, () => !savingTracking && setNutriEditModal(null), 60);
   useBackButton(!!rutinaEditModal, () => !savingTracking && setRutinaEditModal(null), 60);
@@ -2682,9 +2698,20 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
       }
 
       let savedRow = null;
+      const prevEditingRow = editingId
+        ? metricas.find((m) => String(m.id) === String(editingId))
+        : null;
+      const removedFotosOnEdit = prevEditingRow
+        ? parseFotos(prevEditingRow.fotos).filter((u) => u && !allFotos.includes(u))
+        : [];
+
       if (editingId) {
         const patchRes = await dbPatch(`metricas_progreso?id=eq.${editingId}`, data, { headers: { Prefer: "return=representation" } });
         savedRow = Array.isArray(patchRes) && patchRes[0] ? patchRes[0] : { ...data, id: editingId };
+        removedFotosOnEdit.forEach((oldUrl) => {
+          const loc = extractStorageBucketAndPath(oldUrl);
+          if (loc) storageDelete(loc.bucket, loc.path).catch(() => {});
+        });
         setMsg(<div className="flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-green-500" /> Evaluación actualizada</div>);
       } else {
         const postRes = await dbPost("metricas_progreso", data, { headers: { Prefer: "return=representation" } });
@@ -2701,6 +2728,14 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             entidad_id: selected.id
           }, { headers: { Prefer: "return=minimal" } }).catch(() => {});
         }
+      }
+
+      if (typeof window !== "undefined" && selected?.id) {
+        window.dispatchEvent(
+          new CustomEvent("flux:metricas-updated", {
+            detail: { clienteId: selected.id, source: "ProgresoCliente" },
+          })
+        );
       }
 
       // Sincronizar check-in al expediente clínico
@@ -2995,27 +3030,64 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
     setShowModal(true);
   };
 
-  const deleteFoto = async (metrica, fotoUrl) => {
-    const newFotos = parseFotos(metrica.fotos).filter(u => u !== fotoUrl);
-    setMetricas(prev => prev.map(m => m.id === metrica.id ? { ...m, fotos: newFotos } : m));
-    setExistingFotos(prev => prev.filter(u => u !== fotoUrl));
-
-    try {
-      await dbPatch(`metricas_progreso?id=eq.${metrica.id}`, { fotos: newFotos });
-      if (fotoUrl && fotoUrl.includes("storage/v1/object/public/progress-photos/")) {
-        const oldPath = fotoUrl.split("/public/progress-photos/")[1];
-        if (oldPath) {
-          storageDelete("progress-photos", oldPath).catch(err => console.warn("No se pudo borrar foto progreso", err));
-        }
-      } else if (fotoUrl && fotoUrl.includes("storage/v1/object/public/logos/")) {
-        const oldPath = fotoUrl.split("/public/logos/")[1];
-        if (oldPath) {
-          storageDelete("logos", oldPath).catch(err => console.warn("No se pudo borrar foto", err));
-        }
-      }
-    } catch (err) {
-      console.warn("Error borrando foto", err);
+  const removeEvaluationPhotoFromStorage = (fotoUrl) => {
+    const loc = extractStorageBucketAndPath(fotoUrl);
+    if (loc) {
+      storageDelete(loc.bucket, loc.path).catch((err) =>
+        console.warn("No se pudo borrar foto de evaluación en Storage:", err)
+      );
     }
+  };
+
+  const deleteFoto = (metrica, fotoUrl) => {
+    if (!metrica || !fotoUrl || isReadOnly) return;
+    setConfirmDelete({
+      title: "¿Eliminar fotografía de evaluación?",
+      description: "Esta fotografía se eliminará permanentemente de la evaluación seleccionada.",
+      confirmText: "Eliminar foto",
+      danger: true,
+      icon: "trash",
+      onConfirm: async () => {
+        setConfirmDelete(null);
+        if (lightbox === fotoUrl) setLightbox(null);
+
+        const prevFotos = parseFotos(metrica.fotos);
+        const newFotos = prevFotos.filter((u) => u !== fotoUrl);
+        setMetricas((prev) =>
+          prev.map((m) => (String(m.id) === String(metrica.id) ? { ...m, fotos: newFotos } : m))
+        );
+        setExistingFotos((prev) => prev.filter((u) => u !== fotoUrl));
+        updateQueryCache("metricas_progreso", (cachedList) => {
+          if (!Array.isArray(cachedList)) return cachedList;
+          return cachedList.map((m) =>
+            String(m.id) === String(metrica.id) ? { ...m, fotos: newFotos } : m
+          );
+        });
+
+        try {
+          await dbPatch(`metricas_progreso?id=eq.${metrica.id}`, { fotos: newFotos });
+          removeEvaluationPhotoFromStorage(fotoUrl);
+          if (typeof window !== "undefined" && selected?.id) {
+            window.dispatchEvent(
+              new CustomEvent("flux:metricas-updated", {
+                detail: { clienteId: selected.id, source: "ProgresoCliente" },
+              })
+            );
+          }
+        } catch (err) {
+          console.warn("Error borrando foto:", err);
+          setMetricas((prev) =>
+            prev.map((m) => (String(m.id) === String(metrica.id) ? { ...m, fotos: prevFotos } : m))
+          );
+          updateQueryCache("metricas_progreso", (cachedList) => {
+            if (!Array.isArray(cachedList)) return cachedList;
+            return cachedList.map((m) =>
+              String(m.id) === String(metrica.id) ? { ...m, fotos: prevFotos } : m
+            );
+          });
+        }
+      },
+    });
   };
 
   const deleteMetrica = (id) => {
@@ -3029,6 +3101,8 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
         const idStr = String(id);
         deletedIdsRef.current.add(idStr);
         const prevMetricas = metricas;
+        const targetMetrica = metricas.find((m) => String(m.id) === idStr);
+        const fotosToDelete = targetMetrica ? parseFotos(targetMetrica.fotos) : [];
         setConfirmDelete(null);
 
         // 1. Eliminación optimista instantánea (0ms) en el estado React
@@ -3059,6 +3133,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
 
         try {
           await dbDel(`metricas_progreso?id=eq.${idStr}`);
+          fotosToDelete.forEach(removeEvaluationPhotoFromStorage);
           if (typeof window !== "undefined" && selected?.id) {
             window.dispatchEvent(new CustomEvent("flux:metricas-updated", {
               detail: { clienteId: selected.id, source: "ProgresoCliente" }
@@ -3115,19 +3190,72 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
   ];
 
   const allClientPhotos = useMemo(() => {
-    const list = (mode === "historico" || sub === "historico") ? allLinkedMetricas : displayedMetricas;
-    return list.flatMap(m =>
+    const baseSource = isFreemium
+      ? displayedMetricas.slice(0, 1)
+      : [...allLinkedMetricas].sort(
+          (a, b) => new Date((b.fecha || "") + "T12:00:00") - new Date((a.fecha || "") + "T12:00:00")
+        );
+    return baseSource.flatMap((m) =>
       parseFotos(m.fotos)
         .filter(Boolean)
-        .map(url => ({
+        .map((url, fIdx) => ({
+          id: `eval-${m.id || m.fecha}-${fIdx}`,
           url,
           fecha: m.fecha,
           label: fmtDate(m.fecha),
           peso: m.peso,
           grasa_pct: m.grasa_pct,
+          musculo_pct: m.inbody_smm || m.calc_masa_muscular || m.musculo_pct || null,
+          notas: m.notas || null,
+          metrica: m,
         }))
     );
-  }, [mode, sub, allLinkedMetricas, displayedMetricas]);
+  }, [isFreemium, allLinkedMetricas, displayedMetricas]);
+
+  const lightboxGalleryIdx = useMemo(() => {
+    if (!lightbox) return -1;
+    return allClientPhotos.findIndex((p) => p.url === lightbox);
+  }, [lightbox, allClientPhotos]);
+
+  const handleStartClientComparison = useCallback(
+    (photoItem = null) => {
+      if (allClientPhotos.length < 2) return;
+      if (photoItem) {
+        const idx = allClientPhotos.findIndex((p) => p.url === photoItem.url);
+        if (idx !== -1) {
+          if (idx === 0) {
+            setClientCompAfterIdx(0);
+            setClientCompBeforeIdx(allClientPhotos.length - 1);
+          } else {
+            setClientCompBeforeIdx(idx);
+            setClientCompAfterIdx(0);
+          }
+        }
+      } else {
+        setClientCompBeforeIdx(null);
+        setClientCompAfterIdx(null);
+      }
+      setLightbox(null);
+      setShowClientComparator(true);
+    },
+    [allClientPhotos]
+  );
+
+  useEffect(() => {
+    if (!lightbox || lightboxGalleryIdx === -1 || allClientPhotos.length <= 1) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setLightbox(null);
+      else if (e.key === "ArrowLeft") {
+        const prevIdx = lightboxGalleryIdx > 0 ? lightboxGalleryIdx - 1 : allClientPhotos.length - 1;
+        setLightbox(allClientPhotos[prevIdx]?.url || null);
+      } else if (e.key === "ArrowRight") {
+        const nextIdx = lightboxGalleryIdx < allClientPhotos.length - 1 ? lightboxGalleryIdx + 1 : 0;
+        setLightbox(allClientPhotos[nextIdx]?.url || null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightbox, lightboxGalleryIdx, allClientPhotos]);
 
   const activeSection = mode || sub;
 
@@ -3185,6 +3313,18 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              {allClientPhotos.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowClientGalleryModal(true)}
+                  className="h-[38px] px-3 rounded-xl bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer text-xs sm:text-sm font-bold"
+                  title="Ver galería fotográfica completa"
+                >
+                  <Camera className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
+                  <span className="hidden sm:inline">Galería</span>
+                  <span className="text-[11px] font-mono text-[#6B7A8D]">({allClientPhotos.length})</span>
+                </button>
+              )}
               {!isReadOnly && (
                 <button
                   onClick={openNewEvaluation}
@@ -3202,6 +3342,28 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                   variant="subtle"
                   buttonLabel="Más opciones de evaluación"
                   items={[
+                    ...(allClientPhotos.length > 0
+                      ? [
+                          {
+                            id: "gallery_eval",
+                            label: `Galería fotográfica (${allClientPhotos.length})`,
+                            subtitle: "Todas las fotos registradas en evaluaciones",
+                            icon: <Camera size={16} />,
+                            onClick: () => setShowClientGalleryModal(true),
+                          },
+                        ]
+                      : []),
+                    ...(allClientPhotos.length >= 2
+                      ? [
+                          {
+                            id: "compare_eval",
+                            label: "Comparar Antes / Después",
+                            subtitle: "Contraste visual entre evaluaciones",
+                            icon: <ArrowLeftRight size={16} />,
+                            onClick: () => handleStartClientComparison(null),
+                          },
+                        ]
+                      : []),
                     {
                       id: "pdf_eval",
                       label: isFreemium ? "Descargar PDF (PRO)" : "Descargar PDF",
@@ -7940,18 +8102,316 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
         );
       })()}
 
-      {/* Lightbox */}
-      {lightbox&&createPortal(
-        <div onClick={()=>setLightbox(null)} className="fixed inset-0 bg-black/90 flex items-center justify-center z-[9999] cursor-zoom-out p-4">
-          {/\.(mp4|webm|mov)($|\?)/i.test(lightbox) ? (
-            <video src={lightbox} autoPlay loop muted playsInline controls className="max-w-[90vw] max-h-[90vh] rounded-[14px] object-contain shadow-2xl" />
+      {/* Modal Galería Fotográfica Consolidada del Paciente */}
+      {showClientGalleryModal &&
+        createPortal(
+          <div
+            onClick={() => setShowClientGalleryModal(false)}
+            className="fixed inset-0 z-[9980] bg-[#0B1929]/65 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-6"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full md:max-w-4xl bg-white rounded-t-3xl md:rounded-3xl max-h-[92dvh] md:max-h-[88vh] flex flex-col shadow-2xl border-t md:border border-[#E2E8F0] overflow-hidden"
+            >
+              <div className="px-4 sm:px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between gap-3 shrink-0">
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-bold text-[#0B1929] truncate">
+                    Galería de Evaluaciones · {selected?.nombre || "Paciente"}
+                  </h3>
+                  <p className="text-xs text-[#6B7A8D] font-mono">
+                    {allClientPhotos.length} fotografía{allClientPhotos.length === 1 ? "" : "s"} registrada{allClientPhotos.length === 1 ? "" : "s"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {allClientPhotos.length >= 2 && (
+                    <button
+                      type="button"
+                      onClick={() => handleStartClientComparison(null)}
+                      className="h-9 px-3.5 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-bold hover:opacity-90 transition-opacity inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <ArrowLeftRight className="w-3.5 h-3.5" />
+                      <span>Comparar</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowClientGalleryModal(false)}
+                    className="w-9 h-9 rounded-xl bg-[#F0F4FA] hover:bg-[#E2E8F0] text-[#0B1929] flex items-center justify-center transition-colors cursor-pointer"
+                    title="Cerrar galería"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-4 sm:p-6 overflow-y-auto min-h-0 flex-1">
+                {allClientPhotos.length > 0 ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                    {allClientPhotos.map((p) => (
+                      <div
+                        key={p.id}
+                        onClick={() => setLightbox(p.url)}
+                        className="relative aspect-[4/5] rounded-2xl overflow-hidden cursor-pointer border border-[#E2E8F0] bg-gray-100 group shadow-2xs hover:shadow-md transition-all"
+                      >
+                        <CachedImage
+                          src={p.url}
+                          alt={p.label}
+                          loading="lazy"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent pointer-events-none" />
+                        <div className="absolute top-2.5 right-2.5 flex items-center gap-1 z-10 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                          {allClientPhotos.length >= 2 && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleStartClientComparison(p);
+                              }}
+                              title="Comparar esta foto"
+                              className="w-7 h-7 rounded-full bg-white/95 hover:bg-white text-[#0B1929] flex items-center justify-center shadow-md cursor-pointer"
+                            >
+                              <Sparkles className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
+                            </button>
+                          )}
+                          {!isReadOnly && p.metrica && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deleteFoto(p.metrica, p.url);
+                              }}
+                              title="Eliminar foto"
+                              className="w-7 h-7 rounded-full bg-red-500 hover:bg-red-600 text-white flex items-center justify-center shadow-md cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        <div className="absolute bottom-2.5 inset-x-2.5 z-10 text-white">
+                          <p className="text-xs font-bold truncate">{p.label || "Evaluación"}</p>
+                          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                            {p.peso && (
+                              <span className="text-[10px] font-bold bg-white/20 backdrop-blur-xs px-1.5 py-0.5 rounded">
+                                {p.peso} kg
+                              </span>
+                            )}
+                            {p.grasa_pct && (
+                              <span className="text-[10px] font-semibold text-slate-200">
+                                {p.grasa_pct}% grasa
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="py-12 text-center text-[#6B7A8D] text-sm">
+                    Este expediente aún no tiene fotografías registradas.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Modal Comparador Antes vs Después del Paciente */}
+      {showClientComparator &&
+        allClientPhotos.length >= 2 &&
+        createPortal(
+          <div
+            onClick={() => setShowClientComparator(false)}
+            className="fixed inset-0 z-[9985] bg-[#0B1929]/65 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-6"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full md:max-w-4xl bg-white rounded-t-3xl md:rounded-3xl max-h-[94dvh] md:max-h-[90vh] overflow-y-auto shadow-2xl border-t md:border border-[#E2E8F0] modal-safe-footer"
+            >
+              <BeforeAfterComparator
+                photos={allClientPhotos}
+                brand={brand}
+                clienteNombre={selected?.nombre}
+                initialBeforeIdx={clientCompBeforeIdx}
+                initialAfterIdx={clientCompAfterIdx}
+                onClose={() => setShowClientComparator(false)}
+                isActive={showClientComparator && !lightbox}
+                embedded
+              />
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Lightbox (con navegación completa cuando corresponde a fotos de evaluación) */}
+      {lightbox &&
+        createPortal(
+          lightboxGalleryIdx !== -1 ? (
+            (() => {
+              const activePhoto = allClientPhotos[lightboxGalleryIdx];
+              const goPrev = () => {
+                const prevIdx =
+                  lightboxGalleryIdx > 0 ? lightboxGalleryIdx - 1 : allClientPhotos.length - 1;
+                setLightbox(allClientPhotos[prevIdx]?.url || null);
+              };
+              const goNext = () => {
+                const nextIdx =
+                  lightboxGalleryIdx < allClientPhotos.length - 1 ? lightboxGalleryIdx + 1 : 0;
+                setLightbox(allClientPhotos[nextIdx]?.url || null);
+              };
+              return (
+                <div
+                  onClick={() => setLightbox(null)}
+                  className="fixed inset-0 bg-black/95 backdrop-blur-md flex flex-col justify-between z-[9999] select-none"
+                >
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between text-white border-b border-white/10 bg-black/40"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="bg-blue-600 text-white text-[10px] sm:text-xs font-bold px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5 shrink-0">
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>Evaluación</span>
+                      </span>
+                      <span className="text-xs sm:text-sm text-slate-200 font-semibold truncate">
+                        {activePhoto.label || "Sin fecha"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <span className="text-xs text-slate-300 font-bold bg-white/10 px-2 py-0.5 rounded-md font-mono">
+                        {lightboxGalleryIdx + 1} / {allClientPhotos.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setLightbox(null)}
+                        className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div
+                    className="flex-1 relative flex items-center justify-center p-2 sm:p-6 overflow-hidden"
+                    onTouchStart={(e) => {
+                      lightboxTouchXRef.current = e.touches[0].clientX;
+                    }}
+                    onTouchEnd={(e) => {
+                      if (lightboxTouchXRef.current === null || allClientPhotos.length <= 1) return;
+                      const diff = lightboxTouchXRef.current - e.changedTouches[0].clientX;
+                      if (diff > 50) goNext();
+                      else if (diff < -50) goPrev();
+                      lightboxTouchXRef.current = null;
+                    }}
+                  >
+                    {allClientPhotos.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          goPrev();
+                        }}
+                        className="absolute left-3 sm:left-6 z-20 w-11 h-11 rounded-full bg-black/60 hover:bg-black/85 text-white border border-white/20 flex items-center justify-center cursor-pointer shadow-lg"
+                        title="Foto anterior"
+                      >
+                        <ChevronLeft className="w-6 h-6" />
+                      </button>
+                    )}
+
+                    {allClientPhotos.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          goNext();
+                        }}
+                        className="absolute right-3 sm:right-6 z-20 w-11 h-11 rounded-full bg-black/60 hover:bg-black/85 text-white border border-white/20 flex items-center justify-center cursor-pointer shadow-lg"
+                        title="Foto siguiente"
+                      >
+                        <ChevronRight className="w-6 h-6" />
+                      </button>
+                    )}
+
+                    <CachedImage
+                      src={activePhoto.url}
+                      alt={activePhoto.label || "Foto"}
+                      className="max-h-[70vh] sm:max-h-[75vh] w-auto max-w-[95vw] object-contain rounded-2xl shadow-2xl"
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  </div>
+
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="px-4 py-3 sm:px-8 sm:py-4 bg-[#0B1929]/90 border-t border-white/10 text-white flex flex-col sm:flex-row items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 flex-wrap justify-center sm:justify-start">
+                      {(activePhoto.peso || activePhoto.grasa_pct || activePhoto.musculo_pct) && (
+                        <div className="flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded-xl border border-white/15 text-xs font-semibold">
+                          {activePhoto.peso && <span>{activePhoto.peso} kg</span>}
+                          {activePhoto.grasa_pct && <span>• {activePhoto.grasa_pct}% grasa</span>}
+                          {activePhoto.musculo_pct && <span>• {activePhoto.musculo_pct} kg músc.</span>}
+                        </div>
+                      )}
+                      {activePhoto.notas && (
+                        <p className="text-[11px] text-slate-300 max-w-md truncate">{activePhoto.notas}</p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {allClientPhotos.length >= 2 && (
+                        <button
+                          type="button"
+                          onClick={() => handleStartClientComparison(activePhoto)}
+                          className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--brand-primary)] text-white hover:opacity-90 transition-opacity cursor-pointer shadow-sm"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>Comparar</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadOrShareMedia({
+                            url: activePhoto.url,
+                            fileName: `FLUX_Eval_${activePhoto.fecha || "Foto"}.jpg`,
+                            title: `Evaluación ${selected?.nombre || "FLUX"}`,
+                          })
+                        }
+                        className="p-2 rounded-xl text-slate-300 hover:text-white bg-white/10 hover:bg-white/20 transition-colors cursor-pointer"
+                        title="Guardar o compartir imagen"
+                      >
+                        <Download className="w-4 h-4" />
+                      </button>
+                      {!isReadOnly && activePhoto.metrica && (
+                        <button
+                          type="button"
+                          onClick={() => deleteFoto(activePhoto.metrica, activePhoto.url)}
+                          className="p-2 rounded-xl text-rose-300 hover:text-rose-100 bg-rose-500/20 hover:bg-rose-500/30 transition-colors cursor-pointer"
+                          title="Eliminar foto de evaluación"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()
           ) : (
-            <img src={lightbox} className="max-w-[90vw] max-h-[90vh] rounded-[14px] object-contain shadow-2xl" alt=""/>
-          )}
-          <div className="absolute top-5 right-6 text-white text-3xl cursor-pointer font-bold" onClick={()=>setLightbox(null)}><X className="w-8 h-8" /></div>
-        </div>,
-        document.body
-      )}
+            <div onClick={() => setLightbox(null)} className="fixed inset-0 bg-black/90 flex items-center justify-center z-[9999] cursor-zoom-out p-4">
+              {/\.(mp4|webm|mov)($|\?)/i.test(lightbox) ? (
+                <video src={lightbox} autoPlay loop muted playsInline controls className="max-w-[90vw] max-h-[90vh] rounded-[14px] object-contain shadow-2xl" />
+              ) : (
+                <img src={lightbox} className="max-w-[90vw] max-h-[90vh] rounded-[14px] object-contain shadow-2xl" alt="" />
+              )}
+              <div className="absolute top-5 right-6 text-white text-3xl cursor-pointer font-bold" onClick={() => setLightbox(null)}>
+                <X className="w-8 h-8" />
+              </div>
+            </div>
+          ),
+          document.body
+        )}
 
       <ConfirmModal
         isOpen={Boolean(confirmDelete)}
