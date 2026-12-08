@@ -6408,13 +6408,12 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                             <h4 className="text-xs sm:text-sm font-semibold text-[#0B1929] shrink-0">
                               Resumen para dieta
                             </h4>
-                            <span className="text-[11px] font-medium text-[#6B7A8D] truncate">
+                            <span className="text-[11px] font-medium text-[#6B7A8D] leading-snug">
                               {[
                                 smartPrescription.goalInfo?.title
                                   ? `${smartPrescription.goalInfo.title} (${smartPrescription.goalInfo.pct > 0 ? `+${smartPrescription.goalInfo.pct}%` : `${smartPrescription.goalInfo.pct}%`})`
                                   : null,
                                 targetKcal ? `${targetKcal} kcal` : null,
-                                dietaBadge || null,
                               ].filter(Boolean).join(" · ")}
                             </span>
                           </div>
@@ -6582,7 +6581,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                   );
                 })()}
 
-            <div className="flex items-center justify-between mb-1 md:mb-3 gap-2 px-3.5 md:px-0 flex-nowrap">
+            <div className="flex items-center justify-between pt-3.5 md:pt-0 mb-1.5 md:mb-3 gap-2 px-3.5 md:px-0 flex-nowrap">
               <div className="flex items-center gap-1.5 sm:gap-2 shrink min-w-0">
                 <span className="font-bold text-[#0B1929] text-sm sm:text-base whitespace-nowrap">
                   {/* En móvil: Breve y limpio sin saturar la pantalla */}
@@ -6941,11 +6940,11 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                         <h4 className="text-xs sm:text-sm font-semibold text-[#0B1929] shrink-0">
                           Resumen para rutina
                         </h4>
-                        <span className={`text-[11px] font-medium truncate ${p.tieneLesiones ? "text-rose-600" : "text-[#6B7A8D]"}`}>
+                        <span className={`text-[11px] font-medium leading-snug ${p.tieneLesiones ? "text-rose-600" : "text-[#6B7A8D]"}`}>
                           {[
                             p.goalTitle || null,
-                            p.frecuenciaLabel || null,
-                            rutinaBadge || null,
+                            p.frecuenciaLabel ? p.frecuenciaLabel.replace(/\s*d[ií]as\s*\/\s*semana.*$/i, " d/sem") : null,
+                            p.tieneLesiones ? "Adaptada por lesión" : "IA",
                           ].filter(Boolean).join(" · ")}
                         </span>
                       </div>
@@ -7075,7 +7074,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               );
             })()}
 
-            <div className="flex items-center justify-between mb-1 md:mb-3 gap-2 px-3.5 md:px-0 flex-nowrap">
+            <div className="flex items-center justify-between pt-3.5 md:pt-0 mb-1.5 md:mb-3 gap-2 px-3.5 md:px-0 flex-nowrap">
               <div className="flex items-center gap-1.5 sm:gap-2 shrink min-w-0">
                 <span className="font-bold text-[#0B1929] text-sm sm:text-base whitespace-nowrap">
                   {/* En móvil: Breve y limpio sin saturar la pantalla */}

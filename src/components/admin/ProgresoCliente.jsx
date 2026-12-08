@@ -599,6 +599,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
 
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [expandedMetricsMap, setExpandedMetricsMap] = useState({});
+  const [expandedEvalMap, setExpandedEvalMap] = useState({});
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [paywallFeature, setPaywallFeature] = useState("metricas");
   const openPaywall = (feature = "metricas") => {
@@ -3143,7 +3144,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
       {/* ── EVALUACIONES ── */}
       {activeSection === "evaluaciones" && (
         <div>
-          <div className="flex items-center justify-between gap-2 py-2.5 md:py-0 px-4 md:px-0 mb-0 md:mb-3 bg-white md:bg-transparent border-b md:border-b-0 border-[#E2E8F0] flex-nowrap">
+          <div className="flex items-center justify-between gap-2 pt-3.5 pb-1 md:py-0 px-4 md:px-0 mb-0 md:mb-3 bg-white md:bg-transparent flex-nowrap">
             <div className="flex items-center gap-1.5 sm:gap-2 shrink min-w-0">
               <span className="font-bold text-[#0B1929] text-sm sm:text-base whitespace-nowrap">
                 {cycleInfo.enfoque ? (
@@ -3225,6 +3226,33 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             const isFreemium = isCivil && selected?.plan_tipo !== 'premium';
             const isLocked = isFreemium && idx > 0;
             const cycleName = ciclos.find(c => String(c.id) === String(m.ciclo_id))?.nombre?.split("|")[0];
+            const isCollapsibleEval = idx > 0 && !isLocked;
+            const isEvalOpen = idx === 0 || isLocked || Boolean(expandedEvalMap[m.id]);
+
+            if (isCollapsibleEval && !isEvalOpen) {
+              const summaryParts = [
+                m.peso ? `${m.peso} kg` : null,
+                m.grasa_pct ? `${m.grasa_pct}% grasa` : null,
+                (m.calc_masa_muscular || m.inbody_smm) ? `${m.calc_masa_muscular || m.inbody_smm} kg músc.` : null,
+              ].filter(Boolean).join(" · ");
+              return (
+                <div
+                  key={m.id}
+                  onClick={() => setExpandedEvalMap((p) => ({ ...p, [m.id]: true }))}
+                  className="bg-white rounded-none md:rounded-2xl border-b md:border border-[rgba(15,23,42,0.08)] px-4 py-3 mb-0 md:mb-2.5 flex items-center justify-between gap-2.5 cursor-pointer hover:bg-[#F8FAFC] transition-colors"
+                >
+                  <div className="min-w-0 flex items-center gap-2.5">
+                    <Calendar className="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0" />
+                    <span className="font-bold text-sm text-[#0B1929] whitespace-nowrap">{fmtDate(m.fecha)}</span>
+                    {summaryParts && (
+                      <span className="text-xs text-[#6B7A8D] truncate font-mono flux-num">{summaryParts}</span>
+                    )}
+                  </div>
+                  <ChevronDown className="w-4 h-4 text-[#6B7A8D] shrink-0" />
+                </div>
+              );
+            }
+
             return (
               <div key={m.id} className="relative bg-white rounded-none md:rounded-2xl border-b md:border border-[rgba(15,23,42,0.08)] p-4 mb-0 md:mb-3 overflow-hidden">
                 {isLocked && (
@@ -3271,6 +3299,16 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span className="hidden sm:inline">Borrar</span>
+                      </button>
+                    )}
+                    {isCollapsibleEval && (
+                      <button
+                        type="button"
+                        onClick={() => setExpandedEvalMap((p) => ({ ...p, [m.id]: false }))}
+                        className="h-9 w-9 rounded-xl bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#6B7A8D] flex items-center justify-center cursor-pointer transition-colors"
+                        title="Colapsar evaluación"
+                      >
+                        <ChevronDown className="w-4 h-4 rotate-180" />
                       </button>
                     )}
                   </div>
