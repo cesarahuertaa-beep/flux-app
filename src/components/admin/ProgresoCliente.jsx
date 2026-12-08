@@ -35,6 +35,7 @@ import { createPortal } from "react-dom";
 import { dbPeek, dbGet, dbGetFresh, updateQueryCache, invalidateCache, dbPost, dbPatch, dbUpsert, dbDel, storageUpload, storageDelete } from "../../lib/supabase";
 import { useBrand } from "../BrandContext";
 import { useBackButton } from "../../lib/backButtonHandler";
+import { ActionMenu } from "../ui/ActionMenu";
 import { generateProgresoPDF } from "../../utils/pdf";
 import { parseFotos, parseLocalDateNoon, getSemanasConFecha, getCurrentCycleWeekInfo, getVisibleCycleWeeks, compressImageIfNeeded } from "../../utils/helpers";
 import {
@@ -3144,29 +3145,16 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
           <div className="flex items-center justify-between gap-2 py-2.5 md:py-0 px-4 md:px-0 mb-0 md:mb-3 bg-white md:bg-transparent border-b md:border-b-0 border-[#E2E8F0] flex-nowrap">
             <div className="flex items-center gap-1.5 sm:gap-2 shrink min-w-0">
               <span className="font-bold text-[#0B1929] text-sm sm:text-base whitespace-nowrap">
-                {/* En móvil: Breve y limpio sin saturar la pantalla */}
-                <span className="inline sm:hidden">
-                  Evaluaciones{" "}
-                  <span className="text-[#6B7A8D] font-normal">({displayedMetricas.length})</span>
-                </span>
-                {/* En desktop: Título descriptivo completo */}
-                <span className="hidden sm:inline">
-                  {cycleInfo.enfoque ? (
-                    <>
-                      <span>{cycleInfo.enfoque}</span>
-                      <span className="text-xs sm:text-sm font-semibold text-[var(--brand-primary)] ml-1.5">
-                        · {cycleInfo.nombreBase}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Evaluación del plan:</span>{" "}
-                      <span className="text-[var(--brand-primary)]">{cycleInfo.nombreBase}</span>
-                    </>
-                  )}
-                  <span className="text-[#6B7A8D] font-normal ml-1.5">
-                    ({displayedMetricas.length})
-                  </span>
+                {cycleInfo.enfoque ? (
+                  <>
+                    <span className="hidden sm:inline">{cycleInfo.enfoque} · </span>
+                    <span>Evaluaciones</span>
+                  </>
+                ) : (
+                  <span>Evaluaciones</span>
+                )}
+                <span className="text-[#6B7A8D] font-normal ml-1.5">
+                  ({displayedMetricas.length})
                 </span>
               </span>
 
@@ -3177,40 +3165,39 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {displayedMetricas.length > 0 && (
-                <button
-                  onClick={() => {
-                    if (isFreemium) {
-                      openPaywall("metricas");
-                      return;
-                    }
-                    generateProgresoPDF(selected, displayedMetricas, brand);
-                  }}
-                  className="h-[38px] min-w-[38px] px-2.5 sm:px-3.5 rounded-xl border border-[#E2E8F0] bg-white text-[#0B1929] hover:bg-gray-50 transition-colors flex items-center justify-center sm:gap-1.5 cursor-pointer shadow-2xs relative text-xs sm:text-sm font-bold"
-                  title="Descargar Reporte PDF"
-                >
-                  <FileText className="w-4 h-4 text-[var(--brand-primary)] shrink-0" />
-                  <span className="hidden sm:inline">PDF</span>
-                  {isFreemium && (
-                    <>
-                      <span className="sm:hidden absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-500 border border-white" />
-                      <span className="hidden sm:inline text-[9px] bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded-full font-bold ml-0.5">
-                        PRO
-                      </span>
-                    </>
-                  )}
-                </button>
-              )}
+            <div className="flex items-center gap-2 shrink-0">
               {!isReadOnly && (
                 <button
                   onClick={openNewEvaluation}
-                  className={`${displayedMetricas.length === 0 ? "hidden sm:inline-flex" : "inline-flex"} h-[38px] min-w-[38px] px-2.5 sm:px-3.5 rounded-xl bg-[var(--brand-primary)] text-white hover:opacity-90 transition-colors items-center justify-center sm:gap-1.5 cursor-pointer shadow-sm text-xs sm:text-sm font-bold`}
+                  className={`${displayedMetricas.length === 0 ? "hidden sm:inline-flex" : "inline-flex"} h-[38px] px-3.5 rounded-xl bg-[var(--brand-primary)] text-white hover:opacity-90 transition-opacity items-center justify-center gap-1.5 cursor-pointer text-xs sm:text-sm font-bold`}
                   title="Nueva evaluación"
                 >
                   <Plus className="w-4 h-4 shrink-0" />
-                  <span className="hidden sm:inline">Nueva evaluación</span>
+                  <span>Evaluación</span>
                 </button>
+              )}
+              {displayedMetricas.length > 0 && (
+                <ActionMenu
+                  title="Opciones de evaluación"
+                  size="md"
+                  variant="subtle"
+                  buttonLabel="Más opciones de evaluación"
+                  items={[
+                    {
+                      id: "pdf_eval",
+                      label: isFreemium ? "Descargar PDF (PRO)" : "Descargar PDF",
+                      subtitle: "Reporte de composición y seguimiento",
+                      icon: <FileText size={16} />,
+                      onClick: () => {
+                        if (isFreemium) {
+                          openPaywall("metricas");
+                          return;
+                        }
+                        generateProgresoPDF(selected, displayedMetricas, brand);
+                      },
+                    },
+                  ]}
+                />
               )}
             </div>
           </div>
@@ -3238,7 +3225,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             const isLocked = isFreemium && idx > 0;
             const cycleName = ciclos.find(c => String(c.id) === String(m.ciclo_id))?.nombre?.split("|")[0];
             return (
-              <div key={m.id} className="relative bg-white rounded-none md:rounded-[14px] border-b md:border border-[#E2E8F0] p-3.5 sm:p-4 mb-0 md:mb-3 shadow-none md:shadow-sm overflow-hidden">
+              <div key={m.id} className="relative bg-white rounded-none md:rounded-2xl border-b md:border border-[rgba(15,23,42,0.08)] p-4 mb-0 md:mb-3 overflow-hidden">
                 {isLocked && (
                   <div
                     onClick={() => openPaywall("metricas")}
@@ -3271,7 +3258,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       onClick={()=>startEdit(m)}
-                      className="border border-[#E2E8F0] text-[#6B7A8D] p-1.5 sm:px-2.5 sm:py-1 rounded-lg text-xs font-bold hover:bg-gray-50 transition-colors flex items-center gap-1 cursor-pointer"
+                      className="h-8 sm:h-8 px-2.5 rounded-xl bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[var(--brand-primary)] text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer"
                       title={isReadOnly ? "Ver detalles" : "Editar evaluación"}
                     >
                       {isReadOnly ? <Eye className="w-3.5 h-3.5" /> : <Edit2 className="w-3.5 h-3.5" />}
@@ -3280,7 +3267,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                     {!isReadOnly && (
                       <button
                         onClick={()=>deleteMetrica(m.id)}
-                        className="bg-red-50 text-red-600 p-1.5 sm:px-2.5 sm:py-1 rounded-lg text-xs font-bold hover:bg-red-100 transition-colors flex items-center gap-1 cursor-pointer"
+                        className="h-8 sm:h-8 px-2.5 rounded-xl bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100 transition-colors flex items-center gap-1 cursor-pointer"
                         title="Eliminar evaluación"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -3296,16 +3283,17 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                     {m.eval_objetivo && (() => {
                       const g = getGoalPresetInfo(m.eval_objetivo);
                       return g ? (
-                        <span className="inline-flex items-center gap-1 bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] px-2 py-0.5 rounded-md font-bold whitespace-nowrap">
-                          <Target className="w-3 h-3" /> {g.title} ({g.pct > 0 ? `+${g.pct}%` : `${g.pct}%`})
+                        <span className="inline-flex items-center gap-1 bg-indigo-50/80 text-indigo-700 text-[10.5px] px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap">
+                          <Target className="w-3 h-3 shrink-0" /> {g.title} ({g.pct > 0 ? `+${g.pct}%` : `${g.pct}%`})
                         </span>
                       ) : null;
                     })()}
                     {m.eval_faf && (() => {
                       const f = getActivityFactorInfo(m.eval_faf);
                       return f ? (
-                        <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 border border-amber-200 text-[10px] px-2 py-0.5 rounded-md font-bold whitespace-nowrap">
-                          <Flame className="w-3 h-3" /> FAF {f.value} ({f.label})
+                        <span className="inline-flex items-center gap-1 bg-amber-50/80 text-amber-800 text-[10.5px] px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap">
+                          <Flame className="w-3 h-3 shrink-0" /> FAF {f.value}
+                          <span className="hidden sm:inline">({f.label})</span>
                         </span>
                       ) : null;
                     })()}
@@ -3324,21 +3312,22 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                           ? `${baseLabel} · ${formulaShort}`
                           : m.prescribed_macros?.modeLabel || baseLabel;
                       return (
-                        <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md font-bold whitespace-nowrap border ${
+                        <span className={`inline-flex items-center gap-1 text-[10.5px] px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap ${
                           mode === "ia"
-                            ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                            ? "bg-indigo-50/80 text-indigo-700"
                             : mode === "manual"
-                            ? "bg-amber-50 text-amber-700 border-amber-200"
-                            : "bg-blue-50 text-blue-700 border-blue-200"
+                            ? "bg-amber-50/80 text-amber-800"
+                            : "bg-blue-50/80 text-blue-700"
                         }`}>
                           {mode === "ia" ? (
-                            <Sparkles className="w-3 h-3 text-indigo-600" />
+                            <Sparkles className="w-3 h-3 text-indigo-600 shrink-0" />
                           ) : mode === "manual" ? (
-                            <Edit2 className="w-3 h-3 text-amber-600" />
+                            <Edit2 className="w-3 h-3 text-amber-600 shrink-0" />
                           ) : (
-                            <Calculator className="w-3 h-3 text-blue-600" />
+                            <Calculator className="w-3 h-3 text-blue-600 shrink-0" />
                           )}
-                          <span>{kcal} kcal ({label})</span>
+                          <span>{kcal} kcal</span>
+                          <span className="hidden sm:inline">({label})</span>
                         </span>
                       );
                     })()}
@@ -3374,7 +3363,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
 
                 {/* Check-in de Seguimiento registrado con esta evaluación */}
                 {Boolean(m.checkin_energia || m.checkin_saciedad || m.checkin_digestion || m.checkin_descanso || m.nivel_estres || m.checkin_observaciones || m.checkin_ajustes) && (
-                  <div className="mt-2.5 pt-2.5 md:pt-3 bg-transparent md:bg-gradient-to-r md:from-blue-50/80 md:to-slate-50 border-t border-[#F0F4FA] md:border md:border-blue-100 rounded-none md:rounded-xl md:p-3 text-xs space-y-1.5">
+                  <div className="mt-3 bg-[#F7F9FC] md:bg-gradient-to-r md:from-blue-50/80 md:to-slate-50 border border-[rgba(15,23,42,0.06)] md:border-blue-100 rounded-xl p-3 text-xs space-y-1.5">
                     <div className="flex items-center gap-1.5 font-bold text-[#0B1929] text-xs">
                       <Activity className="w-3.5 h-3.5 text-[var(--brand-primary)]" />
                       <span>Check-in de Seguimiento</span>
