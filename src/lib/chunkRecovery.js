@@ -16,6 +16,7 @@ export function isChunkLoadError(err) {
     msg.includes("dynamically imported module") ||
     msg.includes("Importing a module script failed") ||
     msg.includes("error loading dynamically imported module") ||
+    msg.includes("Unable to preload CSS") ||
     msg.includes("Expected a JavaScript") ||
     msg.includes("vite:preloadError")
   );
@@ -108,8 +109,11 @@ export async function tryAutoRecoverChunk(err) {
       if (prevCount >= 4) return false;
 
       const serverChanged = await hasNewServerVersion().catch(() => false);
-      if (prevCount === 0 || serverChanged) {
-        sessionStorage.setItem(CHUNK_RETRY_AT_KEY, String(now));
+      if (prevCount < 3 || serverChanged) {
+        if (prevCount > 0 && !serverChanged) {
+          await new Promise((r) => setTimeout(r, 700 * prevCount));
+        }
+        sessionStorage.setItem(CHUNK_RETRY_AT_KEY, String(Date.now()));
         sessionStorage.setItem(CHUNK_RETRY_COUNT_KEY, String(prevCount + 1));
         await reloadWithCacheBust({ preserveRetryState: true });
         return true;

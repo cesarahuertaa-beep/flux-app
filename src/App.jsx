@@ -492,7 +492,7 @@ export default function App() {
               <Route path="/terminos" element={<Terminos />} />
               <Route path="/" element={
                 isAppMode
-                  ? <Navigate to={session ? "/app" : "/login"} replace />
+                  ? (restoring ? <FullScreenLoader /> : <Navigate to={session ? "/app" : "/login"} replace />)
                   : <Landing session={session} onLogout={handleLogout} />
               } />
               <Route path="/login" element={

@@ -5,6 +5,22 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   base: '/',
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          minSize: 12000,
+          groups: [
+            {
+              name: 'lucide-icons',
+              test: /node_modules[\\/]lucide-react/,
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     tailwindcss(),
     react(),
