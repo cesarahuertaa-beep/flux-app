@@ -1068,16 +1068,6 @@ export default function Training({
                       · Protegida
                     </span>
                   </div>
-                  {typeof onSetSessionFinalized === "function" && (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmReopenSession(true)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-600 hover:text-white text-[11px] font-bold transition-colors cursor-pointer shrink-0"
-                    >
-                      <Unlock size={11} />
-                      <span>Desbloquear</span>
-                    </button>
-                  )}
                 </div>
               )}
             </div>
