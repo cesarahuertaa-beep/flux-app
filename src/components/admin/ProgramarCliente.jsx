@@ -5986,31 +5986,36 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
             )}
           </div>
 
-          {/* Fila 3: Switch principal anclado (Evaluación | Nutrición | Rutina) + Escritorio inline Programar/Tracking */}
-          {ciclos.length > 0 && (
-            <div className="pt-1 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-              <div className="grid grid-cols-3 sm:inline-flex gap-1 bg-[#F0F4FA] rounded-xl p-1 h-[42px] w-full sm:w-max">
-                {[
-                  { k: "progreso", ic: <BarChart2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />, lb: "Evaluación" },
-                  ...(serviciosActivos.nutricion ? [{ k: "nutri", ic: <Utensils className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />, lb: "Nutrición" }] : []),
-                  ...(serviciosActivos.entrenamiento ? [{ k: "deporte", ic: <Dumbbell className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />, lb: "Rutina" }] : []),
-                ].map(({ k, ic, lb }) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setSubtab(k)}
-                    className={`flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-5 rounded-lg text-[11px] sm:text-sm whitespace-nowrap transition-all cursor-pointer ${
-                      subtab === k
-                        ? "bg-white shadow-sm text-[var(--brand-primary)] font-bold"
-                        : "text-[#6B7A8D] hover:text-[#0B1929] font-medium"
-                    }`}
-                  >
-                    {ic} <span>{lb}</span>
-                  </button>
-                ))}
+          {/* Fila 3: Switch principal anclado (Evaluación | Nutrición | Rutina) */}
+          {ciclos.length > 0 && (() => {
+            const switchTabs = [
+              { k: "progreso", ic: <BarChart2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />, lb: "Evaluación" },
+              ...(serviciosActivos.nutricion ? [{ k: "nutri", ic: <Utensils className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />, lb: "Nutrición" }] : []),
+              ...(serviciosActivos.entrenamiento ? [{ k: "deporte", ic: <Dumbbell className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />, lb: "Rutina" }] : []),
+            ];
+            const mobileColsClass =
+              switchTabs.length === 1 ? "grid-cols-1" : switchTabs.length === 2 ? "grid-cols-2" : "grid-cols-3";
+            return (
+              <div className="pt-1 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+                <div className={`grid ${mobileColsClass} sm:inline-flex gap-1 bg-[#F0F4FA] rounded-xl p-1 h-[42px] w-full sm:w-max`}>
+                  {switchTabs.map(({ k, ic, lb }) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setSubtab(k)}
+                      className={`flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-5 rounded-lg text-[11px] sm:text-sm whitespace-nowrap transition-all cursor-pointer ${
+                        subtab === k
+                          ? "bg-white shadow-sm text-[var(--brand-primary)] font-bold"
+                          : "text-[#6B7A8D] hover:text-[#0B1929] font-medium"
+                      }`}
+                    >
+                      {ic} <span>{lb}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
       )}
 
