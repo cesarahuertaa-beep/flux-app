@@ -3237,28 +3237,26 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                   </div>
                 )}
                 <div className={isLocked ?"blur-sm pointer-events-none select-none" :""}>
-                {/* ── Fila Superior de la Evaluación: Fecha, badges y acciones compactas ── */}
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                {/* ── Fila Superior de la Evaluación: Fecha, metadata editorial y acciones ── */}
+                <div className="flex items-start justify-between gap-2 mb-2.5">
+                  <div className="min-w-0">
                     <span className="font-bold text-[var(--brand-primary)] text-sm sm:text-[15px] flex items-center gap-1.5 whitespace-nowrap">
                       <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> {fmtDate(m.fecha)}
                     </span>
-                    {idx===0 && (
-                      <span className="bg-[var(--brand-primary)]/10 text-[var(--brand-primary)] text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full font-bold whitespace-nowrap">
-                        Más reciente
-                      </span>
-                    )}
-                    {m.metodo_evaluacion && (
-                      <span className={`text-[9.5px] sm:text-[10px] px-1.5 sm:px-2 py-0.5 rounded-md font-bold uppercase tracking-wide whitespace-nowrap ${m.metodo_evaluacion === 'inbody' ? 'bg-purple-50 text-purple-600 border border-purple-100' : m.metodo_evaluacion === 'basico' ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-blue-50 text-blue-600 border border-blue-100'}`}>
-                        {getMetodoLabel(m.metodo_evaluacion)}
-                      </span>
+                    {(idx === 0 || m.metodo_evaluacion) && (
+                      <p className="text-[11px] font-medium text-[#6B7A8D] mt-0.5 truncate">
+                        {[
+                          idx === 0 ? "Más reciente" : null,
+                          m.metodo_evaluacion ? getMetodoLabel(m.metodo_evaluacion) : null,
+                        ].filter(Boolean).join(" · ")}
+                      </p>
                     )}
                   </div>
                   {/* Acciones en la esquina superior derecha */}
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       onClick={()=>startEdit(m)}
-                      className="h-8 sm:h-8 px-2.5 rounded-xl bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[var(--brand-primary)] text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer"
+                      className="h-9 min-w-[36px] px-2.5 rounded-xl bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[var(--brand-primary)] text-xs font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer"
                       title={isReadOnly ? "Ver detalles" : "Editar evaluación"}
                     >
                       {isReadOnly ? <Eye className="w-3.5 h-3.5" /> : <Edit2 className="w-3.5 h-3.5" />}
@@ -3267,7 +3265,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                     {!isReadOnly && (
                       <button
                         onClick={()=>deleteMetrica(m.id)}
-                        className="h-8 sm:h-8 px-2.5 rounded-xl bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100 transition-colors flex items-center gap-1 cursor-pointer"
+                        className="h-9 min-w-[36px] px-2.5 rounded-xl bg-red-50 text-red-600 text-xs font-bold hover:bg-red-100 transition-colors flex items-center justify-center gap-1 cursor-pointer"
                         title="Eliminar evaluación"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -3277,62 +3275,51 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                   </div>
                 </div>
 
-                {/* ── Fila de Metas / FAF / Calorías ── */}
-                {(m.eval_objetivo || m.eval_faf || m.prescribed_macros?.targetKcal || m.ai_audit_result?.targetKcal) && (
-                  <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
-                    {m.eval_objetivo && (() => {
-                      const g = getGoalPresetInfo(m.eval_objetivo);
-                      return g ? (
-                        <span className="inline-flex items-center gap-1 bg-indigo-50/80 text-indigo-700 text-[10.5px] px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap">
-                          <Target className="w-3 h-3 shrink-0" /> {g.title} ({g.pct > 0 ? `+${g.pct}%` : `${g.pct}%`})
+                {/* ── Línea Editorial de Metas / FAF / Calorías ── */}
+                {(m.eval_objetivo || m.eval_faf || m.prescribed_macros?.targetKcal || m.ai_audit_result?.targetKcal) && (() => {
+                  const goalInfo = m.eval_objetivo ? getGoalPresetInfo(m.eval_objetivo) : null;
+                  const fafInfo = m.eval_faf ? getActivityFactorInfo(m.eval_faf) : null;
+                  const kcal = m.prescribed_macros?.targetKcal || m.ai_audit_result?.targetKcal;
+                  const mode = m.prescription_mode || (m.ai_audit_result ? "ia" : "matematico");
+                  const formulaShort =
+                    m.prescribed_macros?.formulaShort ||
+                    (m.eval_tmb_formula && m.eval_tmb_formula !== "auto"
+                      ? getTmbFormulaInfo(m.eval_tmb_formula)?.shortLabel
+                      : null);
+                  const baseLabel = mode === "ia" ? "Auditado IA" : mode === "manual" ? "Manual" : "Matemático";
+                  const kcalLabel = mode === "matematico" && formulaShort
+                    ? `${baseLabel} · ${formulaShort}`
+                    : m.prescribed_macros?.modeLabel || baseLabel;
+
+                  if (!goalInfo && !fafInfo && !kcal) return null;
+
+                  return (
+                    <div className="mb-3 px-3 py-2 rounded-xl bg-[#F7F9FC] text-[11px] font-medium text-[#475569] flex flex-wrap items-center gap-x-2 gap-y-1">
+                      {goalInfo && (
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#0B1929] whitespace-nowrap">
+                          <Target className="w-3 h-3 text-[var(--brand-primary)] shrink-0" />
+                          <span>{goalInfo.title} ({goalInfo.pct > 0 ? `+${goalInfo.pct}%` : `${goalInfo.pct}%`})</span>
                         </span>
-                      ) : null;
-                    })()}
-                    {m.eval_faf && (() => {
-                      const f = getActivityFactorInfo(m.eval_faf);
-                      return f ? (
-                        <span className="inline-flex items-center gap-1 bg-amber-50/80 text-amber-800 text-[10.5px] px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap">
-                          <Flame className="w-3 h-3 shrink-0" /> FAF {f.value}
-                          <span className="hidden sm:inline">({f.label})</span>
+                      )}
+                      {goalInfo && (fafInfo || kcal) && <span className="text-[#CBD5E1]">·</span>}
+                      {fafInfo && (
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                          <Flame className="w-3 h-3 text-amber-500 shrink-0" />
+                          <span>FAF {fafInfo.value}</span>
+                          <span className="hidden sm:inline text-[#6B7A8D]">({fafInfo.label})</span>
                         </span>
-                      ) : null;
-                    })()}
-                    {(m.prescribed_macros?.targetKcal || m.ai_audit_result?.targetKcal) && (() => {
-                      const mode = m.prescription_mode || (m.ai_audit_result ? "ia" : "matematico");
-                      const kcal = m.prescribed_macros?.targetKcal || m.ai_audit_result?.targetKcal;
-                      const formulaShort =
-                        m.prescribed_macros?.formulaShort ||
-                        (m.eval_tmb_formula && m.eval_tmb_formula !== "auto"
-                          ? getTmbFormulaInfo(m.eval_tmb_formula)?.shortLabel
-                          : null);
-                      const baseLabel =
-                        mode === "ia" ? "Auditado IA" : mode === "manual" ? "Manual" : "Matemático";
-                      const label =
-                        mode === "matematico" && formulaShort
-                          ? `${baseLabel} · ${formulaShort}`
-                          : m.prescribed_macros?.modeLabel || baseLabel;
-                      return (
-                        <span className={`inline-flex items-center gap-1 text-[10.5px] px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap ${
-                          mode === "ia"
-                            ? "bg-indigo-50/80 text-indigo-700"
-                            : mode === "manual"
-                            ? "bg-amber-50/80 text-amber-800"
-                            : "bg-blue-50/80 text-blue-700"
-                        }`}>
-                          {mode === "ia" ? (
-                            <Sparkles className="w-3 h-3 text-indigo-600 shrink-0" />
-                          ) : mode === "manual" ? (
-                            <Edit2 className="w-3 h-3 text-amber-600 shrink-0" />
-                          ) : (
-                            <Calculator className="w-3 h-3 text-blue-600 shrink-0" />
-                          )}
+                      )}
+                      {fafInfo && kcal && <span className="text-[#CBD5E1]">·</span>}
+                      {kcal && (
+                        <span className="inline-flex items-center gap-1 font-semibold text-[var(--brand-primary)] flux-num whitespace-nowrap">
+                          <Calculator className="w-3 h-3 shrink-0" />
                           <span>{kcal} kcal</span>
-                          <span className="hidden sm:inline">({label})</span>
+                          <span className="hidden sm:inline font-sans font-medium text-[#6B7A8D]">({kcalLabel})</span>
                         </span>
-                      );
-                    })()}
-                  </div>
-                )}
+                      )}
+                    </div>
+                  );
+                })()}
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-0 md:gap-2.5 mb-0" style={{marginBottom:m.notas?12:0}}>
                   {DISPLAY_KEYS.filter(f=>m[f.key]!==null&&m[f.key]!==undefined&&m[f.key]!=="").map(f=>{
                     const d = (!isFreemium && prev) ? delta(m,prev,f.key) : null;
@@ -3418,19 +3405,19 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
 
                 {/* Estilo de Vida y Preferencias de la Etapa */}
                 {Boolean(m.horas_sueno || m.consumo_agua_estimado || m.preferencias_alimentos || m.aversiones_alimentos || m.r24h_desayuno || m.r24h_comida || m.r24h_cena) && (
-                  <div className="mt-2.5 md:mt-3 pt-2.5 md:p-3 bg-transparent md:bg-slate-50/70 border-t border-[#F0F4FA] md:border md:border-slate-200/80 rounded-none md:rounded-xl text-xs space-y-2">
+                  <div className="mt-2.5 md:mt-3 p-3 bg-[#F7F9FC] rounded-xl text-xs space-y-2">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="font-bold text-[#0B1929] flex items-center gap-1.5 text-xs">
                         <Utensils className="w-3.5 h-3.5 text-emerald-600" /> Preferencias y Hábitos de la Etapa
                       </span>
                       <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
                         {m.horas_sueno && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F3F6FA] text-[#0B1929] font-medium flux-num">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-[#0B1929] font-medium flux-num">
                             <Clock className="w-3 h-3 text-[var(--brand-primary)]" /> {m.horas_sueno}h sueño
                           </span>
                         )}
                         {m.consumo_agua_estimado && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#F3F6FA] text-[#0B1929] font-medium">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white text-[#0B1929] font-medium">
                             <Droplets className="w-3 h-3 text-blue-500" /> {m.consumo_agua_estimado}
                           </span>
                         )}
@@ -3438,19 +3425,19 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                     </div>
 
                     {m.preferencias_alimentos && (
-                      <p className="text-emerald-900 bg-transparent md:bg-emerald-50/50 md:p-2 rounded-none md:rounded-lg border-0 md:border md:border-emerald-100">
+                      <p className="text-emerald-900">
                         <span className="font-bold text-emerald-800">Alimentos favoritos: </span>
                         {m.preferencias_alimentos}
                       </p>
                     )}
                     {m.aversiones_alimentos && (
-                      <p className="text-rose-900 bg-transparent md:bg-rose-50/50 md:p-2 rounded-none md:rounded-lg border-0 md:border md:border-rose-100">
+                      <p className="text-rose-900">
                         <span className="font-bold text-rose-800">Alimentos que rechaza: </span>
                         {m.aversiones_alimentos}
                       </p>
                     )}
                     {Boolean(m.r24h_desayuno || m.r24h_comida || m.r24h_cena) && (
-                      <div className="text-[11px] text-[#6B7A8D] bg-transparent md:bg-white pt-1 md:p-2 rounded-none md:rounded-lg border-0 md:border md:border-slate-200">
+                      <div className="text-[11px] text-[#6B7A8D] pt-1.5 border-t border-[rgba(15,23,42,0.06)]">
                         <span className="font-bold text-[#0B1929] block mb-0.5">R24H Previo:</span>
                         {[
                           m.r24h_desayuno && `Desayuno: ${m.r24h_desayuno}`,
@@ -3516,10 +3503,17 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                       {parseFotos(m.fotos).map((url,fi)=>(
                         <div key={fi} className="relative w-20 h-20">
                           <img src={url} onClick={()=>setLightbox(url)}
-                            className="w-20 h-20 object-cover rounded-[10px] cursor-zoom-in border-2 border-[#E2E8F0]"
+                            className="w-20 h-20 object-cover rounded-xl cursor-zoom-in border border-[rgba(15,23,42,0.1)]"
                             alt={`foto ${fi+1}`}/>
                           {!isReadOnly && (
-                            <button onClick={()=>deleteFoto(m,url)} className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full w-[18px] h-[18px] text-[11px] leading-[18px] text-center cursor-pointer border-none font-bold">×</button>
+                            <button
+                              type="button"
+                              onClick={()=>deleteFoto(m,url)}
+                              title="Eliminar foto"
+                              className="absolute -top-1.5 -right-1.5 bg-white text-[#6B7A8D] hover:text-red-600 border border-[rgba(15,23,42,0.12)] shadow-xs rounded-full w-5 h-5 text-xs leading-none flex items-center justify-center cursor-pointer font-bold transition-colors"
+                            >
+                              ×
+                            </button>
                           )}
                         </div>
                       ))}
