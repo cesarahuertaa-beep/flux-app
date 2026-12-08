@@ -12,7 +12,7 @@ import { initBackButtonHandler } from "./lib/backButtonHandler";
 import { initHorizontalDragScroll } from "./lib/dragScroll";
 import { refreshUserRoles } from "./lib/authRoles";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
-import { lazyWithRetry, reloadWithCacheBust, tryAutoRecoverChunk } from "./lib/chunkRecovery";
+import { lazyWithRetry, reloadWithCacheBust } from "./lib/chunkRecovery";
 
 const isNativePlatform = () => {
   if (typeof window === "undefined") return false;
@@ -210,11 +210,6 @@ export default function App() {
         setRestoring(false);
       }
     };
-    const onVitePreloadError = (ev) => {
-      ev?.preventDefault?.();
-      tryAutoRecoverChunk(ev?.payload || new Error("vite:preloadError"));
-    };
-    window.addEventListener("vite:preloadError", onVitePreloadError);
     window.addEventListener("hashchange", handleHashChange);
 
     // Temporizador de seguridad: Si la restauración se demora más de 1.8s, desbloquear la interfaz
@@ -347,7 +342,6 @@ export default function App() {
     return () => {
       cleanupDragScroll();
       window.removeEventListener('online', handleOnline);
-      window.removeEventListener("vite:preloadError", onVitePreloadError);
       window.removeEventListener("hashchange", handleHashChange);
     };
   }, []);

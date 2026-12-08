@@ -88,30 +88,39 @@ export async function reloadWithCacheBust({ preserveRetryState = false } = {}) {
   }
 }
 
+let activeRecoveryPromise = null;
+
 /** Autorecupera fallos de carga de chunks recargando si hay versión nueva o dentro del límite de reintentos. */
 export async function tryAutoRecoverChunk(err) {
   if (!isChunkLoadError(err)) return false;
   if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
+  if (activeRecoveryPromise) return activeRecoveryPromise;
 
-  try {
-    const now = Date.now();
-    const last = Number(sessionStorage.getItem(CHUNK_RETRY_AT_KEY) || 0);
-    const prevCount =
-      now - last < RETRY_WINDOW_MS
-        ? Number(sessionStorage.getItem(CHUNK_RETRY_COUNT_KEY) || 0)
-        : 0;
+  activeRecoveryPromise = (async () => {
+    try {
+      const now = Date.now();
+      const last = Number(sessionStorage.getItem(CHUNK_RETRY_AT_KEY) || 0);
+      const prevCount =
+        now - last < RETRY_WINDOW_MS
+          ? Number(sessionStorage.getItem(CHUNK_RETRY_COUNT_KEY) || 0)
+          : 0;
 
-    if (prevCount >= 4) return false;
+      if (prevCount >= 4) return false;
 
-    const serverChanged = await hasNewServerVersion().catch(() => false);
-    if (prevCount === 0 || serverChanged) {
-      sessionStorage.setItem(CHUNK_RETRY_AT_KEY, String(now));
-      sessionStorage.setItem(CHUNK_RETRY_COUNT_KEY, String(prevCount + 1));
-      await reloadWithCacheBust({ preserveRetryState: true });
-      return true;
-    }
-  } catch { /* ignore */ }
-  return false;
+      const serverChanged = await hasNewServerVersion().catch(() => false);
+      if (prevCount === 0 || serverChanged) {
+        sessionStorage.setItem(CHUNK_RETRY_AT_KEY, String(now));
+        sessionStorage.setItem(CHUNK_RETRY_COUNT_KEY, String(prevCount + 1));
+        await reloadWithCacheBust({ preserveRetryState: true });
+        return true;
+      }
+    } catch { /* ignore */ }
+    return false;
+  })();
+
+  const result = await activeRecoveryPromise;
+  if (!result) activeRecoveryPromise = null;
+  return result;
 }
 
 /** Envuelve React.lazy con reintento breve de red y recarga automática ante despliegues nuevos. */
