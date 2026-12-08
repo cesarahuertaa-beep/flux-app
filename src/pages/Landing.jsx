@@ -13,7 +13,8 @@ import {
   peekLandingConfig,
   fetchLandingConfig,
   formatWhatsAppUrl,
-  getActiveSalesWhatsApp
+  getActiveSalesWhatsApp,
+  normalizeExternalUrl
 } from "../lib/landingConfig";
 
 function Stars({ n }) {
@@ -412,9 +413,9 @@ function Hero({ config, session }) {
 
         {/* Insignias de Disponibilidad */}
         <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 mt-6">
-          {config?.playstore_activo && config?.playstore_url ? (
+          {config?.playstore_activo && normalizeExternalUrl(config?.playstore_url) ? (
             <a
-              href={config.playstore_url}
+              href={normalizeExternalUrl(config.playstore_url)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700 hover:bg-emerald-100 transition-colors shadow-2xs"
@@ -491,12 +492,11 @@ function SupplementsSection({ supplements, config }) {
   const isTiendaActiva = config?.tienda_activa !== false;
 
   const getBuyLink = (prod) => {
-    // Si tiene enlace externo asignado por el admin, lo usamos
-    if (config?.external_links?.[prod.id]) {
-      return { url: config.external_links[prod.id], isExternal: true };
+    const ext = normalizeExternalUrl(config?.external_links?.[prod.id]);
+    if (ext) {
+      return { url: ext, isExternal: true };
     }
-    // Si no, generamos el enlace de WhatsApp
-    const number = getActiveSalesWhatsApp(config);
+    const number = getActiveSalesWhatsApp(config) || config?.whatsapp_soporte || config?.whatsapp_ventas || "7751016733";
     let msg = config?.whatsapp_mensaje || "¡Hola FLUX! Me interesa adquirir [producto] por $[precio].";
     msg = msg.replace(/\[producto\]/gi, prod.name || "producto");
     msg = msg.replace(/\[precio\]/gi, `${prod.price || 0}`);
@@ -605,10 +605,11 @@ function ApparelSection({ apparel, config }) {
   const isTiendaActiva = config?.tienda_activa !== false;
 
   const getBuyLink = (prod) => {
-    if (config?.external_links?.[prod.id]) {
-      return { url: config.external_links[prod.id], isExternal: true };
+    const ext = normalizeExternalUrl(config?.external_links?.[prod.id]);
+    if (ext) {
+      return { url: ext, isExternal: true };
     }
-    const number = getActiveSalesWhatsApp(config);
+    const number = getActiveSalesWhatsApp(config) || config?.whatsapp_soporte || config?.whatsapp_ventas || "7751016733";
     let msg = config?.whatsapp_mensaje || "¡Hola FLUX! Me interesa adquirir [producto] por $[precio].";
     msg = msg.replace(/\[producto\]/gi, prod.name || "ropa");
     msg = msg.replace(/\[precio\]/gi, `${prod.price || 0}`);
@@ -812,9 +813,9 @@ function NutritionistsSection({ nutritionists }) {
                       <MessageCircle size={14} /> Contactar por WhatsApp
                     </a>
                   )}
-                  {n.mapa_url && (
+                  {normalizeExternalUrl(n.mapa_url) && (
                     <a
-                      href={n.mapa_url}
+                      href={normalizeExternalUrl(n.mapa_url)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="w-full bg-white border border-[#E2E8F0] text-[#0B1929] hover:border-[#1A6FD4] h-9 rounded-xl text-xs font-semibold transition-all flex items-center justify-center"
@@ -835,7 +836,8 @@ function NutritionistsSection({ nutritionists }) {
 
 // ── SECCIÓN DESCARGAS Y ACCESO (LLEVA FLUX CONTIGO) ──
 function Downloads({ config }) {
-  const isPlayStoreActive = Boolean(config?.playstore_activo && config?.playstore_url);
+  const playStoreHref = normalizeExternalUrl(config?.playstore_url);
+  const isPlayStoreActive = Boolean(config?.playstore_activo && playStoreHref);
   const qrTarget = config?.qr_destino_url || (typeof window !== "undefined" ? `${window.location.origin}/app` : "https://www.flux-sport.com/app");
   const qrSrc = config?.qr_imagen_url || `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrTarget)}`;
 
@@ -887,7 +889,7 @@ function Downloads({ config }) {
             </div>
             {isPlayStoreActive ? (
               <a
-                href={config.playstore_url}
+                href={playStoreHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2.5 rounded-xl text-center transition-colors flex items-center justify-center gap-1.5 shadow-xs"
@@ -947,7 +949,7 @@ function Footer({ config }) {
             </p>
 
             {/* Redes Sociales Dinámicas */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 flex-wrap">
               {/* WhatsApp */}
               <a
                 href={whatsAppUrl}
@@ -960,9 +962,9 @@ function Footer({ config }) {
               </a>
 
               {/* Instagram */}
-              {config?.instagram_url && (
+              {normalizeExternalUrl(config?.instagram_url) && (
                 <a
-                  href={config.instagram_url}
+                  href={normalizeExternalUrl(config.instagram_url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-8 h-8 rounded-xl bg-white/5 hover:bg-pink-600 hover:text-white flex items-center justify-center transition-colors"
@@ -972,10 +974,23 @@ function Footer({ config }) {
                 </a>
               )}
 
-              {/* TikTok */}
-              {config?.tiktok_url && (
+              {/* Facebook */}
+              {normalizeExternalUrl(config?.facebook_url) && (
                 <a
-                  href={config.tiktok_url}
+                  href={normalizeExternalUrl(config.facebook_url)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-8 h-8 rounded-xl bg-white/5 hover:bg-blue-600 hover:text-white flex items-center justify-center transition-colors font-bold text-xs"
+                  title="Facebook"
+                >
+                  f
+                </a>
+              )}
+
+              {/* TikTok */}
+              {normalizeExternalUrl(config?.tiktok_url) && (
+                <a
+                  href={normalizeExternalUrl(config.tiktok_url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white hover:text-black flex items-center justify-center transition-colors font-bold text-xs"
@@ -986,9 +1001,9 @@ function Footer({ config }) {
               )}
 
               {/* YouTube */}
-              {config?.youtube_url && (
+              {normalizeExternalUrl(config?.youtube_url) && (
                 <a
-                  href={config.youtube_url}
+                  href={normalizeExternalUrl(config.youtube_url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-8 h-8 rounded-xl bg-white/5 hover:bg-red-600 hover:text-white flex items-center justify-center transition-colors"
@@ -1070,7 +1085,7 @@ export default function Landing({ session, onLogout }) {
     // 2. Cargar Catálogo de Productos y Nutriólogos
     const loadData = async () => {
       try {
-        const prod = await dbGet('productos?activo=eq.true');
+        const prod = await dbGet('productos?activo=eq.true&order=created_at.desc');
         if (Array.isArray(prod) && prod.length > 0) {
           const mappedProd = prod.map(p => ({
             id: p.id,

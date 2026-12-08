@@ -3115,6 +3115,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
           <Suspense fallback={<div className="p-6 md:p-8 max-w-5xl w-full mx-auto"><ListSkeleton rows={4} /></div>}>
             <GestorTienda
               setMsg={setMsg}
+              isActive={tab === "tienda"}
               onBack={isMobileHiddenTab("tienda") ? () => handleSetTab("inicio") : undefined}
             />
           </Suspense>

@@ -571,7 +571,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
     );
 
     try {
-      const cfgRows = await dbGet("configuracion_plataforma?id=eq.1&select=landing_config").catch(() => []);
+      const cfgRows = await dbGetFresh("configuracion_plataforma?id=eq.1&select=landing_config").catch(() => []);
       const existingLandingCfg =
         cfgRows?.[0]?.landing_config && typeof cfgRows[0].landing_config === "object"
           ? cfgRows[0].landing_config

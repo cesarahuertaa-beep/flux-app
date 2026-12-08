@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { dbPeek, dbGet, dbPost, dbPatch, dbDel, storageUpload } from "../../lib/supabase";
+import { dbPeek, dbGet, dbPost, dbPatch, dbDel, invalidateCache, storageUpload, storageDelete, extractStorageBucketAndPath } from "../../lib/supabase";
 import {
   Plus, Search, Trash2, Edit2, Image as ImageIcon, Filter, Tag, X,
   ShoppingBag, Settings, MessageCircle, Globe, Video, ExternalLink,
   Smartphone, CheckCircle2, Save, Upload, Link2, Share2, Mail,
-  ChevronLeft, ChevronRight, ArrowLeft
+  ChevronLeft, ChevronRight, ArrowLeft, AlertTriangle, Eye, EyeOff
 } from "lucide-react";
 import { useBackButton } from "../../lib/backButtonHandler";
 import { ConfirmModal } from "../ui/ConfirmModal";
@@ -13,14 +13,30 @@ import { ActionMenu } from "../ui/ActionMenu";
 import { ListSkeleton } from "../ui/Skeleton";
 import { CachedImage } from "../../lib/mediaCache";
 import PhotoUploadBox from "../ui/PhotoUploadBox";
+import { compressImageIfNeeded } from "../../utils/helpers";
 import {
   peekLandingConfig,
   fetchLandingConfig,
   saveLandingConfig,
-  formatWhatsAppUrl
+  normalizeExternalUrl,
+  normalizeWhatsAppDigits,
+  formatPhoneDisplay,
 } from "../../lib/landingConfig";
 
-export default function GestorTienda({ setMsg, onBack }) {
+const safeFileExt = (file, fallback = "jpg") => {
+  const name = String(file?.name || "");
+  if (name.includes(".")) {
+    const ext = name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (ext && ext.length <= 5) return ext;
+  }
+  if (file?.type?.includes("png")) return "png";
+  if (file?.type?.includes("webp")) return "webp";
+  if (file?.type?.includes("mp4")) return "mp4";
+  if (file?.type?.includes("webm")) return "webm";
+  return fallback;
+};
+
+export default function GestorTienda({ setMsg, onBack, isActive = true }) {
   // ── PESTAÑA PRINCIPAL (Catálogo vs Ajustes) ──
   const [activeTab, setActiveTab] = useState("catalogo"); // "catalogo" | "ajustes"
 
@@ -31,8 +47,9 @@ export default function GestorTienda({ setMsg, onBack }) {
   const hasLoadedRef = useRef(_peekProds !== null);
   const [showModal, setShowModal] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
 
-  useBackButton(showModal, () => setShowModal(false), 20);
+  useBackButton(isActive && showModal && !confirmDelete, () => setShowModal(false), 20);
 
   const [editProd, setEditProd] = useState(null);
   const [form, setForm] = useState({
@@ -43,7 +60,8 @@ export default function GestorTienda({ setMsg, onBack }) {
     variantes: "",
     badge: "",
     imagen_url: "",
-    enlace_externo: ""
+    enlace_externo: "",
+    activo: true
   });
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -53,6 +71,7 @@ export default function GestorTienda({ setMsg, onBack }) {
 
   // ── AJUSTES DE TIENDA Y LANDING ──
   const [config, setConfig] = useState(() => peekLandingConfig());
+  const [savedConfigSnapshot, setSavedConfigSnapshot] = useState(() => JSON.stringify(peekLandingConfig()));
   const [savingConfig, setSavingConfig] = useState(false);
   const [uploadingScreen, setUploadingScreen] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
@@ -61,6 +80,19 @@ export default function GestorTienda({ setMsg, onBack }) {
   const [newAdvisorPhone, setNewAdvisorPhone] = useState("");
   const [uploadingQr, setUploadingQr] = useState(false);
 
+  const hasUnsavedConfig = useMemo(() => {
+    try {
+      return JSON.stringify(config) !== savedConfigSnapshot;
+    } catch {
+      return false;
+    }
+  }, [config, savedConfigSnapshot]);
+
+  const activeAdvisorsCount = useMemo(() => {
+    const list = Array.isArray(config.whatsapp_ventas_numeros) ? config.whatsapp_ventas_numeros : [];
+    return list.filter((a) => a && a.activo !== false && normalizeWhatsAppDigits(a.numero || "").length >= 10).length;
+  }, [config.whatsapp_ventas_numeros]);
+
   const loadProductos = async () => {
     if (!hasLoadedRef.current) setLoading(true);
     try {
@@ -68,7 +100,7 @@ export default function GestorTienda({ setMsg, onBack }) {
       if (Array.isArray(rows)) setProductos(rows);
     } catch (e) {
       console.error(e);
-      setMsg("Error al cargar productos. ¿Ejecutaste el script setup_store.sql?");
+      setMsg("Error al cargar productos. ¿Ejecutaste el script de tienda en Supabase?");
     }
     hasLoadedRef.current = true;
     setLoading(false);
@@ -77,7 +109,10 @@ export default function GestorTienda({ setMsg, onBack }) {
   useEffect(() => {
     loadProductos();
     fetchLandingConfig().then(cfg => {
-      if (cfg) setConfig(cfg);
+      if (cfg) {
+        setConfig(cfg);
+        try { setSavedConfigSnapshot(JSON.stringify(cfg)); } catch {}
+      }
     });
 
     let timer = null;
@@ -89,7 +124,10 @@ export default function GestorTienda({ setMsg, onBack }) {
     };
 
     const onConfigUpdated = (ev) => {
-      if (ev?.detail) setConfig(ev.detail);
+      if (ev?.detail) {
+        setConfig(ev.detail);
+        try { setSavedConfigSnapshot(JSON.stringify(ev.detail)); } catch {}
+      }
     };
 
     window.addEventListener("flux:cache-updated", onCacheUpdated);
@@ -103,12 +141,25 @@ export default function GestorTienda({ setMsg, onBack }) {
     };
   }, []);
 
+  const deleteStorageUrlQuietly = (url) => {
+    const loc = extractStorageBucketAndPath(url);
+    if (loc) {
+      storageDelete(loc.bucket, loc.path).catch(() => {});
+    }
+  };
+
   const uploadImg = async (file) => {
+    if (!file) return;
+    if (!file.type?.startsWith("image/") && !/\.(jpe?g|png|webp|gif|heic|avif)$/i.test(file.name || "")) {
+      setMsg("Selecciona un archivo de imagen válido (JPG, PNG, WEBP).");
+      return;
+    }
     setUploading(true);
     try {
-      const ext = file.name.split(".").pop();
+      const compressed = await compressImageIfNeeded(file);
+      const ext = safeFileExt(compressed, "jpg");
       const fname = `producto_${Date.now()}.${ext}`;
-      const url = await storageUpload("ejercicios", fname, file);
+      const url = await storageUpload("ejercicios", fname, compressed);
       setForm(prev => ({ ...prev, imagen_url: url }));
       setMsg("Imagen subida correctamente");
     } catch (e) {
@@ -118,27 +169,42 @@ export default function GestorTienda({ setMsg, onBack }) {
   };
 
   const saveProducto = async () => {
-    if (!form.nombre || !form.precio) {
-      setMsg("El nombre y precio son obligatorios");
+    const cleanName = String(form.nombre || "").trim();
+    const rawPrice = String(form.precio ?? "").trim();
+    const parsedPrice = parseFloat(rawPrice);
+    if (!cleanName || rawPrice === "" || Number.isNaN(parsedPrice) || parsedPrice < 0) {
+      setMsg("El nombre y un precio válido (mayor o igual a 0) son obligatorios");
       return;
     }
+
+    const normalizedLink = normalizeExternalUrl(form.enlace_externo);
+    if (String(form.enlace_externo || "").trim() && !normalizedLink) {
+      setMsg("El enlace externo ingresado no es una URL válida.");
+      return;
+    }
+
     setSaving(true);
     try {
       const varsArr = form.variantes ? form.variantes.split(",").map(s => s.trim()).filter(Boolean) : [];
 
       const payload = {
-        nombre: form.nombre,
-        subtitulo: form.subtitulo,
-        precio: parseFloat(form.precio) || 0,
+        nombre: cleanName,
+        subtitulo: String(form.subtitulo || "").trim(),
+        precio: parsedPrice,
         categoria: form.categoria,
-        badge: form.badge,
+        badge: String(form.badge || "").trim(),
         imagen_url: form.imagen_url,
-        variantes: varsArr
+        variantes: varsArr,
+        activo: form.activo !== false
       };
 
+      const prevImgUrl = editProd?.imagen_url || "";
       let prodId = editProd?.id;
       if (editProd) {
         await dbPatch(`productos?id=eq.${editProd.id}`, payload);
+        if (prevImgUrl && prevImgUrl !== form.imagen_url) {
+          deleteStorageUrlQuietly(prevImgUrl);
+        }
         setMsg("Producto actualizado");
       } else {
         const created = await dbPost('productos', payload);
@@ -146,18 +212,24 @@ export default function GestorTienda({ setMsg, onBack }) {
         setMsg("Producto creado");
       }
 
-      // Si se configuró un enlace externo individual, guardarlo en la config
+      // Solo actualizar external_links si realmente cambió el enlace para ese producto
       if (prodId) {
-        const currentLinks = { ...(config.external_links || {}) };
-        if (form.enlace_externo && form.enlace_externo.trim()) {
-          currentLinks[prodId] = form.enlace_externo.trim();
-        } else {
-          delete currentLinks[prodId];
+        const prevLink = config.external_links?.[prodId] || "";
+        if (normalizedLink !== prevLink) {
+          const currentLinks = { ...(config.external_links || {}) };
+          if (normalizedLink) {
+            currentLinks[prodId] = normalizedLink;
+          } else {
+            delete currentLinks[prodId];
+          }
+          const updatedCfg = await saveLandingConfig({ ...config, external_links: currentLinks });
+          setConfig(updatedCfg);
         }
-        const updatedCfg = await saveLandingConfig({ ...config, external_links: currentLinks });
-        setConfig(updatedCfg);
+      } else if (normalizedLink) {
+        setMsg("Producto encolado offline. Abre para editar cuando tengas conexión y vincula el enlace externo.");
       }
 
+      invalidateCache("productos");
       setShowModal(false);
       setEditProd(null);
       loadProductos();
@@ -165,6 +237,18 @@ export default function GestorTienda({ setMsg, onBack }) {
       setMsg("Error al guardar: " + e.message);
     }
     setSaving(false);
+  };
+
+  const handleToggleProductoActivo = async (p) => {
+    const nextActivo = p.activo === false;
+    try {
+      await dbPatch(`productos?id=eq.${p.id}`, { activo: nextActivo });
+      invalidateCache("productos");
+      setMsg(nextActivo ? `"${p.nombre}" activado en la tienda` : `"${p.nombre}" pausado en la tienda`);
+      loadProductos();
+    } catch (e) {
+      setMsg("Error actualizando estado: " + e.message);
+    }
   };
 
   const deleteProd = (p) => {
@@ -175,45 +259,107 @@ export default function GestorTienda({ setMsg, onBack }) {
       danger: true,
       icon: "trash",
       onConfirm: async () => {
+        setConfirmLoading(true);
         try {
           await dbDel(`productos?id=eq.${p.id}`);
+          if (p.imagen_url) {
+            deleteStorageUrlQuietly(p.imagen_url);
+          }
           if (config.external_links && config.external_links[p.id]) {
             const nextLinks = { ...config.external_links };
             delete nextLinks[p.id];
             const updated = await saveLandingConfig({ ...config, external_links: nextLinks });
             setConfig(updated);
           }
+          invalidateCache("productos");
           setMsg("Producto eliminado");
           setConfirmDelete(null);
           loadProductos();
         } catch (e) {
+          setConfirmDelete(null);
           setMsg("Error al eliminar: " + e.message);
+        } finally {
+          setConfirmLoading(false);
         }
       }
     });
   };
 
   // ── GESTIÓN DE AJUSTES GLOBALES ──
-  const handleSaveConfig = async () => {
+  const persistConfigImmediate = async (updatedConfig, successMessage, fallbackPrevConfig = null) => {
     setSavingConfig(true);
     try {
-      const saved = await saveLandingConfig(config);
+      const saved = await saveLandingConfig(updatedConfig);
       setConfig(saved);
-      setMsg("✓ Ajustes de Tienda y Redes guardados correctamente");
+      try { setSavedConfigSnapshot(JSON.stringify(saved)); } catch {}
+      if (successMessage) setMsg(successMessage);
+      return true;
     } catch (e) {
-      setMsg("Error guardando ajustes: " + e.message);
+      if (fallbackPrevConfig) setConfig(fallbackPrevConfig);
+      setMsg("Error guardando ajustes: " + (e?.message || "Verifica permisos o conexión."));
+      return false;
+    } finally {
+      setSavingConfig(false);
     }
-    setSavingConfig(false);
+  };
+
+  const handleSaveConfig = async () => {
+    const emailTrimmed = String(config.email_contacto || "").trim();
+    if (emailTrimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
+      setMsg("Ingresa un correo electrónico válido en Correo Oficial de Contacto.");
+      return;
+    }
+
+    const normalizedConfig = {
+      ...config,
+      playstore_url: normalizeExternalUrl(config.playstore_url) || "https://play.google.com/store/apps/details?id=com.fluxsport.app",
+      qr_destino_url: normalizeExternalUrl(config.qr_destino_url) || "https://www.flux-sport.com/app",
+      instagram_url: normalizeExternalUrl(config.instagram_url),
+      tiktok_url: normalizeExternalUrl(config.tiktok_url),
+      youtube_url: normalizeExternalUrl(config.youtube_url),
+      facebook_url: normalizeExternalUrl(config.facebook_url),
+      whatsapp_soporte: normalizeWhatsAppDigits(config.whatsapp_soporte),
+      email_contacto: emailTrimmed,
+    };
+    await persistConfigImmediate(normalizedConfig, "✓ Ajustes de Tienda y Redes guardados y publicados");
+  };
+
+  const handleToggleTiendaPublica = async () => {
+    const prevCfg = config;
+    const nextCfg = { ...config, tienda_activa: !config.tienda_activa };
+    setConfig(nextCfg);
+    await persistConfigImmediate(
+      nextCfg,
+      nextCfg.tienda_activa ? "✓ Tienda pública activada" : "Tienda pública pausada (Próximamente)",
+      prevCfg
+    );
+  };
+
+  const handleTogglePlayStore = async () => {
+    const prevCfg = config;
+    const nextCfg = { ...config, playstore_activo: !config.playstore_activo };
+    setConfig(nextCfg);
+    await persistConfigImmediate(
+      nextCfg,
+      nextCfg.playstore_activo ? "✓ Enlace de Play Store publicado" : "Play Store marcado como Próximamente / Testers",
+      prevCfg
+    );
   };
 
   const handleUploadScreenshot = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
+    if (!file.type?.startsWith("image/") && !/\.(jpe?g|png|webp|gif|heic|avif)$/i.test(file.name || "")) {
+      setMsg("Selecciona un archivo de imagen válido para la captura.");
+      return;
+    }
     setUploadingScreen(true);
     try {
-      const ext = file.name.split(".").pop();
+      const compressed = await compressImageIfNeeded(file);
+      const ext = safeFileExt(compressed, "jpg");
       const fname = `app_screenshot_${Date.now()}.${ext}`;
-      const url = await storageUpload("ejercicios", fname, file);
+      const url = await storageUpload("ejercicios", fname, compressed);
 
       const newItem = {
         id: `screen_${Date.now()}`,
@@ -223,46 +369,60 @@ export default function GestorTienda({ setMsg, onBack }) {
 
       const updatedScreens = [...(config.app_screenshots || []), newItem];
       const updatedConfig = { ...config, app_screenshots: updatedScreens };
-      setConfig(updatedConfig);
-      await saveLandingConfig(updatedConfig);
-      setNewScreenTitle("");
-      setMsg("✓ Captura añadida a la previsualización de la app");
+      const ok = await persistConfigImmediate(updatedConfig, "✓ Captura añadida a la previsualización de la app", config);
+      if (ok) setNewScreenTitle("");
     } catch (err) {
       setMsg("Error al subir captura: " + err.message);
     }
     setUploadingScreen(false);
-    e.target.value = "";
   };
 
-  const handleRemoveScreenshot = async (screenId) => {
-    const updatedScreens = (config.app_screenshots || []).filter(s => s.id !== screenId);
-    const updatedConfig = { ...config, app_screenshots: updatedScreens };
-    setConfig(updatedConfig);
-    await saveLandingConfig(updatedConfig);
-    setMsg("Captura eliminada");
+  const handleRemoveScreenshot = (screen) => {
+    setConfirmDelete({
+      title: "¿Eliminar captura de pantalla?",
+      description: `Se quitará "${screen.title || "Captura"}" del showcase de la Landing.`,
+      confirmText: "Eliminar captura",
+      danger: true,
+      icon: "trash",
+      onConfirm: async () => {
+        setConfirmLoading(true);
+        const prevCfg = config;
+        const updatedScreens = (config.app_screenshots || []).filter(s => s.id !== screen.id);
+        const updatedConfig = { ...config, app_screenshots: updatedScreens };
+        setConfig(updatedConfig);
+        const ok = await persistConfigImmediate(updatedConfig, "Captura eliminada", prevCfg);
+        if (ok && screen?.url) {
+          deleteStorageUrlQuietly(screen.url);
+        }
+        setConfirmLoading(false);
+        setConfirmDelete(null);
+      }
+    });
   };
 
   const handleUploadVideo = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     if (file.size > 80 * 1024 * 1024) {
       setMsg("El video supera los 80MB. Te sugerimos optimizar o comprimir el video para una carga web ultra rápida.");
       return;
     }
     setUploadingVideo(true);
+    const oldVideoUrl = config.app_video_url || "";
     try {
-      const ext = file.name.split(".").pop();
+      const ext = safeFileExt(file, "mp4");
       const fname = `landing_showcase_video_${Date.now()}.${ext}`;
       const url = await storageUpload("ejercicios", fname, file, { timeout: 120000 });
       const updatedConfig = { ...config, app_video_url: url };
-      setConfig(updatedConfig);
-      await saveLandingConfig(updatedConfig);
-      setMsg("✓ Video de la aplicación subido y vinculado correctamente");
+      const ok = await persistConfigImmediate(updatedConfig, "✓ Video de la aplicación subido y vinculado correctamente", config);
+      if (ok && oldVideoUrl && oldVideoUrl !== url) {
+        deleteStorageUrlQuietly(oldVideoUrl);
+      }
     } catch (err) {
       setMsg("Error al subir video: " + err.message);
     }
     setUploadingVideo(false);
-    e.target.value = "";
   };
 
   const handleRemoveVideo = () => {
@@ -273,95 +433,125 @@ export default function GestorTienda({ setMsg, onBack }) {
       danger: true,
       icon: "trash",
       onConfirm: async () => {
+        setConfirmLoading(true);
+        const prevVideo = config.app_video_url;
         const updatedConfig = { ...config, app_video_url: "" };
-        setConfig(updatedConfig);
-        await saveLandingConfig(updatedConfig);
-        setMsg("Video del showcase eliminado");
+        const ok = await persistConfigImmediate(updatedConfig, "Video del showcase eliminado", config);
+        if (ok && prevVideo) {
+          deleteStorageUrlQuietly(prevVideo);
+        }
+        setConfirmLoading(false);
         setConfirmDelete(null);
       }
     });
   };
 
   // ── GESTIÓN DE MÚLTIPLES NÚMEROS DE WHATSAPP ──
-  const handleAddAdvisor = () => {
-    const cleanPhone = newAdvisorPhone.trim().replace(/\D/g, '');
+  const handleAddAdvisor = async () => {
+    const cleanPhone = normalizeWhatsAppDigits(newAdvisorPhone);
     if (!cleanPhone || cleanPhone.length < 10) {
       setMsg("Ingresa un número de WhatsApp válido (mínimo 10 dígitos)");
       return;
     }
-    const label = newAdvisorName.trim() || `Línea ${(config.whatsapp_ventas_numeros || []).length + 1}`;
+    const currentList = Array.isArray(config.whatsapp_ventas_numeros) ? config.whatsapp_ventas_numeros : [];
+    if (currentList.some((a) => normalizeWhatsAppDigits(a.numero) === cleanPhone)) {
+      setMsg("Ese número ya está registrado en la lista de asesores.");
+      return;
+    }
+    const label = newAdvisorName.trim() || `Línea ${currentList.length + 1}`;
     const newAdv = {
       id: `adv_${Date.now()}`,
       nombre: label,
       numero: cleanPhone,
       activo: true
     };
-    const currentList = Array.isArray(config.whatsapp_ventas_numeros) ? config.whatsapp_ventas_numeros : [];
     const updatedList = [...currentList, newAdv];
+    const firstActive = updatedList.find((a) => a.activo !== false);
     const updatedConfig = {
       ...config,
       whatsapp_ventas_numeros: updatedList,
-      whatsapp_ventas: updatedList[0]?.numero || cleanPhone
+      whatsapp_ventas: firstActive ? firstActive.numero : cleanPhone
     };
     setConfig(updatedConfig);
-    setNewAdvisorName("");
-    setNewAdvisorPhone("");
-    setMsg(`✓ Número añadido: ${label}`);
+    const ok = await persistConfigImmediate(updatedConfig, `✓ Asesor guardado y activado: ${label}`, config);
+    if (ok) {
+      setNewAdvisorName("");
+      setNewAdvisorPhone("");
+    }
   };
 
-  const handleToggleAdvisor = (id) => {
+  const handleToggleAdvisor = async (id) => {
     const currentList = Array.isArray(config.whatsapp_ventas_numeros) ? config.whatsapp_ventas_numeros : [];
     const updatedList = currentList.map(a => a.id === id ? { ...a, activo: !a.activo } : a);
     const activeFirst = updatedList.find(a => a.activo);
     const updatedConfig = {
       ...config,
       whatsapp_ventas_numeros: updatedList,
-      whatsapp_ventas: activeFirst ? activeFirst.numero : config.whatsapp_ventas
+      whatsapp_ventas: activeFirst ? activeFirst.numero : ""
     };
     setConfig(updatedConfig);
+    await persistConfigImmediate(
+      updatedConfig,
+      activeFirst ? "✓ Estado de asesor actualizado" : "Asesores pausados: los pedidos usarán WhatsApp de Soporte",
+      config
+    );
   };
 
-  const handleRemoveAdvisor = (id) => {
+  const handleRemoveAdvisor = async (id) => {
     const currentList = Array.isArray(config.whatsapp_ventas_numeros) ? config.whatsapp_ventas_numeros : [];
     if (currentList.length <= 1) {
       setMsg("Debe haber al menos un número de ventas configurado.");
       return;
     }
     const updatedList = currentList.filter(a => a.id !== id);
+    const activeFirst = updatedList.find(a => a.activo);
     const updatedConfig = {
       ...config,
       whatsapp_ventas_numeros: updatedList,
-      whatsapp_ventas: updatedList[0]?.numero || config.whatsapp_ventas
+      whatsapp_ventas: activeFirst ? activeFirst.numero : ""
     };
     setConfig(updatedConfig);
-    setMsg("Número eliminado");
+    await persistConfigImmediate(updatedConfig, "Número de asesor eliminado", config);
   };
 
   // ── SUBIDA DE QR PERSONALIZADO ──
   const handleUploadCustomQr = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
+    if (!file.type?.startsWith("image/") && !/\.(jpe?g|png|webp|svg)$/i.test(file.name || "")) {
+      setMsg("Selecciona un archivo de imagen válido para el código QR.");
+      return;
+    }
     setUploadingQr(true);
+    const oldQrUrl = config.qr_imagen_url || "";
     try {
-      const ext = file.name.split(".").pop();
+      const compressed = await compressImageIfNeeded(file, 1024, 0.9);
+      const ext = safeFileExt(compressed, "png");
       const fname = `custom_qr_${Date.now()}.${ext}`;
-      const url = await storageUpload("logos", fname, file);
+      const url = await storageUpload("logos", fname, compressed);
       const updatedConfig = { ...config, qr_imagen_url: url };
-      setConfig(updatedConfig);
-      await saveLandingConfig(updatedConfig);
-      setMsg("✓ Imagen personalizada del Código QR subida");
+      const ok = await persistConfigImmediate(updatedConfig, "✓ Imagen personalizada del Código QR subida", config);
+      if (ok && oldQrUrl && oldQrUrl !== url) {
+        deleteStorageUrlQuietly(oldQrUrl);
+      }
     } catch (err) {
       setMsg("Error al subir QR: " + err.message);
     }
     setUploadingQr(false);
-    e.target.value = "";
   };
 
   const handleRemoveCustomQr = async () => {
+    const prevQr = config.qr_imagen_url;
     const updatedConfig = { ...config, qr_imagen_url: "" };
-    setConfig(updatedConfig);
-    await saveLandingConfig(updatedConfig);
-    setMsg("Imagen personalizada eliminada. Se usará el QR dinámico.");
+    const ok = await persistConfigImmediate(
+      updatedConfig,
+      "Imagen personalizada eliminada. Se usará el QR dinámico.",
+      config
+    );
+    if (ok && prevQr) {
+      deleteStorageUrlQuietly(prevQr);
+    }
   };
 
   const prodPills = useMemo(() => [
@@ -372,7 +562,15 @@ export default function GestorTienda({ setMsg, onBack }) {
 
   const filtered = productos.filter(p => {
     if (filtroCat !== "Todas" && p.categoria !== filtroCat) return false;
-    if (busqueda && !p.nombre.toLowerCase().includes(busqueda.toLowerCase())) return false;
+    const q = busqueda.trim().toLowerCase();
+    if (q) {
+      const hayMatch =
+        String(p.nombre || "").toLowerCase().includes(q) ||
+        String(p.subtitulo || "").toLowerCase().includes(q) ||
+        String(p.categoria || "").toLowerCase().includes(q) ||
+        String(p.badge || "").toLowerCase().includes(q);
+      if (!hayMatch) return false;
+    }
     return true;
   });
 
@@ -444,52 +642,8 @@ export default function GestorTienda({ setMsg, onBack }) {
           </p>
         </div>
 
-        {/* Fila 1 (Catálogo): Búsqueda (42px) + Botón de Acción (42x42px en móvil) */}
-        {activeTab === "catalogo" && (
-          <div className="flex items-center gap-2 sm:gap-3 w-full">
-            <div className="relative flex-1 min-w-0">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
-              <input
-                type="text"
-                placeholder="Buscar producto por nombre..."
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                className="w-full h-[42px] pl-10 pr-8 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-sm text-[#0B1929] outline-none focus:border-[var(--brand-primary)] focus:bg-white focus:ring-2 focus:ring-[var(--brand-primary)]/15 placeholder:text-[#9BA5B0] transition-all font-['Inter',sans-serif]"
-              />
-              {busqueda && (
-                <button
-                  type="button"
-                  onClick={() => setBusqueda("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9BA5B0] hover:text-[#0B1929] p-0.5 rounded transition-colors cursor-pointer"
-                  title="Limpiar búsqueda"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setEditProd(null);
-                setForm({
-                  nombre: "", subtitulo: "", precio: "", categoria: "suplemento",
-                  variantes: "", badge: "", imagen_url: "", enlace_externo: ""
-                });
-                setShowModal(true);
-              }}
-              className="inline-flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white w-[42px] sm:w-auto h-[42px] sm:px-4 rounded-xl text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer"
-              title="Nuevo Producto"
-              aria-label="Nuevo Producto"
-            >
-              <Plus size={18} strokeWidth={2.5} className="shrink-0" />
-              <span className="hidden sm:inline whitespace-nowrap">Nuevo Producto</span>
-            </button>
-          </div>
-        )}
-
-        {/* Fila 2: Switch Principal integrado en la cabecera blanca */}
-        <div className="flex items-center">
+        {/* Switch Principal fijo justo debajo del título (sin saltar al cambiar de pestaña) */}
+        <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="inline-flex gap-1 bg-[#F0F4FA] p-1 rounded-xl h-[42px] items-stretch w-full sm:w-max">
             <button
               type="button"
@@ -520,9 +674,56 @@ export default function GestorTienda({ setMsg, onBack }) {
             >
               <Settings size={15} className="shrink-0" />
               <span>Ajustes & Redes</span>
+              {hasUnsavedConfig && (
+                <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" title="Cambios sin publicar" />
+              )}
             </button>
           </div>
         </div>
+
+        {/* Fila 1 (Catálogo): Búsqueda (42px) + Botón de Acción (42x42px en móvil) */}
+        {activeTab === "catalogo" && (
+          <div className="flex items-center gap-2 sm:gap-3 w-full">
+            <div className="relative flex-1 min-w-0">
+              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
+              <input
+                type="text"
+                placeholder="Buscar por nombre, subtítulo o etiqueta..."
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                className="w-full h-[42px] pl-10 pr-8 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-sm text-[#0B1929] outline-none focus:border-[var(--brand-primary)] focus:bg-white focus:ring-2 focus:ring-[var(--brand-primary)]/15 placeholder:text-[#9BA5B0] transition-all font-['Inter',sans-serif]"
+              />
+              {busqueda && (
+                <button
+                  type="button"
+                  onClick={() => setBusqueda("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9BA5B0] hover:text-[#0B1929] p-0.5 rounded transition-colors cursor-pointer"
+                  title="Limpiar búsqueda"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setEditProd(null);
+                setForm({
+                  nombre: "", subtitulo: "", precio: "", categoria: "suplemento",
+                  variantes: "", badge: "", imagen_url: "", enlace_externo: "", activo: true
+                });
+                setShowModal(true);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white w-[42px] sm:w-auto h-[42px] sm:px-4 rounded-xl text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer"
+              title="Nuevo Producto"
+              aria-label="Nuevo Producto"
+            >
+              <Plus size={18} strokeWidth={2.5} className="shrink-0" />
+              <span className="hidden sm:inline whitespace-nowrap">Nuevo Producto</span>
+            </button>
+          </div>
+        )}
 
         {/* Fila 3 (Catálogo): Filtros de categoría dentro de la cabecera blanca */}
         {activeTab === "catalogo" && (
@@ -592,7 +793,7 @@ export default function GestorTienda({ setMsg, onBack }) {
                         )}
 
                         {/* Badges superiores sobre el media */}
-                        <div className="absolute top-2.5 left-2.5">
+                        <div className="absolute top-2.5 left-2.5 flex items-center gap-1 flex-wrap">
                           {p.badge ? (
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border shadow-2xs bg-[#0B1929] text-white border-transparent">
                               {p.badge}
@@ -601,6 +802,11 @@ export default function GestorTienda({ setMsg, onBack }) {
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border shadow-2xs bg-white/95 text-[#0B1929] border-slate-200 backdrop-blur-xs flex items-center gap-1.5 capitalize">
                               <Tag size={10} className="text-[var(--brand-primary)]" />
                               <span>{p.categoria}</span>
+                            </span>
+                          )}
+                          {p.activo === false && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shadow-2xs">
+                              Pausado
                             </span>
                           )}
                         </div>
@@ -649,12 +855,13 @@ export default function GestorTienda({ setMsg, onBack }) {
                               setForm({
                                 nombre: p.nombre,
                                 subtitulo: p.subtitulo || "",
-                                precio: p.precio,
+                                precio: p.precio ?? "",
                                 categoria: p.categoria,
-                                variantes: (p.variantes || []).join(","),
+                                variantes: (p.variantes || []).join(", "),
                                 badge: p.badge || "",
                                 imagen_url: p.imagen_url || "",
-                                enlace_externo: config.external_links?.[p.id] || ""
+                                enlace_externo: config.external_links?.[p.id] || "",
+                                activo: p.activo !== false
                               });
                               setShowModal(true);
                             }}
@@ -668,6 +875,12 @@ export default function GestorTienda({ setMsg, onBack }) {
                             variant="subtle"
                             buttonLabel={`Más opciones para ${p.nombre}`}
                             items={[
+                              {
+                                id: "toggle_active",
+                                label: p.activo === false ? "Activar en tienda" : "Pausar en tienda",
+                                icon: p.activo === false ? <Eye size={15} /> : <EyeOff size={15} />,
+                                onClick: () => handleToggleProductoActivo(p),
+                              },
                               {
                                 id: "delete",
                                 label: "Eliminar producto",
@@ -766,8 +979,9 @@ export default function GestorTienda({ setMsg, onBack }) {
                 <span className="text-xs font-bold text-[#0B1929]">Tienda Pública:</span>
                 <button
                   type="button"
-                  onClick={() => setConfig(prev => ({ ...prev, tienda_activa: !prev.tienda_activa }))}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
+                  disabled={savingConfig}
+                  onClick={handleToggleTiendaPublica}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
                     config.tienda_activa ? 'bg-emerald-500' : 'bg-gray-300'
                   }`}
                 >
@@ -783,10 +997,19 @@ export default function GestorTienda({ setMsg, onBack }) {
               </div>
             </div>
 
+            {activeAdvisorsCount === 0 && (
+              <div className="mt-4 flex items-start gap-2.5 bg-amber-50 border border-amber-200 text-amber-900 px-3.5 py-2.5 rounded-xl text-xs">
+                <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                <span>
+                  Todos los asesores de ventas están pausados. Mientras no haya alguno activo, los botones de compra por WhatsApp usarán el <strong>WhatsApp de Soporte</strong>.
+                </span>
+              </div>
+            )}
+
             {/* Lista de Números Registrados */}
             <div className="mt-5 space-y-3">
               <label className="block text-xs font-bold text-[#6B7A8D] uppercase tracking-wider">
-                Números Activos de Ventas ({(config.whatsapp_ventas_numeros || []).length})
+                Números Activos de Ventas ({activeAdvisorsCount}/{(config.whatsapp_ventas_numeros || []).length})
               </label>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -799,14 +1022,15 @@ export default function GestorTienda({ setMsg, onBack }) {
                         <span className={`w-2 h-2 rounded-full ${adv.activo ? 'bg-emerald-500' : 'bg-gray-400'}`} />
                         <p className="text-xs font-bold text-[#0B1929] truncate">{adv.nombre || `Asesor ${idx + 1}`}</p>
                       </div>
-                      <p className="text-xs font-mono font-bold text-emerald-700 mt-0.5">+52 {adv.numero}</p>
+                      <p className="text-xs font-mono font-bold text-emerald-700 mt-0.5">{formatPhoneDisplay(adv.numero)}</p>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
+                        disabled={savingConfig}
                         onClick={() => handleToggleAdvisor(adv.id)}
-                        className={`text-[11px] font-bold px-2 py-1 rounded-lg border cursor-pointer ${
+                        className={`text-[11px] font-bold px-2 py-1 rounded-lg border cursor-pointer disabled:opacity-50 ${
                           adv.activo
                             ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
                             : 'bg-gray-200 text-gray-700 border-gray-300'
@@ -818,8 +1042,9 @@ export default function GestorTienda({ setMsg, onBack }) {
 
                       <button
                         type="button"
+                        disabled={savingConfig}
                         onClick={() => handleRemoveAdvisor(adv.id)}
-                        className="text-red-500 hover:text-red-700 p-1 rounded-lg hover:bg-red-50 cursor-pointer"
+                        className="text-red-500 hover:text-red-700 p-1 rounded-lg hover:bg-red-50 cursor-pointer disabled:opacity-50"
                         title="Eliminar número"
                       >
                         <Trash2 size={14} />
@@ -910,8 +1135,9 @@ export default function GestorTienda({ setMsg, onBack }) {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setConfig(prev => ({ ...prev, playstore_activo: !prev.playstore_activo }))}
-                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer ${
+                      disabled={savingConfig}
+                      onClick={handleTogglePlayStore}
+                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
                         config.playstore_activo ? 'bg-emerald-500' : 'bg-gray-300'
                       }`}
                     >
@@ -1214,17 +1440,35 @@ export default function GestorTienda({ setMsg, onBack }) {
                 </div>
               </div>
 
-              <label className={`flex items-center gap-2 bg-[var(--brand-primary)] text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition-opacity cursor-pointer ${uploadingScreen ? 'opacity-50 pointer-events-none' : ''}`}>
-                <Upload size={14} />
-                <span>{uploadingScreen ? "Subiendo..." : "Subir Captura"}</span>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
                 <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleUploadScreenshot}
-                  className="hidden"
+                  type="text"
+                  value={newScreenTitle}
+                  onChange={e => setNewScreenTitle(e.target.value)}
+                  placeholder="Título opcional (ej. Dieta)"
+                  className="bg-[#F0F4FA] border border-[#E2E8F0] focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-3 py-2 text-xs font-medium outline-none w-full sm:w-44"
                 />
-              </label>
+                <label className={`flex items-center justify-center gap-2 bg-[var(--brand-primary)] text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition-opacity cursor-pointer shrink-0 ${uploadingScreen ? 'opacity-50 pointer-events-none' : ''}`}>
+                  <Upload size={14} />
+                  <span>{uploadingScreen ? "Subiendo..." : "Subir Captura"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleUploadScreenshot}
+                    className="hidden"
+                  />
+                </label>
+              </div>
             </div>
+
+            {config.app_video_url && (
+              <div className="mb-4 flex items-start gap-2.5 bg-sky-50 border border-sky-200 text-sky-900 px-3.5 py-2.5 rounded-xl text-xs">
+                <Video size={15} className="text-sky-600 shrink-0 mt-0.5" />
+                <span>
+                  Hay un <strong>video activo</strong> en el showcase del Landing. Mientras el video esté vinculado, el Hero mostrará el video con prioridad sobre estas capturas.
+                </span>
+              </div>
+            )}
 
             {/* Lista de capturas subidas */}
             {(!config.app_screenshots || config.app_screenshots.length === 0) ? (
@@ -1242,7 +1486,8 @@ export default function GestorTienda({ setMsg, onBack }) {
                     <div className="aspect-[9/16] bg-black rounded-xl overflow-hidden mb-2 relative">
                       <img src={s.url} alt={s.title || "Captura"} className="w-full h-full object-cover" />
                       <button
-                        onClick={() => handleRemoveScreenshot(s.id)}
+                        type="button"
+                        onClick={() => handleRemoveScreenshot(s)}
                         className="absolute top-2 right-2 bg-red-600 text-white p-1.5 rounded-lg opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity shadow-md cursor-pointer"
                         title="Eliminar captura"
                       >
@@ -1257,10 +1502,14 @@ export default function GestorTienda({ setMsg, onBack }) {
           </div>
           </div>
 
-          {/* Barra final limpia para Guardar Ajustes (sin solapamiento móvil) */}
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-            <p className="text-xs text-[#6B7A8D]">
-              Publica tus ajustes de WhatsApp, Google Play, redes sociales y showcase del Landing.
+          {/* Barra final limpia para Guardar Ajustes (con indicador de cambios pendientes) */}
+          <div className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs transition-colors ${
+            hasUnsavedConfig ? "bg-amber-50/70 border-amber-300" : "bg-white border-[#E2E8F0]"
+          }`}>
+            <p className={`text-xs font-medium ${hasUnsavedConfig ? "text-amber-900" : "text-[#6B7A8D]"}`}>
+              {hasUnsavedConfig
+                ? "Tienes cambios pendientes en enlaces, plantilla o redes sin publicar."
+                : "Publica tus ajustes de WhatsApp, Google Play, redes sociales y showcase del Landing."}
             </p>
             <button
               type="button"
@@ -1303,6 +1552,8 @@ export default function GestorTienda({ setMsg, onBack }) {
                   <label className="block text-xs font-semibold text-[#6B7A8D] uppercase mb-1.5">Precio ($) *</label>
                   <input
                     type="number"
+                    min="0"
+                    step="0.01"
                     value={form.precio}
                     onChange={e => setForm(p => ({ ...p, precio: e.target.value }))}
                     placeholder="899"
@@ -1370,19 +1621,38 @@ export default function GestorTienda({ setMsg, onBack }) {
                 </p>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[#6B7A8D] uppercase mb-1.5">Imagen del producto</label>
-                <PhotoUploadBox
-                  value={form.imagen_url}
-                  onChange={(e) => {
-                    if (e.target.files?.[0]) uploadImg(e.target.files[0]);
-                  }}
-                  onRemove={() => setForm(p => ({ ...p, imagen_url: "" }))}
-                  uploading={uploading}
-                  label="Subir foto de producto"
-                  size="md"
-                  shape="square"
-                />
+              <div className="flex items-center justify-between gap-4 flex-wrap">
+                <div>
+                  <label className="block text-xs font-semibold text-[#6B7A8D] uppercase mb-1.5">Imagen del producto</label>
+                  <PhotoUploadBox
+                    value={form.imagen_url}
+                    onChange={(e) => {
+                      if (e.target.files?.[0]) uploadImg(e.target.files[0]);
+                    }}
+                    onRemove={() => setForm(p => ({ ...p, imagen_url: "" }))}
+                    uploading={uploading}
+                    label="Subir foto de producto"
+                    size="md"
+                    shape="square"
+                  />
+                </div>
+
+                <div className="flex items-center gap-3 bg-[#F7F9FC] px-4 py-3 rounded-2xl border border-[#E2E8F0]">
+                  <span className="text-xs font-bold text-[#0B1929]">Visible en Tienda:</span>
+                  <button
+                    type="button"
+                    onClick={() => setForm(p => ({ ...p, activo: p.activo === false }))}
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
+                      form.activo !== false ? 'bg-emerald-500' : 'bg-gray-300'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                        form.activo !== false ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1408,8 +1678,9 @@ export default function GestorTienda({ setMsg, onBack }) {
       {/* Confirmación de Borrado */}
       <ConfirmModal
         isOpen={Boolean(confirmDelete)}
-        onClose={() => setConfirmDelete(null)}
+        onClose={() => !confirmLoading && setConfirmDelete(null)}
         onConfirm={confirmDelete?.onConfirm}
+        loading={confirmLoading}
         title={confirmDelete?.title}
         description={confirmDelete?.description}
         confirmText={confirmDelete?.confirmText || "Eliminar"}
