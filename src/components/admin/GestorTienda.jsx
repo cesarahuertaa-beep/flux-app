@@ -1496,105 +1496,150 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
           })()}
 
           {/* Tarjeta 3: Redes Sociales y Soporte */}
-          <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
-            <div className="flex items-center gap-3 pb-5 border-b border-[#F0F4FA] mb-5">
-              <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
-                <Share2 size={18} />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-[#0B1929]">Redes Sociales y Enlaces Oficiales</h3>
-                <p className="text-xs text-[#6B7A8D] mt-0.5">
-                  Estos enlaces se mostrarán en la Landing Page, en el pie de página y en los botones de contacto.
-                </p>
-              </div>
-            </div>
+          {(() => {
+            const socialFields = [
+              { key: "instagram_url", label: "Instagram URL", placeholder: "https://instagram.com/flux.sport" },
+              { key: "tiktok_url", label: "TikTok URL", placeholder: "https://tiktok.com/@flux.sport" },
+              { key: "youtube_url", label: "YouTube URL", placeholder: "https://youtube.com/@fluxsport" },
+              { key: "facebook_url", label: "Facebook URL", placeholder: "https://facebook.com/fluxsport" },
+            ];
+            const configuredCount = [
+              ...socialFields.map(f => normalizeExternalUrl(config[f.key])),
+              normalizeWhatsAppDigits(config.whatsapp_soporte || "").length >= 10 ? "wa" : "",
+              (config.email_contacto || "").trim(),
+            ].filter(Boolean).length;
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {/* Instagram */}
-              <div>
-                <label className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <Globe size={13} className="text-[var(--brand-primary)]" /> Instagram URL
-                </label>
-                <input
-                  type="url"
-                  value={config.instagram_url || ""}
-                  onChange={e => setConfig(prev => ({ ...prev, instagram_url: e.target.value }))}
-                  placeholder="https://instagram.com/flux.sport"
-                  className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none"
-                />
-              </div>
+            const supportWaUrl = formatWhatsAppUrl(config.whatsapp_soporte, "Hola, necesito soporte técnico con FLUX.");
 
-              {/* TikTok */}
-              <div>
-                <label className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <Globe size={13} className="text-[var(--brand-primary)]" /> TikTok URL
-                </label>
-                <input
-                  type="url"
-                  value={config.tiktok_url || ""}
-                  onChange={e => setConfig(prev => ({ ...prev, tiktok_url: e.target.value }))}
-                  placeholder="https://tiktok.com/@flux.sport"
-                  className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none"
-                />
-              </div>
+            return (
+              <div className="bg-white rounded-2xl md:rounded-3xl p-4 sm:p-7 border border-[#E2E8F0] shadow-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#F0F4FA] mb-5">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-[#F0F4FA] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                      <Share2 size={18} />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-[#0B1929]">Redes Sociales y Enlaces Oficiales</h3>
+                      <p className="text-xs text-[#6B7A8D] mt-0.5">
+                        Estos enlaces se mostrarán en la Landing Page, en el pie de página y en los botones de contacto.
+                      </p>
+                    </div>
+                  </div>
 
-              {/* YouTube */}
-              <div>
-                <label className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <Globe size={13} className="text-[var(--brand-primary)]" /> YouTube URL
-                </label>
-                <input
-                  type="url"
-                  value={config.youtube_url || ""}
-                  onChange={e => setConfig(prev => ({ ...prev, youtube_url: e.target.value }))}
-                  placeholder="https://youtube.com/@fluxsport"
-                  className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none"
-                />
-              </div>
+                  <div className="flex items-center gap-2 bg-[#F8FAFC] px-3.5 py-2 rounded-2xl border border-[#E2E8F0] shrink-0 self-start sm:self-auto">
+                    <span className={`w-2 h-2 rounded-full ${configuredCount > 0 ? 'bg-emerald-500' : 'bg-gray-300'}`} />
+                    <span className="text-xs font-bold text-[#0B1929] flux-num">{configuredCount}/6 configurados</span>
+                  </div>
+                </div>
 
-              {/* Facebook */}
-              <div>
-                <label className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <Globe size={13} className="text-[var(--brand-primary)]" /> Facebook URL
-                </label>
-                <input
-                  type="url"
-                  value={config.facebook_url || ""}
-                  onChange={e => setConfig(prev => ({ ...prev, facebook_url: e.target.value }))}
-                  placeholder="https://facebook.com/fluxsport"
-                  className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none"
-                />
-              </div>
+                {/* Subgrupo 1: Redes Sociales */}
+                <div>
+                  <p className="text-[11px] font-bold text-[#9BA5B0] uppercase tracking-wider mb-3">Redes Sociales</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {socialFields.map((field) => {
+                      const validHref = normalizeExternalUrl(config[field.key]);
+                      return (
+                        <div key={field.key}>
+                          <label className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                            <Globe size={13} className="text-[var(--brand-primary)]" /> {field.label}
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="url"
+                              value={config[field.key] || ""}
+                              onChange={e => setConfig(prev => ({ ...prev, [field.key]: e.target.value }))}
+                              placeholder={field.placeholder}
+                              className="flex-1 min-w-0 h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-xs font-mono outline-none"
+                            />
+                            <button
+                              type="button"
+                              disabled={!validHref}
+                              onClick={() => validHref && window.open(validHref, "_blank", "noopener,noreferrer")}
+                              title={`Probar ${field.label}`}
+                              className="h-[40px] px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F0F4FA] text-[#0B1929] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              <ExternalLink size={13} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
 
-              {/* WhatsApp Soporte */}
-              <div>
-                <label className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <MessageCircle size={13} className="text-[var(--brand-primary)]" /> WhatsApp de Soporte / Atención
-                </label>
-                <input
-                  type="text"
-                  value={config.whatsapp_soporte || ""}
-                  onChange={e => setConfig(prev => ({ ...prev, whatsapp_soporte: e.target.value }))}
-                  placeholder="7751016733"
-                  className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none font-mono flux-num"
-                />
-              </div>
+                {/* Subgrupo 2: Soporte y Contacto Directo */}
+                <div className="border-t border-[#F0F4FA] pt-5 mt-5">
+                  <p className="text-[11px] font-bold text-[#9BA5B0] uppercase tracking-wider mb-3">Soporte y Contacto Directo</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* WhatsApp Soporte */}
+                    <div>
+                      <label className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                        <MessageCircle size={13} className="text-[var(--brand-primary)]" /> WhatsApp de Soporte / Atención
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <div className="relative flex-1 min-w-0">
+                          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-[#9BA5B0]">+52</span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            value={config.whatsapp_soporte || ""}
+                            onChange={e => {
+                              const digits = normalizeWhatsAppDigits(e.target.value);
+                              const cleaned = digits.length > 10 && digits.startsWith("52") ? digits.slice(2, 12) : digits.slice(0, 10);
+                              setConfig(prev => ({ ...prev, whatsapp_soporte: cleaned }));
+                            }}
+                            placeholder="7751016733"
+                            className="w-full h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl pl-11 pr-4 text-xs font-mono flux-num font-bold outline-none"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          disabled={supportWaUrl === "#"}
+                          onClick={() => supportWaUrl !== "#" && window.open(supportWaUrl, "_blank", "noopener,noreferrer")}
+                          title="Probar chat de soporte"
+                          className="h-[40px] px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F0F4FA] text-[#0B1929] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          <ExternalLink size={13} />
+                        </button>
+                      </div>
+                    </div>
 
-              {/* Correo Contacto */}
-              <div>
-                <label className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <Mail size={13} className="text-[var(--brand-primary)]" /> Correo Oficial de Contacto
-                </label>
-                <input
-                  type="email"
-                  value={config.email_contacto || ""}
-                  onChange={e => setConfig(prev => ({ ...prev, email_contacto: e.target.value }))}
-                  placeholder="Flux.Sport.C@gmail.com"
-                  className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2.5 text-sm outline-none"
-                />
+                    {/* Correo Contacto */}
+                    <div>
+                      <label className="text-xs font-bold text-[#6B7A8D] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                        <Mail size={13} className="text-[var(--brand-primary)]" /> Correo Oficial de Contacto
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="email"
+                          value={config.email_contacto || ""}
+                          onChange={e => setConfig(prev => ({ ...prev, email_contacto: e.target.value }))}
+                          placeholder="Flux.Sport.C@gmail.com"
+                          className="flex-1 min-w-0 h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-xs font-medium outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={!(config.email_contacto || "").trim()}
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(config.email_contacto.trim());
+                              setMsg?.("Correo copiado al portapapeles", "success");
+                            } catch {
+                              setMsg?.("No se pudo copiar el correo automáticamente", "info");
+                            }
+                          }}
+                          title="Copiar correo oficial"
+                          className="h-[40px] px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F0F4FA] text-[#0B1929] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          <Copy size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* Showcase del Landing emparejado en 2 columnas simétricas */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 md:gap-6 items-stretch">
