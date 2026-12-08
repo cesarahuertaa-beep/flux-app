@@ -791,18 +791,6 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
               )}
             </button>
           </div>
-
-          {activeTab === "ajustes" && (
-            <button
-              type="button"
-              onClick={handleSaveConfig}
-              disabled={savingConfig}
-              className="hidden sm:inline-flex items-center justify-center gap-2 h-[42px] px-4 rounded-xl bg-[var(--brand-primary)] text-white text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity shadow-xs cursor-pointer disabled:opacity-50 shrink-0"
-            >
-              <Save size={15} />
-              <span>{savingConfig ? "Guardando..." : "Guardar Ajustes"}</span>
-            </button>
-          )}
         </div>
 
         {/* Fila 1 (Catálogo): Búsqueda (42px) + Botón de Acción (42x42px en móvil) */}
