@@ -871,13 +871,36 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
             {loading ? (
               <ListSkeleton rows={4} />
             ) : filtered.length === 0 ? (
-              <div className="text-center py-16 bg-white rounded-2xl border border-[#E2E8F0] shadow-sm p-8">
-                <ShoppingBag className="w-12 h-12 text-[#E2E8F0] mx-auto mb-3" />
-                <h3 className="text-[#0B1929] font-bold text-base">Sin resultados</h3>
-                <p className="text-[#6B7A8D] text-xs sm:text-sm mt-1">No se encontraron productos que coincidan.</p>
+              <div className="text-center py-12 md:py-16 md:bg-white md:rounded-2xl md:border md:border-[#E2E8F0] md:shadow-sm p-6 md:p-8">
+                <ShoppingBag className="w-12 h-12 text-[#CBD5E1] mx-auto mb-3" />
+                <h3 className="text-[#0B1929] font-bold text-base">
+                  {productos.length === 0 ? "Aún no hay productos en tu tienda" : "Sin resultados"}
+                </h3>
+                <p className="text-[#6B7A8D] text-xs sm:text-sm mt-1 max-w-sm mx-auto">
+                  {productos.length === 0
+                    ? "Agrega tu primer suplemento o prenda deportiva para mostrarlo en el catálogo."
+                    : "No se encontraron productos que coincidan con tu búsqueda o categoría."}
+                </p>
+                {productos.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sessionUploadedImgsRef.current = [];
+                      setEditProd(null);
+                      setForm({
+                        nombre: "", subtitulo: "", precio: "", categoria: "suplemento",
+                        variantes: "", badge: "", imagen_url: "", enlace_externo: "", activo: true
+                      });
+                      setShowModal(true);
+                    }}
+                    className="mt-4 inline-flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white h-[40px] px-4 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    <Plus size={15} /> Nuevo Producto
+                  </button>
+                )}
               </div>
             ) : (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3 md:gap-4">
                 {paginatedProducts.map(p => {
                   const extLink = config.external_links?.[p.id];
                   return (
@@ -2028,18 +2051,18 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
               </button>
             </div>
 
-            <div className="p-6 overflow-y-auto flex-1 min-h-0 space-y-4">
-              <div className="flex gap-4">
-                <div className="flex-1">
+            <div className="p-5 sm:p-6 overflow-y-auto flex-1 min-h-0 space-y-4">
+              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
+                <div className="w-full sm:flex-1">
                   <label className="block text-xs font-semibold text-[#6B7A8D] uppercase mb-1.5">Nombre *</label>
                   <input
                     value={form.nombre}
                     onChange={e => setForm(p => ({ ...p, nombre: e.target.value }))}
                     placeholder="Ej: Proteína Whey Flux"
-                    className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2 text-sm outline-none"
+                    className="w-full h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-sm outline-none"
                   />
                 </div>
-                <div className="w-32">
+                <div className="w-full sm:w-36">
                   <label className="block text-xs font-semibold text-[#6B7A8D] uppercase mb-1.5">Precio ($) *</label>
                   <input
                     type="number"
@@ -2048,7 +2071,7 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                     value={form.precio}
                     onChange={e => setForm(p => ({ ...p, precio: e.target.value }))}
                     placeholder="899"
-                    className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2 text-sm outline-none"
+                    className="w-full h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-sm font-mono flux-num outline-none"
                   />
                 </div>
               </div>
@@ -2059,12 +2082,12 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                   value={form.subtitulo}
                   onChange={e => setForm(p => ({ ...p, subtitulo: e.target.value }))}
                   placeholder="Ej: Aislada + Concentrada | 25g Proteína"
-                  className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2 text-sm outline-none"
+                  className="w-full h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-sm outline-none"
                 />
               </div>
 
-              <div className="flex gap-4">
-                <div className="flex-1">
+              <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
+                <div className="w-full sm:flex-1">
                   <label className="block text-xs font-semibold text-[#6B7A8D] uppercase mb-1.5">Categoría</label>
                   <CustomSelect
                     value={form.categoria}
@@ -2076,13 +2099,13 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                     ]}
                   />
                 </div>
-                <div className="flex-1">
+                <div className="w-full sm:flex-1">
                   <label className="block text-xs font-semibold text-[#6B7A8D] uppercase mb-1.5">Etiqueta (Badge)</label>
                   <input
                     value={form.badge}
                     onChange={e => setForm(p => ({ ...p, badge: e.target.value }))}
                     placeholder="Ej: Bestseller, Nuevo..."
-                    className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2 text-sm outline-none"
+                    className="w-full h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-sm outline-none"
                   />
                 </div>
               </div>
@@ -2093,20 +2116,20 @@ export default function GestorTienda({ setMsg, onBack, isActive = true }) {
                   value={form.variantes}
                   onChange={e => setForm(p => ({ ...p, variantes: e.target.value }))}
                   placeholder="Ej: Chocolate, Vainilla o S, M, L, XL"
-                  className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2 text-sm outline-none"
+                  className="w-full h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-sm outline-none"
                 />
               </div>
 
               {/* Enlace externo opcional */}
               <div>
-                <label className="block text-xs font-semibold text-[#6B7A8D] uppercase mb-1.5 flex items-center gap-1.5">
-                  <Link2 size={13} className="text-[#1A6FD4]" /> Enlace de compra externo (Opcional)
+                <label className="text-xs font-semibold text-[#6B7A8D] uppercase mb-1.5 flex items-center gap-1.5">
+                  <Link2 size={13} className="text-[var(--brand-primary)]" /> Enlace de compra externo (Opcional)
                 </label>
                 <input
                   value={form.enlace_externo}
                   onChange={e => setForm(p => ({ ...p, enlace_externo: e.target.value }))}
                   placeholder="https://mercadolibre.com/... (Si se deja vacío, pedirá por WhatsApp)"
-                  className="w-full bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 py-2 text-sm outline-none"
+                  className="w-full h-[40px] bg-[#F0F4FA] border border-transparent focus:border-[var(--brand-primary)] text-[#0B1929] rounded-xl px-4 text-sm outline-none"
                 />
                 <p className="text-[11px] text-[#9BA5B0] mt-1">
                   Si se deja en blanco, el botón en la web dirá automáticamente &quot;Pedir por WhatsApp&quot;.
