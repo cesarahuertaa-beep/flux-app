@@ -1723,9 +1723,9 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
           </Suspense>
         </div>
       )}
-      {/* Toast Notification (visible en móvil y escritorio, respeta áreas seguras) */}
+      {/* Toast Notification (visible en móvil y escritorio, por encima de modales y alertas) */}
       {msg && (
-        <div className="fixed top-[max(0.75rem,env(safe-area-inset-top))] md:top-5 left-1/2 -translate-x-1/2 z-[120] w-[calc(100vw-1.5rem)] md:w-max max-w-md md:max-w-lg animate-in slide-in-from-top-4 duration-200 pointer-events-auto">
+        <div className="fixed top-[max(0.75rem,env(safe-area-inset-top))] md:top-5 left-1/2 -translate-x-1/2 z-[260] w-[calc(100vw-1.5rem)] md:w-max max-w-md md:max-w-lg animate-in slide-in-from-top-4 duration-200 pointer-events-auto">
           <div className="bg-white px-4 py-3 rounded-2xl shadow-xl border border-[#E2E8F0] flex items-center gap-3">
             <span className="text-xs md:text-sm font-medium text-[#0B1929] break-words min-w-0 flex-1">{msg}</span>
             <button 
@@ -2561,6 +2561,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
             <Biblioteca
               biblioteca={biblioteca}
               onUpdate={loadBiblioteca}
+              onOptimisticChange={setBiblioteca}
               setMsg={setMsg}
               isSuperadmin={true}
               onBack={isMobileHiddenTab("biblioteca") ? () => handleSetTab("inicio") : undefined}

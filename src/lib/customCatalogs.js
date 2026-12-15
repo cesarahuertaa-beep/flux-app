@@ -319,3 +319,86 @@ export async function deleteCustomIngredienteFromDb(id) {
     console.warn("deleteCustomIngredienteFromDb:", e);
   }
 }
+
+const syncStorageJsonQuietly = (fileName, payload) => {
+  try {
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    storageUpload("logos", fileName, blob, { upsert: true }).catch((e) => {
+      console.warn(`syncStorageJsonQuietly(${fileName}):`, e);
+    });
+  } catch (e) {
+    console.warn(`syncStorageJsonQuietly(${fileName}):`, e);
+  }
+};
+
+/**
+ * Guarda/actualiza un solo platillo en PostgreSQL (sin re-enviar todo el catálogo),
+ * sincroniza caché local y actualiza el respaldo JSON en Storage en segundo plano.
+ */
+export async function upsertCustomPlatilloItem(item, nextList) {
+  await dbUpsert("biblioteca_platillos?on_conflict=id", [mapPlatilloToRow(item)]);
+  try {
+    localStorage.setItem(KEY_PLATILLOS_SMAE, JSON.stringify(nextList));
+  } catch {}
+  syncStorageJsonQuietly(REMOTE_PLATILLOS_FILE, nextList);
+  window.dispatchEvent(
+    new CustomEvent("flux:platillos-updated", { detail: nextList })
+  );
+  return nextList;
+}
+
+/**
+ * Elimina un solo platillo en PostgreSQL (propagando error si falla BD),
+ * actualiza caché local y refresca el respaldo JSON en Storage en segundo plano.
+ */
+export async function deleteCustomPlatilloItem(id, nextList) {
+  if (!id) return nextList;
+  await dbDel(`biblioteca_platillos?id=eq.${encodeURIComponent(id)}`);
+  try {
+    localStorage.setItem(KEY_PLATILLOS_SMAE, JSON.stringify(nextList));
+  } catch {}
+  syncStorageJsonQuietly(REMOTE_PLATILLOS_FILE, nextList);
+  window.dispatchEvent(
+    new CustomEvent("flux:platillos-updated", { detail: nextList })
+  );
+  return nextList;
+}
+
+/**
+ * Guarda/actualiza un solo alimento SMAE en PostgreSQL (evita upsert masivo de +1000 filas),
+ * sincroniza caché local y actualiza el respaldo JSON en Storage en segundo plano.
+ */
+export async function upsertCustomIngredienteItem(item, nextList) {
+  const enrichedItem = getIngredientSmaeInfo(item);
+  const enrichedList = (nextList || []).map((it) =>
+    it.id === enrichedItem.id ? enrichedItem : getIngredientSmaeInfo(it)
+  );
+  await dbUpsert("smae_alimentos?on_conflict=id", [mapAlimentoToRow(enrichedItem)]);
+  try {
+    localStorage.setItem(KEY_SMAE_ALIMENTOS, JSON.stringify(enrichedList));
+  } catch {}
+  syncStorageJsonQuietly(REMOTE_INGREDIENTES_FILE, enrichedList);
+  window.dispatchEvent(
+    new CustomEvent("flux:ingredientes-updated", { detail: enrichedList })
+  );
+  return enrichedList;
+}
+
+/**
+ * Elimina un solo alimento SMAE en PostgreSQL (evita upsert masivo de +1000 filas),
+ * actualiza caché local y refresca el respaldo JSON en Storage en segundo plano.
+ */
+export async function deleteCustomIngredienteItem(id, nextList) {
+  if (!id) return nextList;
+  await dbDel(`smae_alimentos?id=eq.${encodeURIComponent(id)}`);
+  try {
+    localStorage.setItem(KEY_SMAE_ALIMENTOS, JSON.stringify(nextList));
+  } catch {}
+  syncStorageJsonQuietly(REMOTE_INGREDIENTES_FILE, nextList);
+  window.dispatchEvent(
+    new CustomEvent("flux:ingredientes-updated", { detail: nextList })
+  );
+  return nextList;
+}

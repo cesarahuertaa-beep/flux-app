@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { GRUPOS_MUSCULARES, GRUPO_LABELS, matchMuscleGroup, normalizeMuscleGroup } from "../../lib/constants";
-import { dbGet, dbPost, dbPatch, dbDel, storageUpload } from "../../lib/supabase";
+import { dbGet, dbPost, dbPatch, dbDel, storageUpload, storageDelete, extractStorageBucketAndPath } from "../../lib/supabase";
 import {
   Plus,
   Search,
@@ -37,10 +37,10 @@ import {
   peekCustomIngredientes,
   fetchCustomPlatillos,
   fetchCustomIngredientes,
-  saveCustomPlatillos,
-  saveCustomIngredientes,
-  deleteCustomPlatilloFromDb,
-  deleteCustomIngredienteFromDb,
+  upsertCustomPlatilloItem,
+  deleteCustomPlatilloItem,
+  upsertCustomIngredienteItem,
+  deleteCustomIngredienteItem,
   CATEGORIAS_PLATILLOS,
   CATEGORIAS_INGREDIENTES
 } from "../../lib/customCatalogs";
@@ -60,9 +60,17 @@ import {
 } from "../../lib/ingredientsCatalog";
 import { generateDishFromIngredientsWithAi } from "../../lib/clinicalAi";
 
-export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin, onBack }) {
+export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, isSuperadmin, onBack }) {
   // ── Sub-pestaña activa ("ejercicios" | "platillos" | "ingredientes") ──
   const [subtab, setSubtab] = useState("ejercicios");
+  const [deletingItem, setDeletingItem] = useState(false);
+
+  const deleteStorageUrlQuietly = (url) => {
+    const loc = extractStorageBucketAndPath(url);
+    if (loc) {
+      storageDelete(loc.bucket, loc.path).catch(() => {});
+    }
+  };
 
   // ─────────────────────────────────────────────────────────────────────────────
   // 1. ESTADOS DE EJERCICIOS
@@ -241,15 +249,37 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin, onBack 
         grupo_muscular: formEj.grupo_muscular || "pecho",
         gif_url: formEj.gif_url || ""
       };
+      const prevGifUrl = editEj?.gif_url || "";
       if (editEj) {
         await dbPatch(`biblioteca_ejercicios?id=eq.${editEj.id}`, payload);
         await dbPatch(`ejercicios?biblioteca_id=eq.${editEj.id}`, payload).catch(() => {});
+        if (prevGifUrl && prevGifUrl !== payload.gif_url) {
+          deleteStorageUrlQuietly(prevGifUrl);
+        }
+        if (typeof onOptimisticChange === "function") {
+          onOptimisticChange((prev) =>
+            Array.isArray(prev)
+              ? prev.map((item) => (item.id === editEj.id ? { ...item, ...payload } : item))
+              : prev
+          );
+        }
       } else {
-        await dbPost("biblioteca_ejercicios", payload);
+        const created = await dbPost("biblioteca_ejercicios", payload);
+        const createdRow = Array.isArray(created) ? created[0] : created;
+        if (createdRow && typeof onOptimisticChange === "function") {
+          onOptimisticChange((prev) =>
+            Array.isArray(prev)
+              ? [...prev, createdRow].sort((a, b) =>
+                  String(a?.nombre || "").localeCompare(String(b?.nombre || ""), "es", { sensitivity: "base" })
+                )
+              : [createdRow]
+          );
+        } else {
+          onUpdate();
+        }
       }
       setShowEjModal(false);
       setMsg(<div className="flex gap-2 items-center"><CheckCircle2 className="w-4 h-4 text-green-500" /> Ejercicio guardado</div>);
-      onUpdate();
     } catch (e) {
       setMsg("❌ " + e.message);
     }
@@ -257,14 +287,32 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin, onBack 
   };
 
   const executeDeleteEj = async () => {
-    if (!deleteEjModal) return;
+    if (!deleteEjModal || deletingItem) return;
+    const target = deleteEjModal;
+    const prevSnapshot = Array.isArray(biblioteca) ? biblioteca : null;
+
+    setDeletingItem(true);
+    setDeleteEjModal(null);
+    if (typeof onOptimisticChange === "function") {
+      onOptimisticChange((prev) => (Array.isArray(prev) ? prev.filter((item) => item.id !== target.id) : prev));
+    }
+
     try {
-      await dbDel(`biblioteca_ejercicios?id=eq.${deleteEjModal.id}`);
+      await dbDel(`biblioteca_ejercicios?id=eq.${target.id}`);
+      if (target.gif_url) {
+        deleteStorageUrlQuietly(target.gif_url);
+      }
       setMsg(<div className="flex gap-2 items-center"><Trash2 className="w-4 h-4 text-red-500" /> Ejercicio eliminado</div>);
-      setDeleteEjModal(null);
-      onUpdate();
+      if (typeof onOptimisticChange !== "function") {
+        onUpdate();
+      }
     } catch (e) {
-      setMsg("❌ " + e.message);
+      if (prevSnapshot && typeof onOptimisticChange === "function") {
+        onOptimisticChange(prevSnapshot);
+      }
+      setMsg("❌ No se pudo eliminar el ejercicio: " + (e?.message || "Error de conexión"));
+    } finally {
+      setDeletingItem(false);
     }
   };
 
@@ -468,8 +516,18 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin, onBack 
         updatedList = [itemPayload, ...platillos];
       }
 
+      const prevFotoUrl = editPlatillo?.foto_url || "";
+      const prevPlatillos = platillos;
       setPlatillos(updatedList);
-      await saveCustomPlatillos(updatedList);
+      try {
+        await upsertCustomPlatilloItem(itemPayload, updatedList);
+      } catch (persistErr) {
+        setPlatillos(prevPlatillos);
+        throw persistErr;
+      }
+      if (prevFotoUrl && prevFotoUrl !== itemPayload.foto_url) {
+        deleteStorageUrlQuietly(prevFotoUrl);
+      }
       setShowPlatilloModal(false);
       setMsg(<div className="flex gap-2 items-center"><CheckCircle2 className="w-4 h-4 text-green-500" /> Platillo SMAE guardado y redactado con IA</div>);
     } catch (e) {
@@ -479,17 +537,26 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin, onBack 
   };
 
   const executeDeletePlatillo = async () => {
-    if (!deletePlatilloModal) return;
+    if (!deletePlatilloModal || deletingItem) return;
+    const target = deletePlatilloModal;
+    const prevPlatillos = platillos;
+    const updatedList = platillos.filter(p => p.id !== target.id);
+
+    setDeletingItem(true);
+    setDeletePlatilloModal(null);
+    setPlatillos(updatedList);
+
     try {
-      const targetId = deletePlatilloModal.id;
-      const updatedList = platillos.filter(p => p.id !== targetId);
-      setPlatillos(updatedList);
-      await saveCustomPlatillos(updatedList);
-      await deleteCustomPlatilloFromDb(targetId);
+      await deleteCustomPlatilloItem(target.id, updatedList);
+      if (target.foto_url) {
+        deleteStorageUrlQuietly(target.foto_url);
+      }
       setMsg(<div className="flex gap-2 items-center"><Trash2 className="w-4 h-4 text-red-500" /> Platillo eliminado del catálogo</div>);
-      setDeletePlatilloModal(null);
     } catch (e) {
-      setMsg("❌ " + e.message);
+      setPlatillos(prevPlatillos);
+      setMsg("❌ No se pudo eliminar el platillo: " + (e?.message || "Error de conexión"));
+    } finally {
+      setDeletingItem(false);
     }
   };
 
@@ -569,8 +636,12 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin, onBack 
         updatedList = [itemPayload, ...ingredientes];
       }
 
-      const saved = await saveCustomIngredientes(updatedList);
+      const prevFoto = editIng?.foto || "";
+      const saved = await upsertCustomIngredienteItem(itemPayload, updatedList);
       setIngredientes(saved);
+      if (prevFoto && prevFoto !== itemPayload.foto) {
+        deleteStorageUrlQuietly(prevFoto);
+      }
       setShowIngModal(false);
       setMsg(<div className="flex gap-2 items-center"><CheckCircle2 className="w-4 h-4 text-green-500" /> Alimento SMAE guardado en la nube</div>);
     } catch (e) {
@@ -580,17 +651,26 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin, onBack 
   };
 
   const executeDeleteIng = async () => {
-    if (!deleteIngModal) return;
+    if (!deleteIngModal || deletingItem) return;
+    const target = deleteIngModal;
+    const prevIngredientes = ingredientes;
+    const updatedList = ingredientes.filter(item => item.id !== target.id);
+
+    setDeletingItem(true);
+    setDeleteIngModal(null);
+    setIngredientes(updatedList);
+
     try {
-      const targetId = deleteIngModal.id;
-      const updatedList = ingredientes.filter(item => item.id !== targetId);
-      setIngredientes(updatedList);
-      await saveCustomIngredientes(updatedList);
-      await deleteCustomIngredienteFromDb(targetId);
+      await deleteCustomIngredienteItem(target.id, updatedList);
+      if (target.foto) {
+        deleteStorageUrlQuietly(target.foto);
+      }
       setMsg(<div className="flex gap-2 items-center"><Trash2 className="w-4 h-4 text-red-500" /> Alimento SMAE eliminado del catálogo</div>);
-      setDeleteIngModal(null);
     } catch (e) {
-      setMsg("❌ " + e.message);
+      setIngredientes(prevIngredientes);
+      setMsg("❌ No se pudo eliminar el alimento SMAE: " + (e?.message || "Error de conexión"));
+    } finally {
+      setDeletingItem(false);
     }
   };
 
@@ -2276,8 +2356,9 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin, onBack 
       {/* ───────────────────────────────────────────────────────────────────────────── */}
       <ConfirmModal
         isOpen={Boolean(deleteEjModal)}
-        onClose={() => setDeleteEjModal(null)}
+        onClose={() => { if (!deletingItem) setDeleteEjModal(null); }}
         onConfirm={executeDeleteEj}
+        loading={deletingItem}
         title={`¿Eliminar "${deleteEjModal?.nombre}"?`}
         description="Esta acción eliminará el ejercicio de la biblioteca global permanentemente."
         confirmText="Eliminar"
@@ -2286,8 +2367,9 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin, onBack 
 
       <ConfirmModal
         isOpen={Boolean(deletePlatilloModal)}
-        onClose={() => setDeletePlatilloModal(null)}
+        onClose={() => { if (!deletingItem) setDeletePlatilloModal(null); }}
         onConfirm={executeDeletePlatillo}
+        loading={deletingItem}
         title={`¿Eliminar "${deletePlatilloModal?.nombre}"?`}
         description="Esta acción eliminará el platillo y su receta del catálogo global permanentemente."
         confirmText="Eliminar"
@@ -2296,8 +2378,9 @@ export function Biblioteca({ biblioteca, onUpdate, setMsg, isSuperadmin, onBack 
 
       <ConfirmModal
         isOpen={Boolean(deleteIngModal)}
-        onClose={() => setDeleteIngModal(null)}
+        onClose={() => { if (!deletingItem) setDeleteIngModal(null); }}
         onConfirm={executeDeleteIng}
+        loading={deletingItem}
         title={`¿Eliminar "${deleteIngModal?.nombre}"?`}
         description="Esta acción eliminará el ingrediente del catálogo culinario global permanentemente."
         confirmText="Eliminar"
