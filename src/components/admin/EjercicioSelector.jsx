@@ -39,8 +39,12 @@ export function EjercicioSelector({ biblioteca = [], onSelect, selected = [] }) 
   };
 
   const normSearch = normalizeMuscleGroup(busqueda);
+  const activeBiblioteca = useMemo(
+    () => (biblioteca || []).filter((e) => e && e.activo !== false),
+    [biblioteca]
+  );
 
-  const filtrados = (biblioteca || []).filter(e => {
+  const filtrados = activeBiblioteca.filter(e => {
     // 1. Descartar si ya forma parte de la sesión (como ejercicio principal o alternativa)
     if (isAlreadyInPlan(e)) return false;
 
@@ -77,7 +81,7 @@ export function EjercicioSelector({ biblioteca = [], onSelect, selected = [] }) 
         </div>
       </div>
 
-      {biblioteca.length === 0 ? (
+      {activeBiblioteca.length === 0 ? (
         <div className="text-center text-[#6B7A8D] text-sm py-4 bg-white rounded-xl border border-dashed border-[#CBD5E1]">
           La biblioteca está vacía. Agrega ejercicios primero.
         </div>

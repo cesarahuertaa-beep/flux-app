@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { GRUPOS_MUSCULARES, GRUPO_LABELS, matchMuscleGroup, normalizeMuscleGroup } from "../../lib/constants";
-import { dbGet, dbPost, dbPatch, dbDel, storageUpload, storageDelete, extractStorageBucketAndPath } from "../../lib/supabase";
+import { dbGet, dbPost, dbPatch, dbDel, invalidateCache, storageUpload, storageDelete, extractStorageBucketAndPath } from "../../lib/supabase";
 import {
   Plus,
   Search,
@@ -11,6 +11,7 @@ import {
   Play,
   Video,
   X,
+  Check,
   CheckCircle2,
   AlertCircle,
   Utensils,
@@ -25,7 +26,10 @@ import {
   Upload,
   Loader2,
   Sparkles,
-  Eye
+  Eye,
+  Archive,
+  ArchiveRestore,
+  GitMerge
 } from "lucide-react";
 import { useBackButton } from "../../lib/backButtonHandler";
 import { CustomSelect } from "../ui/CustomSelect";
@@ -84,6 +88,13 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
   const [filtroGrupoEj, setFiltroGrupoEj] = useState("Todos");
   const [busquedaEj, setBusquedaEj]       = useState("");
   const [previewEj, setPreviewEj]         = useState(null);
+  const [estadoFiltroEj, setEstadoFiltroEj] = useState("activos"); // "activos" | "archivados" | "todos"
+  const [archivingIds, setArchivingIds]     = useState(() => new Set());
+  const [mergeMode, setMergeMode]           = useState(false);
+  const [mergeSelectedIds, setMergeSelectedIds] = useState([]);
+  const [showMergeModal, setShowMergeModal] = useState(false);
+  const [mergeSurvivorId, setMergeSurvivorId] = useState("");
+  const [mergingEj, setMergingEj]           = useState(false);
 
   // ─────────────────────────────────────────────────────────────────────────────
   // 2. ESTADOS DE PLATILLOS
@@ -162,16 +173,56 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
     };
   }, []);
 
+  useEffect(() => {
+    if (subtab !== "ejercicios" && mergeMode) {
+      setMergeMode(false);
+      setMergeSelectedIds([]);
+      setShowMergeModal(false);
+    }
+  }, [subtab, mergeMode]);
+
   useBackButton(!!previewEj || !!recipePreviewModal, () => {
     setPreviewEj(null);
     setRecipePreviewModal(null);
   }, 50);
+
+  useBackButton(showMergeModal && !mergingEj, () => setShowMergeModal(false), 60);
 
   useBackButton(showEjModal || showPlatilloModal || showIngModal, () => {
     setShowEjModal(false);
     setShowPlatilloModal(false);
     setShowIngModal(false);
   }, 20);
+
+  const formatBibliotecaError = (err, fallback = "Error de conexión") => {
+    let raw = typeof err === "string" ? err : err?.message || "";
+    try {
+      if (raw.trim().startsWith("{")) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.code === "23503" || String(parsed?.message || "").includes("ejercicios_biblioteca_id_fkey")) {
+          return "Este ejercicio forma parte de rutinas activas y no puede eliminarse. Puedes archivarlo para ocultarlo en nuevas rutinas o fusionarlo si es un duplicado.";
+        }
+        if (parsed?.code === "42501") {
+          return "No tienes permisos suficientes para realizar esta acción.";
+        }
+        if (parsed?.code === "42703" || parsed?.code === "PGRST204" || parsed?.code === "42883" || parsed?.code === "PGRST202") {
+          return "Falta ejecutar el script SQL 'biblioteca_archivar_y_fusionar.sql' en Supabase.";
+        }
+        if (parsed?.message) raw = parsed.message;
+      }
+    } catch {}
+    const low = raw.toLowerCase();
+    if (low.includes("23503") || low.includes("ejercicios_biblioteca_id_fkey") || low.includes("foreign key")) {
+      return "Este ejercicio forma parte de rutinas activas y no puede eliminarse. Puedes archivarlo para ocultarlo en nuevas rutinas o fusionarlo si es un duplicado.";
+    }
+    if (low.includes("42703") || low.includes("pgrst204") || low.includes("42883") || low.includes("pgrst202")) {
+      return "Falta ejecutar el script SQL 'biblioteca_archivar_y_fusionar.sql' en Supabase.";
+    }
+    if (low.includes("42501") || low.includes("row-level security")) {
+      return "No tienes permisos suficientes para realizar esta acción.";
+    }
+    return raw || fallback;
+  };
 
   // ── Subida de Multimedia para Ejercicios ──
   const uploadGif = async (file) => {
@@ -310,9 +361,168 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
       if (prevSnapshot && typeof onOptimisticChange === "function") {
         onOptimisticChange(prevSnapshot);
       }
-      setMsg("❌ No se pudo eliminar el ejercicio: " + (e?.message || "Error de conexión"));
+      setMsg("❌ " + formatBibliotecaError(e, "No se pudo eliminar el ejercicio"));
     } finally {
       setDeletingItem(false);
+    }
+  };
+
+  const handleToggleArchiveEj = async (ej) => {
+    if (!ej?.id || archivingIds.has(ej.id)) return;
+    const prevActivo = ej.activo !== false;
+    const nextActivo = !prevActivo;
+
+    setArchivingIds((prev) => {
+      const next = new Set(prev);
+      next.add(ej.id);
+      return next;
+    });
+    if (typeof onOptimisticChange === "function") {
+      onOptimisticChange((prev) =>
+        Array.isArray(prev)
+          ? prev.map((item) => (item.id === ej.id ? { ...item, activo: nextActivo } : item))
+          : prev
+      );
+    }
+
+    try {
+      await dbPatch(`biblioteca_ejercicios?id=eq.${ej.id}`, { activo: nextActivo });
+      invalidateCache("biblioteca_ejercicios");
+      setMsg(
+        <div className="flex gap-2 items-center">
+          {nextActivo ? (
+            <ArchiveRestore className="w-4 h-4 text-emerald-600" />
+          ) : (
+            <Archive className="w-4 h-4 text-amber-600" />
+          )}
+          <span>
+            {nextActivo
+              ? `"${ej.nombre}" reactivado en el catálogo`
+              : `"${ej.nombre}" archivado (oculto en nuevas rutinas)`}
+          </span>
+        </div>
+      );
+    } catch (e) {
+      if (typeof onOptimisticChange === "function") {
+        onOptimisticChange((prev) =>
+          Array.isArray(prev)
+            ? prev.map((item) => (item.id === ej.id ? { ...item, activo: prevActivo } : item))
+            : prev
+        );
+      }
+      setMsg("❌ " + formatBibliotecaError(e, "No se pudo actualizar el estado del ejercicio"));
+    } finally {
+      setArchivingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(ej.id);
+        return next;
+      });
+    }
+  };
+
+  const startMergeMode = (initialEj = null) => {
+    setMergeMode(true);
+    setShowMergeModal(false);
+    if (initialEj?.id) {
+      setMergeSelectedIds([initialEj.id]);
+      setMergeSurvivorId(initialEj.id);
+    } else {
+      setMergeSelectedIds([]);
+      setMergeSurvivorId("");
+    }
+  };
+
+  const cancelMergeMode = () => {
+    setMergeMode(false);
+    setMergeSelectedIds([]);
+    setShowMergeModal(false);
+    setMergeSurvivorId("");
+  };
+
+  const toggleMergeSelect = (ej) => {
+    if (!ej?.id) return;
+    setMergeSelectedIds((prev) => {
+      const exists = prev.includes(ej.id);
+      const next = exists ? prev.filter((id) => id !== ej.id) : [...prev, ej.id];
+      if (!next.includes(mergeSurvivorId)) {
+        setMergeSurvivorId(next[0] || "");
+      }
+      return next;
+    });
+  };
+
+  const mergeSelectedItems = useMemo(
+    () => (biblioteca || []).filter((e) => mergeSelectedIds.includes(e.id)),
+    [biblioteca, mergeSelectedIds]
+  );
+
+  const openMergeConfirm = () => {
+    if (mergeSelectedItems.length < 2) {
+      setMsg(<div className="flex gap-2 items-center"><AlertCircle className="w-4 h-4 text-amber-500" /> Selecciona al menos 2 ejercicios para fusionar</div>);
+      return;
+    }
+    const preferred =
+      mergeSelectedItems.find((e) => e.id === mergeSurvivorId) ||
+      mergeSelectedItems.find((e) => e.activo !== false && e.gif_url) ||
+      mergeSelectedItems.find((e) => e.activo !== false) ||
+      mergeSelectedItems[0];
+    setMergeSurvivorId(preferred?.id || "");
+    setShowMergeModal(true);
+  };
+
+  const executeMergeEj = async () => {
+    if (!mergeSurvivorId || mergingEj) return;
+    const duplicateIds = mergeSelectedIds.filter((id) => id !== mergeSurvivorId);
+    if (duplicateIds.length === 0) {
+      setMsg("Selecciona un ejercicio sobreviviente y al menos un duplicado.");
+      return;
+    }
+    const survivorObj = (biblioteca || []).find((e) => e.id === mergeSurvivorId);
+    setMergingEj(true);
+    try {
+      const res = await dbPost("rpc/fusionar_ejercicios_biblioteca", {
+        p_survivor_id: mergeSurvivorId,
+        p_duplicate_ids: duplicateIds,
+      });
+
+      const dupSet = new Set(duplicateIds.map(String));
+      if (typeof onOptimisticChange === "function") {
+        onOptimisticChange((prev) =>
+          Array.isArray(prev)
+            ? prev
+                .filter((item) => !dupSet.has(String(item.id)))
+                .map((item) => (String(item.id) === String(mergeSurvivorId) ? { ...item, activo: true } : item))
+            : prev
+        );
+      }
+
+      const removedGifs = Array.isArray(res?.removed_gifs) ? res.removed_gifs : [];
+      removedGifs.forEach((url) => {
+        if (url && url !== survivorObj?.gif_url) {
+          deleteStorageUrlQuietly(url);
+        }
+      });
+
+      invalidateCache("biblioteca_ejercicios");
+      invalidateCache("ejercicios");
+      invalidateCache("plantillas");
+
+      setShowMergeModal(false);
+      setMergeMode(false);
+      setMergeSelectedIds([]);
+      setMergeSurvivorId("");
+      setMsg(
+        <div className="flex gap-2 items-center">
+          <CheckCircle2 className="w-4 h-4 text-green-500" />
+          <span>
+            {duplicateIds.length} {duplicateIds.length === 1 ? "duplicado fusionado" : "duplicados fusionados"} en &ldquo;{survivorObj?.nombre || "ejercicio"}&rdquo;
+          </span>
+        </div>
+      );
+    } catch (e) {
+      setMsg("❌ " + formatBibliotecaError(e, "No se pudieron fusionar los ejercicios"));
+    } finally {
+      setMergingEj(false);
     }
   };
 
@@ -684,7 +894,23 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
 
   const normBusquedaEj = normalizeMuscleGroup(busquedaEj);
 
-  const ejerciciosFiltrados = (biblioteca || []).filter(e => {
+  const activeBibCount = useMemo(
+    () => (biblioteca || []).filter((e) => e.activo !== false).length,
+    [biblioteca]
+  );
+  const archivedBibCount = useMemo(
+    () => (biblioteca || []).filter((e) => e.activo === false).length,
+    [biblioteca]
+  );
+
+  const bibliotecaPorEstado = useMemo(() => {
+    const list = biblioteca || [];
+    if (estadoFiltroEj === "activos") return list.filter((e) => e.activo !== false);
+    if (estadoFiltroEj === "archivados") return list.filter((e) => e.activo === false);
+    return list;
+  }, [biblioteca, estadoFiltroEj]);
+
+  const ejerciciosFiltrados = bibliotecaPorEstado.filter(e => {
     const matchG = matchMuscleGroup(e.grupo_muscular, filtroGrupoEj);
     const matchB = !normBusquedaEj || normalizeMuscleGroup(e.nombre).includes(normBusquedaEj);
     return matchG && matchB;
@@ -748,14 +974,14 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
   const grupoPills = useMemo(() => {
     return opcionesGrupos.map(og => {
       const count = og.value === "Todos"
-        ? (biblioteca || []).length
-        : (biblioteca || []).filter(e => matchMuscleGroup(e.grupo_muscular, og.value)).length;
+        ? bibliotecaPorEstado.length
+        : bibliotecaPorEstado.filter(e => matchMuscleGroup(e.grupo_muscular, og.value)).length;
       return {
         key: og.value,
         label: `${og.label} (${count})`
       };
     });
-  }, [biblioteca, opcionesGrupos]);
+  }, [bibliotecaPorEstado, opcionesGrupos]);
 
   const platilloPills = useMemo(() => {
     return CATEGORIAS_PLATILLOS.map(c => {
@@ -788,7 +1014,7 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
 
   useEffect(() => {
     setPage(1);
-  }, [subtab, filtroGrupoEj, busquedaEj, filtroCatPlatillo, busquedaPlatillo, filtroCatIng, busquedaIng]);
+  }, [subtab, estadoFiltroEj, filtroGrupoEj, busquedaEj, filtroCatPlatillo, busquedaPlatillo, filtroCatIng, busquedaIng]);
 
   const activeTotalItems =
     subtab === "ejercicios" ? ejerciciosFiltrados.length :
@@ -942,7 +1168,7 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
               <span className={`hidden sm:inline text-[11px] px-1.5 py-0.5 rounded-full font-bold ${
                 subtab === "ejercicios" ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]" : "bg-white/60 text-[#6B7A8D]"
               }`}>
-                {biblioteca.length}
+                {activeBibCount}
               </span>
             </button>
 
@@ -1024,30 +1250,113 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
         {/* ═════════════════════════════════════════════════════════════════════════ */}
         {subtab === "ejercicios" && (
           <div className="space-y-4">
+            {/* Barra de estado (Activos/Archivados) y Modo Fusión */}
+            {(archivedBibCount > 0 || estadoFiltroEj !== "activos" || (isSuperadmin && (biblioteca || []).length >= 2) || mergeMode) && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {(archivedBibCount > 0 || estadoFiltroEj !== "activos") && (
+                    <div className="inline-flex bg-white border border-[#E2E8F0] p-0.5 rounded-xl shadow-2xs">
+                      {[
+                        { key: "activos", label: `Activos (${activeBibCount})` },
+                        { key: "archivados", label: `Archivados (${archivedBibCount})` },
+                        { key: "todos", label: `Todos (${(biblioteca || []).length})` },
+                      ].map((st) => (
+                        <button
+                          key={st.key}
+                          type="button"
+                          onClick={() => setEstadoFiltroEj(st.key)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                            estadoFiltroEj === st.key
+                              ? "bg-[#0B1929] text-white shadow-2xs"
+                              : "text-[#6B7A8D] hover:text-[#0B1929]"
+                          }`}
+                        >
+                          {st.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {isSuperadmin && (biblioteca || []).length >= 2 && (
+                  !mergeMode ? (
+                    <button
+                      type="button"
+                      onClick={() => startMergeMode(null)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-[#E2E8F0] text-[#0B1929] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] transition-colors shadow-2xs cursor-pointer self-start sm:self-auto"
+                    >
+                      <GitMerge size={14} />
+                      <span>Fusionar duplicados</span>
+                    </button>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2 bg-[var(--brand-secondary)] border border-[var(--brand-primary)]/30 px-3.5 py-2 rounded-xl w-full sm:w-auto justify-between">
+                      <span className="text-xs font-bold text-[#0B1929]">
+                        Fusión: {mergeSelectedIds.length} seleccionado{mergeSelectedIds.length === 1 ? "" : "s"}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={openMergeConfirm}
+                          disabled={mergeSelectedIds.length < 2}
+                          className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--brand-primary)] text-white disabled:opacity-45 hover:opacity-90 transition-opacity cursor-pointer"
+                        >
+                          Elegir sobreviviente →
+                        </button>
+                        <button
+                          type="button"
+                          onClick={cancelMergeMode}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white border border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929] cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  )
+                )}
+              </div>
+            )}
+
             {/* Grid de Ejercicios */}
             {ejerciciosFiltrados.length === 0 ? (
               <div className="text-center py-20 text-[#6B7A8D] bg-white rounded-2xl border border-[#E2E8F0] shadow-sm">
                 <Dumbbell size={48} className="mx-auto mb-4 opacity-20" />
                 <div className="text-[16px] font-semibold mb-1.5 text-[#0B1929]">
-                  {biblioteca.length === 0 ? "La biblioteca de ejercicios está vacía" : "No hay ejercicios que coincidan"}
+                  {biblioteca.length === 0
+                    ? "La biblioteca de ejercicios está vacía"
+                    : estadoFiltroEj === "archivados" && archivedBibCount === 0
+                    ? "No hay ejercicios archivados"
+                    : "No hay ejercicios que coincidan"}
                 </div>
                 <div className="text-[13px] text-[#6B7A8D]">
-                  {biblioteca.length === 0 && isSuperadmin ? "Agrega el primer ejercicio con el botón de arriba" : "Intenta con otros filtros"}
+                  {biblioteca.length === 0 && isSuperadmin
+                    ? "Agrega el primer ejercicio con el botón de arriba"
+                    : estadoFiltroEj === "archivados" && archivedBibCount === 0
+                    ? "Los ejercicios que archives aparecerán aquí sin afectar rutinas previas"
+                    : "Intenta con otros filtros"}
                 </div>
               </div>
             ) : (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
                 {ejerciciosPaginados.map((e) => {
                   const accentColor = groupColors[e.grupo_muscular] || "#38bdf8";
+                  const isArchived = e.activo === false;
+                  const isMergeSelected = mergeMode && mergeSelectedIds.includes(e.id);
                   return (
                     <div
                       key={e.id}
-                      className="group flux-card rounded-2xl overflow-hidden relative transition-all hover:border-[var(--brand-primary)]/35 flex flex-col justify-between"
+                      onClick={mergeMode ? () => toggleMergeSelect(e) : undefined}
+                      className={`group flux-card rounded-2xl overflow-hidden relative transition-all flex flex-col justify-between ${
+                        mergeMode
+                          ? isMergeSelected
+                            ? "ring-2 ring-[var(--brand-primary)] border-[var(--brand-primary)] shadow-md cursor-pointer"
+                            : "hover:border-[var(--brand-primary)]/50 cursor-pointer"
+                          : "hover:border-[var(--brand-primary)]/35"
+                      } ${isArchived && !isMergeSelected ? "opacity-85" : ""}`}
                     >
                       {/* Media Area */}
                       <div
-                        onClick={() => e.gif_url && setPreviewEj(e)}
-                        className={`h-[145px] bg-slate-100 relative overflow-hidden ${e.gif_url ? "cursor-pointer" : "cursor-default"}`}
+                        onClick={!mergeMode && e.gif_url ? () => setPreviewEj(e) : undefined}
+                        className={`h-[145px] bg-slate-100 relative overflow-hidden ${!mergeMode && e.gif_url ? "cursor-pointer" : ""}`}
                       >
                         {e.gif_url ? (
                           <>
@@ -1076,17 +1385,34 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                         )}
 
                         {/* Badges superiores sobre el media */}
-                        <div className="absolute top-2.5 left-2.5">
+                        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
                           <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border shadow-2xs bg-white/95 text-[#0B1929] border-slate-200 backdrop-blur-xs flex items-center gap-1.5">
                             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: accentColor }} />
                             <span>{GRUPO_LABELS[normalizeMuscleGroup(e.grupo_muscular)] || e.grupo_muscular}</span>
                           </span>
+                          {isArchived && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100/95 text-amber-800 border border-amber-200 backdrop-blur-xs">
+                              Archivado
+                            </span>
+                          )}
                         </div>
                         <div className="absolute top-2.5 right-2.5">
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#0B1929]/80 text-white backdrop-blur-xs flex items-center gap-1 shadow-2xs">
-                            <Dumbbell className="w-3 h-3 text-sky-400" />
-                            <span>{e.gif_url ? "Video / GIF" : "Ejercicio"}</span>
-                          </span>
+                          {mergeMode ? (
+                            <span
+                              className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shadow-sm transition-colors ${
+                                isMergeSelected
+                                  ? "bg-[var(--brand-primary)] border-[var(--brand-primary)] text-white"
+                                  : "bg-white/95 border-slate-300 text-transparent"
+                              }`}
+                            >
+                              <Check size={14} strokeWidth={3} />
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#0B1929]/80 text-white backdrop-blur-xs flex items-center gap-1 shadow-2xs">
+                              <Dumbbell className="w-3 h-3 text-sky-400" />
+                              <span>{e.gif_url ? "Video / GIF" : "Ejercicio"}</span>
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -1120,7 +1446,22 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
 
                         {/* Regla 1 + ⋮ */}
                         <div className="flex items-center gap-1.5 pt-2.5 flux-hairline-t">
-                          {isSuperadmin ? (
+                          {mergeMode ? (
+                            <button
+                              type="button"
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                toggleMergeSelect(e);
+                              }}
+                              className={`flex-1 h-9 flex justify-center items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition-colors cursor-pointer ${
+                                isMergeSelected
+                                  ? "bg-[var(--brand-primary)] text-white"
+                                  : "bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929]"
+                              }`}
+                            >
+                              {isMergeSelected ? "Seleccionado para fusión" : "Seleccionar duplicado"}
+                            </button>
+                          ) : isSuperadmin ? (
                             <>
                               <button
                                 type="button"
@@ -1142,6 +1483,22 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                                           label: "Ver demostración",
                                           icon: <Eye size={15} />,
                                           onClick: () => setPreviewEj(e),
+                                        },
+                                      ]
+                                    : []),
+                                  {
+                                    id: "archive",
+                                    label: isArchived ? "Reactivar en catálogo" : "Archivar (ocultar en rutinas)",
+                                    icon: isArchived ? <ArchiveRestore size={15} /> : <Archive size={15} />,
+                                    onClick: () => handleToggleArchiveEj(e),
+                                  },
+                                  ...((biblioteca || []).length >= 2
+                                    ? [
+                                        {
+                                          id: "merge",
+                                          label: "Fusionar con duplicados",
+                                          icon: <GitMerge size={15} />,
+                                          onClick: () => startMergeMode(e),
                                         },
                                       ]
                                     : []),
@@ -2347,6 +2704,122 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
             >
               Cerrar
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* ───────────────────────────────────────────────────────────────────────────── */}
+      {/* MODAL DE FUSIÓN DE EJERCICIOS DUPLICADOS */}
+      {/* ───────────────────────────────────────────────────────────────────────────── */}
+      {showMergeModal && (
+        <div
+          onClick={() => { if (!mergingEj) setShowMergeModal(false); }}
+          className="fixed inset-0 bg-[#0B1929]/45 backdrop-blur-sm z-[200] flex items-center justify-center p-4 animate-in fade-in duration-150"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl w-full max-w-lg shadow-2xl border border-[#E2E8F0] overflow-hidden flex flex-col max-h-[88vh]"
+          >
+            <div className="px-5 py-4 flux-hairline-b flex items-center justify-between modal-safe-header">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[var(--brand-secondary)] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                  <GitMerge size={18} />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-[#0B1929] truncate" style={{ fontFamily: "DM Sans" }}>
+                    Fusionar ejercicios duplicados
+                  </h3>
+                  <p className="text-xs text-[#6B7A8D]">
+                    Elige qué ejercicio sobrevivirá como único en la biblioteca
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={mergingEj}
+                onClick={() => setShowMergeModal(false)}
+                className="w-8 h-8 rounded-lg bg-[#F3F6FA] text-[#6B7A8D] hover:text-[#0B1929] flex items-center justify-center cursor-pointer disabled:opacity-50"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-3 flex-1 min-h-0">
+              <div className="p-3 rounded-xl bg-[#F7F9FC] border border-[#E2E8F0] text-xs text-[#6B7A8D] leading-relaxed">
+                Todas las rutinas activas, alternativas y plantillas que usaban los duplicados se moverán automáticamente al ejercicio sobreviviente sin perder historiales ni cargas.
+              </div>
+
+              <div className="space-y-2">
+                {mergeSelectedItems.map((item) => {
+                  const isSurvivor = item.id === mergeSurvivorId;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      disabled={mergingEj}
+                      onClick={() => setMergeSurvivorId(item.id)}
+                      className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                        isSurvivor
+                          ? "border-[var(--brand-primary)] bg-[var(--brand-secondary)]/50 shadow-2xs"
+                          : "border-[#E2E8F0] bg-white hover:bg-[#F7F9FC]"
+                      }`}
+                    >
+                      <div className="w-11 h-11 rounded-lg bg-slate-100 border border-[#E2E8F0] overflow-hidden shrink-0 flex items-center justify-center">
+                        {item.gif_url ? (
+                          <CachedImage src={item.gif_url} alt={item.nombre} className="w-full h-full object-cover" />
+                        ) : (
+                          <Dumbbell size={18} className="text-slate-400" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm font-bold text-[#0B1929] truncate">{item.nombre}</span>
+                          {item.activo === false && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold shrink-0">
+                              Archivado
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-[#6B7A8D] mt-0.5">
+                          {GRUPO_LABELS[normalizeMuscleGroup(item.grupo_muscular)] || item.grupo_muscular}
+                          {" · "}
+                          {item.gif_url ? "Con video/GIF" : "Sin multimedia"}
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                          isSurvivor
+                            ? "bg-[var(--brand-primary)] text-white"
+                            : "bg-slate-100 text-[#6B7A8D]"
+                        }`}
+                      >
+                        {isSurvivor ? "Sobrevive" : "Se fusionará"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="px-5 py-4 flux-hairline-t bg-[#F7F9FC] flex justify-end gap-2.5 modal-safe-footer">
+              <button
+                type="button"
+                disabled={mergingEj}
+                onClick={() => setShowMergeModal(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-[#6B7A8D] border border-[#E2E8F0] bg-white hover:bg-gray-50 cursor-pointer disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={mergingEj || !mergeSurvivorId || mergeSelectedIds.length < 2}
+                onClick={executeMergeEj}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--brand-primary)] text-white hover:opacity-90 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+              >
+                {mergingEj && <Loader2 size={14} className="animate-spin" />}
+                <span>{mergingEj ? "Fusionando..." : "Fusionar en el seleccionado"}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

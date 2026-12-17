@@ -3000,7 +3000,7 @@ function buildTrainingSplitDays(diasSugeridos = 4, splitLabel = "") {
 }
 
 function hydrateAiExerciseItem(rawItem, biblioteca = [], idxInDay = 0, defaultPrescription = {}) {
-  const safeBib = Array.isArray(biblioteca) ? biblioteca : [];
+  const safeBib = (Array.isArray(biblioteca) ? biblioteca : []).filter((b) => b && b.activo !== false);
   const rawId = rawItem?.biblioteca_id || rawItem?.id;
   const rawNameNorm = normalizePlainText(rawItem?.nombre);
 
@@ -3057,7 +3057,7 @@ export async function generateRoutineDraftFromPrescription({
   clinicalRec = null,
   cliente = {},
 }) {
-  const safeBib = Array.isArray(biblioteca) ? biblioteca : [];
+  const safeBib = (Array.isArray(biblioteca) ? biblioteca : []).filter((b) => b && b.activo !== false);
   if (safeBib.length === 0) {
     throw new Error("Tu biblioteca de ejercicios está vacía.");
   }
