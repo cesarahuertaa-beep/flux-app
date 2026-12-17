@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 import { showFluxAlert } from './ui/ConfirmModal';
+import { getVisibleSwitchRoles, canSwitchRoles, isSameRoleEntry } from '../lib/authRoles';
 
 export default function RoleSwitcher({ currentRole, currentData, multiRoles, onChangeRole, activeNutriologo, embedded = false }) {
   const [switchingTo, setSwitchingTo] = useState(null);
 
-  const rolesToShow = (multiRoles || []).filter(
-    r => (r.data?.objetivo || '').trim() !== 'Mi entrenamiento personal'
-  );
+  const rolesToShow = getVisibleSwitchRoles(multiRoles);
 
-  if (!rolesToShow || rolesToShow.length <= 1) return null;
+  if (!canSwitchRoles(multiRoles, currentRole, currentData)) return null;
 
   const handleSwitch = (r) => {
     if (!onChangeRole) {
@@ -42,18 +41,7 @@ export default function RoleSwitcher({ currentRole, currentData, multiRoles, onC
       )}
       <div className="flex flex-col gap-2">
         {rolesToShow.map((r, i) => {
-          const isCivilRole = r.role === 'cliente' && !r.data?.nutriologo_id;
-          const roleIdentifier = isCivilRole ? 'civil' : r.role;
-          
-          let isActive = false;
-          if (currentRole === roleIdentifier) {
-            // Si hay currentData, hacemos match exacto por ID para evitar conflictos entre múltiples pacientes
-            if (currentData?.id && r.data?.id) {
-               isActive = currentData.id === r.data.id;
-            } else {
-               isActive = true;
-            }
-          }
+          const isActive = isSameRoleEntry(r, currentRole, currentData);
 
           let label = 'Administrativo';
           let contextTag = r.data?.nombre_clinica || '';

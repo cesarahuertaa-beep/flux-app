@@ -278,11 +278,13 @@ export const prefetchAdmin = async (profileId, role) => {
     if (c.avatar_url) mediaUrls.push(c.avatar_url);
   });
 
-  // 5. Precargar únicamente el plan personal de atleta del nutriólogo (los expedientes de pacientes se cargan bajo demanda al abrirlos)
-  const shadowCandidate = clientes.find((c) =>
-    (c.nutriologo_id === profileId && c.objetivo === "Mi entrenamiento personal") ||
-    (c.auth_id && c.auth_id === profileId)
-  );
+  // 5. Precargar únicamente el plan personal de atleta (modelo unificado nutriologo_id=null con fallback legacy)
+  const shadowCandidate =
+    clientes.find((c) => !c.nutriologo_id && c.auth_id && c.auth_id === profileId) ||
+    clientes.find((c) =>
+      (c.nutriologo_id === profileId && c.objetivo === "Mi entrenamiento personal") ||
+      (c.auth_id && c.auth_id === profileId)
+    );
 
   if (shadowCandidate?.id) {
     await prefetchPlanCliente(shadowCandidate.id, mediaUrls);

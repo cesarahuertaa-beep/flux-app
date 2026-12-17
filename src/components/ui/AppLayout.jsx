@@ -5,6 +5,7 @@ import { useBrand } from "../BrandContext";
 import { CachedImage } from "../../lib/mediaCache";
 import { useBackButton } from "../../lib/backButtonHandler";
 import { formatShortName } from "../../utils/helpers";
+import { getVisibleSwitchRoles, canSwitchRoles } from "../../lib/authRoles";
 import RoleSwitcher from "../RoleSwitcher";
 
 
@@ -38,10 +39,10 @@ export function AppLayout({
 
   useBackButton(showRoleModal, () => setShowRoleModal(false), 55);
 
-  const visibleRolesCount = Array.isArray(multiRoles)
-    ? multiRoles.filter((r) => (r.data?.objetivo || "").trim() !== "Mi entrenamiento personal").length
-    : 0;
-  const canQuickSwitchRole = visibleRolesCount > 1 && typeof onChangeRole === "function";
+  const visibleRolesCount = getVisibleSwitchRoles(multiRoles).length;
+  const canQuickSwitchRole =
+    canSwitchRoles(multiRoles, session?.role, session?.data || { id: session?.profileId }) &&
+    typeof onChangeRole === "function";
 
   const propAvatar = userAvatarProp || session?.data?.avatar_url || session?.avatar_url || session?.data?.foto_url || null;
   const [eventAvatar, setEventAvatar] = useState(undefined);

@@ -5,6 +5,57 @@ const _linkedClientIds = new Set();
 const PRO_ROLES = ["superadmin", "staff", "nutriologo", "nutriologo_estudiante", "administrativo"];
 
 /**
+ * Detecta filas legadas de "paciente sombra" aún pendientes de migración SQL.
+ */
+export function isLegacyShadowClient(row) {
+  return Boolean(row && String(row.objetivo || "").trim() === "Mi entrenamiento personal");
+}
+
+/**
+ * Normaliza el identificador de rol de una entrada de multiRoles ('cliente' sin nutriólogo -> 'civil').
+ */
+export function getRoleIdentifier(roleEntry) {
+  if (!roleEntry) return null;
+  return roleEntry.role === "cliente" && !roleEntry.data?.nutriologo_id ? "civil" : roleEntry.role;
+}
+
+/**
+ * Compara si una entrada de multiRoles corresponde exactamente al rol/registro actualmente activo.
+ */
+export function isSameRoleEntry(roleEntry, currentRole, currentData = null) {
+  if (!roleEntry || !currentRole) return false;
+  if (getRoleIdentifier(roleEntry) !== currentRole) return false;
+  if (currentData?.id && roleEntry.data?.id) {
+    return String(currentData.id) === String(roleEntry.data.id);
+  }
+  return true;
+}
+
+/**
+ * Devuelve únicamente los roles visibles para el selector de perfiles.
+ */
+export function getVisibleSwitchRoles(multiRoles) {
+  return (Array.isArray(multiRoles) ? multiRoles : []).filter(
+    (r) => !isLegacyShadowClient(r?.data)
+  );
+}
+
+/**
+ * Determina si debe habilitarse el selector de cambio de perfil:
+ * - Si hay más de 1 rol disponible, o
+ * - Si hay 1 rol disponible pero difiere del rol actualmente activo en sesión
+ *   (evita que un dispositivo con caché obsoleta quede atrapado sin poder cambiar).
+ */
+export function canSwitchRoles(multiRoles, currentRole = null, currentData = null) {
+  const visible = getVisibleSwitchRoles(multiRoles);
+  if (visible.length > 1) return true;
+  if (visible.length === 1 && currentRole) {
+    return !isSameRoleEntry(visible[0], currentRole, currentData);
+  }
+  return false;
+}
+
+/**
  * Consulta en Supabase todos los perfiles asociados a un usuario (Admin/Especialista,
  * Paciente de consultorio y Atleta Independiente) a partir de su auth_id y su email.
  * Si detecta que faltaba vincular el auth_id en clientes, lo actualiza silenciosamente.
@@ -168,7 +219,7 @@ export async function refreshUserRoles(authUserId, userEmail) {
   // Enriquecer registros de pacientes con la clínica y nombre del especialista
   for (const clientData of clientRows) {
     if (clientData.activo === false) continue;
-    if (clientData.objetivo === "Mi entrenamiento personal") continue;
+    if (isLegacyShadowClient(clientData)) continue;
 
     if (clientData.nutriologo_id) {
       try {

@@ -27,7 +27,7 @@ import RoleSwitcher from "../RoleSwitcher";
 import { syncPersonalData } from "../../lib/supabase";
 import { isNativePlayApp } from "../../lib/playBilling";
 import { useBackButton } from "../../lib/backButtonHandler";
-import { refreshUserRoles, deleteNutriologoAccount, deleteCollaboratorAccount } from "../../lib/authRoles";
+import { refreshUserRoles, deleteNutriologoAccount, deleteCollaboratorAccount, canSwitchRoles } from "../../lib/authRoles";
 import { lazyWithRetry as lazyRetry } from "../../lib/chunkRecovery";
 import { ListSkeleton } from "../ui/Skeleton";
 import { CachedImage } from "../../lib/mediaCache";
@@ -175,9 +175,7 @@ export default function PerfilNutriologo({
 
   useBackButton(showDeleteModal && !isDeleting, () => setShowDeleteModal(false), 40);
 
-  const hasMultipleRoles = (currentMultiRoles || []).filter(
-    (r) => (r.data?.objetivo || "").trim() !== "Mi entrenamiento personal"
-  ).length > 1;
+  const hasMultipleRoles = canSwitchRoles(currentMultiRoles, role, _peekP || { id: profileId });
 
   useEffect(() => {
     loadProfile();
@@ -341,11 +339,14 @@ export default function PerfilNutriologo({
         }
       }
 
-      // Sincronizar también con el expediente clínico de su propio "Mi Plan" (cliente sombra) si existe
+      // Sincronizar también con el expediente clínico de su propio perfil Atleta Independiente (con fallback legacy)
       if (profileId) {
         try {
-          const shadowRows = await dbGet(`clientes?nutriologo_id=eq.${profileId}&objetivo=eq.${encodeURIComponent("Mi entrenamiento personal")}&select=id`).catch(() => []);
-          const shadowId = shadowRows?.[0]?.id;
+          let personalRows = await dbGet(`clientes?auth_id=eq.${profileId}&nutriologo_id=is.null&select=id`).catch(() => []);
+          if (!personalRows || personalRows.length === 0) {
+            personalRows = await dbGet(`clientes?nutriologo_id=eq.${profileId}&objetivo=eq.${encodeURIComponent("Mi entrenamiento personal")}&select=id`).catch(() => []);
+          }
+          const shadowId = personalRows?.[0]?.id;
           if (shadowId) {
             await updateClinicalRecord(shadowId, (rec) => ({
               ...rec,

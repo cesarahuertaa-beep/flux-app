@@ -13,6 +13,7 @@ import { extractCycleStepGoal, normalizeStepGoal } from "../lib/steps";
 import { ListSkeleton } from "../components/ui/Skeleton";
 
 import { peekClinicalRecord, fetchClinicalRecord } from "../lib/clinicalRecord";
+import { canSwitchRoles } from "../lib/authRoles";
 import { lazyWithRetry as lazyRetry } from "../lib/chunkRecovery";
 
 const CitasCliente = lazyRetry(() => import("../components/CitasCliente").then((m) => ({ default: m.CitasCliente })));
@@ -688,9 +689,11 @@ export default function ClienteView({
     Boolean(cliente?.nutriologo_id) &&
     clinicalRec?.solicitud_activa === "historia_inicial";
 
-  const hasMultipleRolesCliente = (multiRoles || []).filter(
-    (r) => (r.data?.objetivo || "").trim() !== "Mi entrenamiento personal"
-  ).length > 1;
+  const hasMultipleRolesCliente = canSwitchRoles(
+    multiRoles,
+    isCivilHost ? "civil" : session?.role,
+    cliente
+  );
 
   const activeProgresoReq = isEmbedded ? externalProgresoReq : internalProgresoReq;
 

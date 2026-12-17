@@ -18,7 +18,7 @@ import { useBackButton } from "../lib/backButtonHandler";
 import { peekClinicalRecord } from "../lib/clinicalRecord";
 import { calcEdadFromBirthdate } from "../lib/bodyComposition";
 import { CachedImage } from "../lib/mediaCache";
-import { checkAndCleanOrphanedEmail, deletePatientAccount } from "../lib/authRoles";
+import { checkAndCleanOrphanedEmail, deletePatientAccount, canSwitchRoles, isLegacyShadowClient, refreshUserRoles } from "../lib/authRoles";
 import { getRatesForCutoff } from "../utils/tarifas";
 import { getCycleServices, splitFullName, joinFullName, formatShortName, getInitials } from "../utils/helpers";
 import { lazyWithRetry as lazyRetry } from "../lib/chunkRecovery";
@@ -399,6 +399,8 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
   const hasLoadedClientesRef = useRef(_peekClientes !== null);
   const myShadowClientRef = useRef(myShadowClient);
   myShadowClientRef.current = myShadowClient;
+  const onRolesUpdatedRef = useRef(onRolesUpdated);
+  onRolesUpdatedRef.current = onRolesUpdated;
   const [lastAthleteTab, setLastAthleteTab] = useState(() => (isCivil ? "inicio" : "nutricion"));
   useEffect(() => {
     if (tab === "inicio") setLastAthleteTab("inicio");
@@ -438,8 +440,8 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
           try {
             const fresh = await dbGet(`clientes?id=eq.${clienteData.id}&select=premium_origen,plan_tipo,activo`);
             const origen = fresh?.[0]?.premium_origen;
-            if (origen === 'staff') {
-              await dbPost('rpc/verificar_premium_cliente', { p_cliente: clienteData.id });
+            if (origen === 'staff' || origen === 'patrocinado' || origen === 'profesional') {
+              await dbPost('rpc/verificar_premium_cliente', { p_cliente: clienteData.id }).catch(() => {});
               setBloqueado(false);
               setDiasGracia(false);
               return;
@@ -606,13 +608,15 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
     const findShadowCandidates = (list, myEmailNorm) => {
       const matches = (Array.isArray(list) ? list : []).filter(c =>
-        (c.nutriologo_id === myId && c.objetivo === "Mi entrenamiento personal") ||
-        (c.auth_id && c.auth_id === myId && (c.nutriologo_id === myId || !c.nutriologo_id)) ||
-        (myEmailNorm && (c.email || "").trim().toLowerCase() === myEmailNorm && (c.nutriologo_id === myId || !c.nutriologo_id))
+        (!c.nutriologo_id && c.auth_id && c.auth_id === myId) ||
+        (!c.nutriologo_id && myEmailNorm && (c.email || "").trim().toLowerCase() === myEmailNorm) ||
+        (c.nutriologo_id === myId && isLegacyShadowClient(c)) ||
+        (c.nutriologo_id === myId && c.auth_id && c.auth_id === myId)
       );
       return matches.sort((a, b) => {
-        const aScore = (a.objetivo === "Mi entrenamiento personal" ? 2 : 0) + (a.nutriologo_id === myId ? 1 : 0);
-        const bScore = (b.objetivo === "Mi entrenamiento personal" ? 2 : 0) + (b.nutriologo_id === myId ? 1 : 0);
+        // Priorizar la fila unificada de Atleta Independiente (nutriologo_id === null y sin objetivo legacy)
+        const aScore = (!a.nutriologo_id ? 4 : 0) + (!isLegacyShadowClient(a) ? 2 : 0) + (a.auth_id === myId ? 1 : 0);
+        const bScore = (!b.nutriologo_id ? 4 : 0) + (!isLegacyShadowClient(b) ? 2 : 0) + (b.auth_id === myId ? 1 : 0);
         return bScore - aScore;
       });
     };
@@ -724,13 +728,15 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
         lastActivityMap: activityMap
       });
 
-      // Auto-sanar perfil de atleta sombra (máximo una vez por sesión; incluye staff con módulos personales)
+      // Vincular o inicializar perfil personal unificado de Atleta Independiente (nutriologo_id = NULL)
       if (!isCivil && role !== "administrativo" && !hasHealedShadowRef.current) {
         hasHealedShadowRef.current = true;
         const jwtEmail = getJwtEmail();
         const meProfile = (me && me.length > 0) ? me[0] : (session?.data || {});
         const trueEmail = (meProfile.email || jwtEmail || "").trim();
         const myEmailNorm = trueEmail.toLowerCase();
+        const personalOrigin = role === "staff" ? "staff" : "profesional";
+        let rolesNeedRefresh = false;
 
         if (!meProfile.email && trueEmail && myId) {
           dbPatch(`profiles?id=eq.${myId}`, { email: trueEmail }).catch(() => {});
@@ -738,34 +744,35 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
         let candidates = findShadowCandidates(r, myEmailNorm);
 
-        // Si no está en r (ej. cuando el nutriólogo no tiene pacientes y r está vacío, o no vino por el filtro de nutriologo_id)
+        // Si no está en r (ej. nutriólogo cuyo clientesFilter solo trae pacientes con nutriologo_id = myId), buscar directo
         if (candidates.length === 0 && myId) {
           try {
             let directDb = await dbGet(`clientes?or=(auth_id.eq.${myId},and(nutriologo_id.eq.${myId},objetivo.eq.Mi%20entrenamiento%20personal))&order=created_at.desc`).catch(() => []);
             if ((!directDb || directDb.length === 0) && myEmailNorm) {
-              directDb = await dbGet(`clientes?email=ilike.${encodeURIComponent(myEmailNorm)}&order=created_at.desc`).catch(() => []);
+              directDb = await dbGet(`clientes?email=ilike.${encodeURIComponent(myEmailNorm)}&nutriologo_id=is.null&order=created_at.desc`).catch(() => []);
             }
             if (directDb && directDb.length > 0) {
-              candidates = directDb;
+              candidates = findShadowCandidates(directDb, myEmailNorm);
             }
           } catch (e) {
-            console.warn("Error buscando shadow client directo:", e);
+            console.warn("Error buscando perfil atleta personal:", e);
           }
         }
 
         if (candidates.length === 0 && (typeof navigator === "undefined" || navigator.onLine) && myId) {
           try {
             const created = await dbPost("clientes", {
-              nombre: meProfile.nombre || "Mi Plan",
+              nombre: meProfile.nombre || "Atleta",
               email: trueEmail || `${myId}@flux.app`,
               auth_id: myId,
-              objetivo: "Mi entrenamiento personal",
-              nutriologo_id: myId,
+              nutriologo_id: null,
               activo: true,
-              plan_tipo: "premium"
+              plan_tipo: "premium",
+              premium_origen: personalOrigin
             });
             if (created && created.length > 0) {
               setShadowClientStable(created[0]);
+              rolesNeedRefresh = true;
             }
           } catch (err) {
             console.error("Error auto-creando perfil atleta:", err);
@@ -793,7 +800,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
             if (withData) primaryClone = withData.cand;
 
             for (const item of candidateChecks) {
-              if (item.cand.id !== primaryClone.id && !item.hasData && item.cand.objetivo === "Mi entrenamiento personal") {
+              if (item.cand.id !== primaryClone.id && !item.hasData && isLegacyShadowClient(item.cand)) {
                 dbDel(`clientes?id=eq.${item.cand.id}`).catch(() => {});
               }
             }
@@ -802,21 +809,37 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
           const patchPayload = {};
           if (trueEmail && (primaryClone.email || "").toLowerCase() !== myEmailNorm) patchPayload.email = trueEmail;
           if (myId && primaryClone.auth_id !== myId) patchPayload.auth_id = myId;
-          if (primaryClone.nutriologo_id !== myId) patchPayload.nutriologo_id = myId;
+          // Promover cualquier fila legacy sombra al modelo limpio Atleta Independiente (nutriologo_id = null, sin objetivo mágico)
+          if (primaryClone.nutriologo_id === myId) {
+            patchPayload.nutriologo_id = null;
+            rolesNeedRefresh = true;
+          }
+          if (isLegacyShadowClient(primaryClone)) {
+            patchPayload.objetivo = null;
+            rolesNeedRefresh = true;
+          }
           if (primaryClone.plan_tipo !== "premium") patchPayload.plan_tipo = "premium";
+          if (!primaryClone.premium_origen) patchPayload.premium_origen = personalOrigin;
           if (!primaryClone.activo) patchPayload.activo = true;
-          if (primaryClone.objetivo !== "Mi entrenamiento personal") patchPayload.objetivo = "Mi entrenamiento personal";
 
           if (Object.keys(patchPayload).length > 0) {
             try {
               const updated = await dbPatch(`clientes?id=eq.${primaryClone.id}`, patchPayload);
               primaryClone = (updated && updated.length > 0) ? updated[0] : { ...primaryClone, ...patchPayload };
             } catch (patchErr) {
-              console.error("Error actualizando perfil atleta original:", patchErr);
+              console.error("Error actualizando perfil atleta personal:", patchErr);
             }
           }
 
           setShadowClientStable(primaryClone);
+        }
+
+        if (rolesNeedRefresh && typeof onRolesUpdatedRef.current === "function" && (myId || trueEmail)) {
+          refreshUserRoles(myId, trueEmail).then((latest) => {
+            if (Array.isArray(latest) && latest.length > 0) {
+              onRolesUpdatedRef.current?.(latest);
+            }
+          }).catch(() => {});
         }
       }
     } catch(e) { console.error("Error cargando clientes:", e); }
@@ -1667,7 +1690,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                 setAjustesSection(section);
                 handleSetTab("perfil");
               }}
-              hasMultipleRoles={Array.isArray(multiRoles) && multiRoles.length > 1}
+              hasMultipleRoles={canSwitchRoles(multiRoles, role, myProfile || { id: myId })}
               multiRoles={multiRoles}
               onChangeRole={onChangeRole}
               personalActiveCycle={personalActiveCycle}
@@ -1711,7 +1734,7 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
                 setAjustesSection(section);
                 handleSetTab("perfil");
               }}
-              hasMultipleRoles={Array.isArray(multiRoles) && multiRoles.length > 1}
+              hasMultipleRoles={canSwitchRoles(multiRoles, role, myProfile || { id: myId })}
               multiRoles={multiRoles}
               onChangeRole={onChangeRole}
               personalActiveCycle={personalActiveCycle}

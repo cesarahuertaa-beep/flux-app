@@ -22,7 +22,7 @@ import RoleSwitcher from "./RoleSwitcher";
 import { useBackButton } from "../lib/backButtonHandler";
 import { CachedImage } from "../lib/mediaCache";
 import { showFluxAlert } from "./ui/ConfirmModal";
-import { refreshUserRoles, deletePatientAccount, deleteNutriologoAccount, deleteCollaboratorAccount } from "../lib/authRoles";
+import { refreshUserRoles, deletePatientAccount, deleteNutriologoAccount, deleteCollaboratorAccount, canSwitchRoles } from "../lib/authRoles";
 import { updateClinicalRecord } from "../lib/clinicalRecord";
 import { lazyWithRetry as lazyRetry } from "../lib/chunkRecovery";
 import { ListSkeleton } from "./ui/Skeleton";
@@ -89,9 +89,7 @@ export default function UserProfile({
   }, [isCivilAccount, user?.id]);
   
   const [currentMultiRoles, setCurrentMultiRoles] = useState(multiRoles || []);
-  const hasMultipleRoles = (currentMultiRoles || []).filter(
-    (r) => (r.data?.objetivo || "").trim() !== "Mi entrenamiento personal"
-  ).length > 1;
+  const hasMultipleRoles = canSwitchRoles(currentMultiRoles, session?.role, user);
 
   const [form, setForm] = useState({
     nombre: user?.nombre || "",

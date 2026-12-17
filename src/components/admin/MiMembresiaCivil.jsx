@@ -320,8 +320,24 @@ export default function MiMembresiaCivil({ clienteData, setMsg }) {
 
   const conceptoStr = `FLX-${clienteData?.id ? String(clienteData.id).substring(0, 6).toUpperCase() : "ATLETA"}`;
 
-  // ── CASO: Premium Incluido (Staff corporativo FLUX) ──
-  if (origen === "staff") {
+  // ── CASO: Premium Incluido (Staff, Cuenta Profesional o Patrocinado por Consultorio) ──
+  if (origen === "staff" || origen === "profesional" || origen === "patrocinado") {
+    const origenMeta =
+      origen === "staff"
+        ? {
+            eyebrow: "Cortesía Institucional",
+            desc: "Tu cuenta Premium está 100% bonificada por ser miembro del Staff de FLUX.",
+          }
+        : origen === "patrocinado"
+        ? {
+            eyebrow: "Patrocinio de Equipo",
+            desc: "Tu cuenta Premium está 100% cubierta por el consultorio al que perteneces.",
+          }
+        : {
+            eyebrow: "Incluido en tu Cuenta Profesional",
+            desc: "Tu acceso como Atleta Independiente Premium está incluido con tu perfil profesional de FLUX.",
+          };
+
     return (
       <div className="w-full max-w-5xl mx-auto space-y-0 md:space-y-6 pb-4 md:pb-8 pt-0">
         <div className="bg-white p-5 md:p-8 rounded-none md:rounded-3xl shadow-none md:shadow-sm border-b md:border border-[#E2E8F0]">
@@ -329,11 +345,11 @@ export default function MiMembresiaCivil({ clienteData, setMsg }) {
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span className="text-xs font-bold text-emerald-700 uppercase tracking-wider">Cortesía Institucional</span>
+                <span className="text-xs font-bold text-emerald-700 uppercase tracking-wider">{origenMeta.eyebrow}</span>
               </div>
               <h2 className="text-xl font-bold text-[#0B1929]">Tu Membresía Atleta</h2>
               <p className="text-sm text-[#6B7A8D] mt-1">
-                Tu cuenta Premium está 100% bonificada por ser miembro del Staff de FLUX.
+                {origenMeta.desc}
               </p>
             </div>
             <div className="bg-emerald-50 text-emerald-700 px-4 py-2.5 rounded-2xl border border-emerald-200 flex items-center gap-2 font-bold whitespace-nowrap self-start sm:self-auto">
