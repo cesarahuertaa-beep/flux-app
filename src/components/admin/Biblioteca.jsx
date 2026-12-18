@@ -1149,10 +1149,55 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
               </span>
             </button>
           )}
+
+          {subtab === "ejercicios" && isSuperadmin && ((biblioteca || []).length >= 2 || archivedBibCount > 0 || estadoFiltroEj !== "activos") && (
+            <div className="sm:hidden shrink-0">
+              <ActionMenu
+                title="Opciones de ejercicios"
+                size="md"
+                variant="subtle"
+                buttonLabel="Más opciones de ejercicios"
+                items={[
+                  ...((biblioteca || []).length >= 2
+                    ? [
+                        {
+                          id: "merge_mode",
+                          label: mergeMode ? "Salir de modo fusión" : "Fusionar duplicados",
+                          icon: <GitMerge size={15} />,
+                          onClick: () => (mergeMode ? cancelMergeMode() : startMergeMode(null)),
+                        },
+                      ]
+                    : []),
+                  ...(archivedBibCount > 0 || estadoFiltroEj !== "activos"
+                    ? [
+                        {
+                          id: "filter_activos",
+                          label: `Ver activos (${activeBibCount})`,
+                          icon: <CheckCircle2 size={15} />,
+                          onClick: () => setEstadoFiltroEj("activos"),
+                        },
+                        {
+                          id: "filter_archivados",
+                          label: `Ver archivados (${archivedBibCount})`,
+                          icon: <Archive size={15} />,
+                          onClick: () => setEstadoFiltroEj("archivados"),
+                        },
+                        {
+                          id: "filter_todos",
+                          label: `Ver todos (${(biblioteca || []).length})`,
+                          icon: <Dumbbell size={15} />,
+                          onClick: () => setEstadoFiltroEj("todos"),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            </div>
+          )}
         </div>
 
-        {/* Fila 2: Switch Principal (3 pestañas visibles sin scroll oculto en móvil) */}
-        <div className="flex items-center">
+        {/* Fila 2: Switch Principal + Acciones de contexto alineadas (sin barra extra abajo) */}
+        <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="inline-flex gap-1 bg-[#F0F4FA] p-1 rounded-xl h-[42px] items-stretch w-full sm:w-max">
             <button
               type="button"
@@ -1209,6 +1254,44 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
               </span>
             </button>
           </div>
+
+          {subtab === "ejercicios" && (archivedBibCount > 0 || estadoFiltroEj !== "activos" || (isSuperadmin && (biblioteca || []).length >= 2)) && (
+            <div className="hidden sm:flex items-center gap-2">
+              {(archivedBibCount > 0 || estadoFiltroEj !== "activos") && (
+                <div className="inline-flex h-[42px] items-stretch bg-[#F0F4FA] p-1 rounded-xl">
+                  {[
+                    { key: "activos", label: `Activos (${activeBibCount})` },
+                    { key: "archivados", label: `Archivados (${archivedBibCount})` },
+                    { key: "todos", label: `Todos (${(biblioteca || []).length})` },
+                  ].map((st) => (
+                    <button
+                      key={st.key}
+                      type="button"
+                      onClick={() => setEstadoFiltroEj(st.key)}
+                      className={`px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center whitespace-nowrap ${
+                        estadoFiltroEj === st.key
+                          ? "bg-white text-[#0B1929] shadow-sm font-bold"
+                          : "text-[#6B7A8D] hover:text-[#0B1929]"
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {isSuperadmin && (biblioteca || []).length >= 2 && !mergeMode && (
+                <button
+                  type="button"
+                  onClick={() => startMergeMode(null)}
+                  className="h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl text-xs font-bold bg-[#F8FAFC] border border-[#E2E8F0] text-[#0B1929] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  <GitMerge size={14} />
+                  <span>Fusionar duplicados</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Fila 3: Filtros en Píldoras Horizontales dentro de la cabecera blanca */}
@@ -1244,75 +1327,35 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
       </div>
 
       {/* ── Grilla de Contenido ── */}
-      <div className="px-4 md:px-8 pt-3 md:pt-8 pb-28 md:pb-8 flex-1 flex flex-col">
+      <div className="px-4 md:px-8 pt-3 md:pt-5 pb-28 md:pb-8 flex-1 flex flex-col">
         {/* ═════════════════════════════════════════════════════════════════════════ */}
         {/* VISTA 1: EJERCICIOS */}
         {/* ═════════════════════════════════════════════════════════════════════════ */}
         {subtab === "ejercicios" && (
           <div className="space-y-4">
-            {/* Barra de estado (Activos/Archivados) y Modo Fusión */}
-            {(archivedBibCount > 0 || estadoFiltroEj !== "activos" || (isSuperadmin && (biblioteca || []).length >= 2) || mergeMode) && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {(archivedBibCount > 0 || estadoFiltroEj !== "activos") && (
-                    <div className="inline-flex h-[38px] items-stretch bg-white border border-[#E2E8F0] p-0.5 rounded-xl shadow-2xs">
-                      {[
-                        { key: "activos", label: `Activos (${activeBibCount})` },
-                        { key: "archivados", label: `Archivados (${archivedBibCount})` },
-                        { key: "todos", label: `Todos (${(biblioteca || []).length})` },
-                      ].map((st) => (
-                        <button
-                          key={st.key}
-                          type="button"
-                          onClick={() => setEstadoFiltroEj(st.key)}
-                          className={`px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center whitespace-nowrap ${
-                            estadoFiltroEj === st.key
-                              ? "bg-[#0B1929] text-white shadow-2xs"
-                              : "text-[#6B7A8D] hover:text-[#0B1929]"
-                          }`}
-                        >
-                          {st.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+            {/* Barra contextual solo cuando el Modo Fusión está activo */}
+            {isSuperadmin && mergeMode && (
+              <div className="flex flex-wrap items-center gap-2 bg-[var(--brand-secondary)] border border-[var(--brand-primary)]/30 px-3.5 py-2 rounded-xl justify-between">
+                <span className="text-xs font-bold text-[#0B1929]">
+                  Fusión: {mergeSelectedIds.length} seleccionado{mergeSelectedIds.length === 1 ? "" : "s"}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={openMergeConfirm}
+                    disabled={mergeSelectedIds.length < 2}
+                    className="h-[32px] px-3 rounded-lg text-xs font-bold bg-[var(--brand-primary)] text-white disabled:opacity-45 hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    Elegir sobreviviente →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelMergeMode}
+                    className="h-[32px] px-2.5 rounded-lg text-xs font-semibold bg-white border border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929] cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
                 </div>
-
-                {isSuperadmin && (biblioteca || []).length >= 2 && (
-                  !mergeMode ? (
-                    <button
-                      type="button"
-                      onClick={() => startMergeMode(null)}
-                      className="h-[38px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-xl text-xs font-bold bg-white border border-[#E2E8F0] text-[#0B1929] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] transition-colors shadow-2xs cursor-pointer shrink-0"
-                    >
-                      <GitMerge size={14} />
-                      <span>Fusionar duplicados</span>
-                    </button>
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-2 bg-[var(--brand-secondary)] border border-[var(--brand-primary)]/30 px-3.5 py-2 rounded-xl w-full sm:w-auto justify-between">
-                      <span className="text-xs font-bold text-[#0B1929]">
-                        Fusión: {mergeSelectedIds.length} seleccionado{mergeSelectedIds.length === 1 ? "" : "s"}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={openMergeConfirm}
-                          disabled={mergeSelectedIds.length < 2}
-                          className="h-[32px] px-3 rounded-lg text-xs font-bold bg-[var(--brand-primary)] text-white disabled:opacity-45 hover:opacity-90 transition-opacity cursor-pointer"
-                        >
-                          Elegir sobreviviente →
-                        </button>
-                        <button
-                          type="button"
-                          onClick={cancelMergeMode}
-                          className="h-[32px] px-2.5 rounded-lg text-xs font-semibold bg-white border border-[#E2E8F0] text-[#6B7A8D] hover:text-[#0B1929] cursor-pointer"
-                        >
-                          Cancelar
-                        </button>
-                      </div>
-                    </div>
-                  )
-                )}
               </div>
             )}
 
@@ -1354,20 +1397,27 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                   return (
                     <div
                       key={e.id}
-                      onClick={mergeMode ? () => toggleMergeSelect(e) : undefined}
+                      onClick={
+                        mergeMode
+                          ? () => toggleMergeSelect(e)
+                          : e.gif_url
+                            ? () => setPreviewEj(e)
+                            : isSuperadmin
+                              ? () => openEditEj(e)
+                              : undefined
+                      }
                       className={`group flux-card rounded-2xl overflow-hidden relative transition-all flex flex-col justify-between ${
                         mergeMode
                           ? isMergeSelected
                             ? "ring-2 ring-[var(--brand-primary)] border-[var(--brand-primary)] shadow-md cursor-pointer"
                             : "hover:border-[var(--brand-primary)]/50 cursor-pointer"
-                          : "hover:border-[var(--brand-primary)]/35"
+                          : (e.gif_url || isSuperadmin)
+                            ? "hover:border-[var(--brand-primary)]/40 cursor-pointer"
+                            : ""
                       } ${isArchived && !isMergeSelected ? "opacity-85" : ""}`}
                     >
                       {/* Media Area */}
-                      <div
-                        onClick={!mergeMode && e.gif_url ? () => setPreviewEj(e) : undefined}
-                        className={`h-[145px] bg-[#F8FAFC] relative overflow-hidden border-b border-[#F0F4FA] ${!mergeMode && e.gif_url ? "cursor-pointer" : ""}`}
-                      >
+                      <div className="h-[145px] bg-white relative overflow-hidden border-b border-[#F0F4FA]">
                         {e.gif_url ? (
                           <>
                             <CachedImage
@@ -1381,7 +1431,7 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                                 </div>
                               }
                             />
-                            <div className="absolute inset-0 bg-[#0B1929]/25 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                            <div className="absolute inset-0 bg-[#0B1929]/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                               <div className="w-10 h-10 rounded-full bg-white/95 flex items-center justify-center text-[#0B1929] shadow-lg">
                                 <Play size={20} className="ml-0.5 fill-current" />
                               </div>
@@ -1389,110 +1439,66 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                           </>
                         ) : (
                           <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1 bg-[#F8FAFC]">
-                            <Dumbbell size={36} />
+                            <Dumbbell size={34} />
                             <span className="text-[11px] font-semibold">Sin demostración</span>
                           </div>
                         )}
 
-                        {/* Badges superiores sobre el media */}
-                        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border shadow-2xs bg-white/95 text-[#0B1929] border-slate-200 backdrop-blur-xs flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: accentColor }} />
-                            <span>{muscleLabel}</span>
-                          </span>
-                          {isArchived && (
+                        {/* Estado Archivado o Check de fusión (sin saturar la imagen) */}
+                        {isArchived && (
+                          <div className="absolute top-2.5 left-2.5">
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100/95 text-amber-800 border border-amber-200 backdrop-blur-xs">
                               Archivado
                             </span>
-                          )}
-                        </div>
-                        {(mergeMode || e.gif_url) && (
+                          </div>
+                        )}
+                        {mergeMode && (
                           <div className="absolute top-2.5 right-2.5">
-                            {mergeMode ? (
-                              <span
-                                className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shadow-sm transition-colors ${
-                                  isMergeSelected
-                                    ? "bg-[var(--brand-primary)] border-[var(--brand-primary)] text-white"
-                                    : "bg-white/95 border-slate-300 text-transparent"
-                                }`}
-                              >
-                                <Check size={14} strokeWidth={3} />
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#0B1929]/80 text-white backdrop-blur-xs flex items-center gap-1 shadow-2xs">
-                                <Play size={10} className="fill-current" />
-                                <span>Demo</span>
-                              </span>
-                            )}
+                            <span
+                              className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shadow-sm transition-colors ${
+                                isMergeSelected
+                                  ? "bg-[var(--brand-primary)] border-[var(--brand-primary)] text-white"
+                                  : "bg-white/95 border-slate-300 text-transparent"
+                              }`}
+                            >
+                              <Check size={14} strokeWidth={3} />
+                            </span>
                           </div>
                         )}
                       </div>
 
                       {/* Content */}
-                      <div className="p-3.5 flex-1 flex flex-col justify-between">
-                        <div>
-                          <h4 className="font-bold text-[14px] text-[#0B1929] leading-snug line-clamp-2 mb-1.5">
-                            {e.nombre}
-                          </h4>
+                      <div className="p-3.5 flex-1 flex flex-col justify-between gap-2">
+                        <h4 className="font-bold text-[14px] text-[#0B1929] leading-snug line-clamp-2">
+                          {e.nombre}
+                        </h4>
 
-                          {/* Metadatos en línea editorial limpia (sin pill-itis) */}
-                          <div className="flex items-center gap-1.5 text-xs text-[#6B7A8D] mb-3 truncate">
-                            <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: accentColor }} />
+                        <div className="flex items-center justify-between gap-2 min-w-0">
+                          <div className="flex items-center gap-1.5 text-xs text-[#6B7A8D] min-w-0 truncate">
+                            <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: accentColor }} />
                             <span className="font-medium text-[#0B1929] truncate">{muscleLabel}</span>
-                            <span aria-hidden="true">·</span>
-                            {e.gif_url ? (
-                              <span className="text-emerald-600 font-semibold inline-flex items-center gap-1 shrink-0">
-                                <CheckCircle2 size={12} className="shrink-0" />
-                                <span>Demo activa</span>
-                              </span>
-                            ) : (
-                              <span className="text-[#9BA5B0] shrink-0">Sin video</span>
+                            {!e.gif_url && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="text-[#9BA5B0] shrink-0">Sin video</span>
+                              </>
                             )}
                           </div>
-                        </div>
 
-                        {/* Regla 1 + ⋮ */}
-                        <div className="flex items-center gap-1.5 pt-2.5 flux-hairline-t">
-                          {mergeMode ? (
-                            <button
-                              type="button"
-                              onClick={(ev) => {
-                                ev.stopPropagation();
-                                toggleMergeSelect(e);
-                              }}
-                              className={`flex-1 h-9 flex justify-center items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition-colors cursor-pointer ${
-                                isMergeSelected
-                                  ? "bg-[var(--brand-primary)] text-white"
-                                  : "bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929]"
-                              }`}
-                            >
-                              {isMergeSelected ? "Seleccionado para fusión" : "Seleccionar duplicado"}
-                            </button>
-                          ) : isSuperadmin ? (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => openEditEj(e)}
-                                className="flex-1 h-9 flex justify-center items-center gap-1.5 bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer"
-                              >
-                                <Edit2 size={13} className="text-[var(--brand-primary)]" /> Editar
-                              </button>
+                          {!mergeMode && isSuperadmin && (
+                            <div className="shrink-0" onClick={(ev) => ev.stopPropagation()}>
                               <ActionMenu
                                 title={e.nombre}
-                                size="md"
+                                size="sm"
                                 variant="subtle"
                                 buttonLabel={`Más opciones para ${e.nombre}`}
                                 items={[
-                                  ...(e.gif_url
-                                    ? [
-                                        {
-                                          id: "preview",
-                                          label: "Ver demostración",
-                                          icon: <Eye size={15} />,
-                                          onClick: () => setPreviewEj(e),
-                                        },
-                                      ]
-                                    : []),
+                                  {
+                                    id: "edit",
+                                    label: "Editar ejercicio",
+                                    icon: <Edit2 size={15} />,
+                                    onClick: () => openEditEj(e),
+                                  },
                                   {
                                     id: "archive",
                                     label: isArchived ? "Reactivar en catálogo" : "Archivar (ocultar en rutinas)",
@@ -1518,18 +1524,26 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                                   },
                                 ]}
                               />
-                            </>
-                          ) : e.gif_url ? (
-                            <button
-                              type="button"
-                              onClick={() => setPreviewEj(e)}
-                              className="flex-1 h-9 flex items-center justify-center gap-1.5 text-[#0B1929] bg-[#F3F6FA] hover:bg-[#E8EEF6] rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer"
-                            >
-                              <Eye size={13} className="text-[var(--brand-primary)]" />
-                              <span>Ver demostración</span>
-                            </button>
-                          ) : null}
+                            </div>
+                          )}
                         </div>
+
+                        {mergeMode && (
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              toggleMergeSelect(e);
+                            }}
+                            className={`w-full h-8 mt-1 flex justify-center items-center rounded-xl px-3 text-xs font-bold transition-colors cursor-pointer ${
+                              isMergeSelected
+                                ? "bg-[var(--brand-primary)] text-white"
+                                : "bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929]"
+                            }`}
+                          >
+                            {isMergeSelected ? "Seleccionado" : "Seleccionar duplicado"}
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
