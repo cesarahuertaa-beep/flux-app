@@ -990,7 +990,7 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
         : platillos.filter(p => p.categoria === c.id).length;
       return {
         key: c.id,
-        label: `${c.icono} ${c.nombre} (${count})`
+        label: `${c.nombre} (${count})`
       };
     });
   }, [platillos]);
@@ -1588,17 +1588,26 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
           <div className="space-y-4">
             {/* Grid de Platillos */}
             {platillosFiltrados.length === 0 ? (
-              <div className="text-center py-20 text-[#6B7A8D] bg-white rounded-2xl border border-[#E2E8F0] shadow-sm">
-                <Utensils size={48} className="mx-auto mb-4 opacity-20" />
-                <div className="text-[16px] font-semibold mb-1.5 text-[#0B1929]">
+              <div className="text-center py-12 md:py-16 text-[#6B7A8D] md:bg-white md:rounded-2xl md:border md:border-[#E2E8F0] md:shadow-sm px-6">
+                <Utensils size={44} className="mx-auto mb-3 text-[#CBD5E1]" />
+                <div className="text-[16px] font-bold mb-1 text-[#0B1929]">
                   {platillos.length === 0 ? "El catálogo de platillos está vacío" : "No hay platillos que coincidan"}
                 </div>
-                <div className="text-[13px] text-[#6B7A8D]">
-                  {platillos.length === 0 && isSuperadmin ? "Agrega el primer platillo con el botón de arriba" : "Intenta con otros filtros"}
+                <div className="text-[13px] text-[#6B7A8D] max-w-sm mx-auto">
+                  {platillos.length === 0 && isSuperadmin ? "Agrega el primer platillo con el botón de arriba" : "Intenta con otros filtros o términos de búsqueda."}
                 </div>
+                {platillos.length === 0 && isSuperadmin && (
+                  <button
+                    type="button"
+                    onClick={openNewPlatillo}
+                    className="mt-4 inline-flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white h-[40px] px-4 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    <Plus size={15} /> Nuevo platillo
+                  </button>
+                )}
               </div>
             ) : (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3 md:gap-4">
                 {platillosPaginados.map((p) => {
                   const badge = platilloCatColors[p.categoria] || { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200" };
                   const catLabel = CATEGORIAS_PLATILLOS.find(c => c.id === p.categoria)?.nombre || p.categoria;
@@ -1606,12 +1615,12 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                   return (
                     <div
                       key={p.id}
-                      className="group bg-white border border-[#E2E8F0] shadow-sm rounded-2xl overflow-hidden relative transition-all hover:shadow-md flex flex-col justify-between"
+                      className="group flux-card rounded-2xl overflow-hidden relative transition-all hover:border-[var(--brand-primary)]/35 flex flex-col justify-between"
                     >
                       {/* Media Area */}
                       <div
                         onClick={() => setRecipePreviewModal(p)}
-                        className="h-[145px] bg-slate-100 relative overflow-hidden cursor-pointer"
+                        className="h-[145px] bg-[#F4F7FB] relative overflow-hidden cursor-pointer border-b border-[#F0F4FA]"
                       >
                         {p.foto_url ? (
                           <CachedImage
@@ -1620,14 +1629,14 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                             loading="lazy"
                             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                             fallback={
-                              <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1">
+                              <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1 bg-[#F4F7FB]">
                                 <Utensils size={36} />
                               </div>
                             }
                           />
                         ) : (
-                          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1">
-                            <Utensils size={36} />
+                          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1 bg-[#F4F7FB]">
+                            <Utensils size={34} />
                             <span className="text-[11px] font-semibold">Sin imagen</span>
                           </div>
                         )}
@@ -1637,7 +1646,7 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                           </span>
                         </div>
                         <div className="absolute top-2.5 right-2.5">
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#0B1929]/80 text-white backdrop-blur-xs flex items-center gap-1 shadow-2xs">
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold font-mono flux-num bg-[#0B1929]/80 text-white backdrop-blur-xs flex items-center gap-1 shadow-2xs">
                             <Flame className="w-3 h-3 text-amber-400" />
                             <span>{p.calorias || 0} kcal</span>
                           </span>
@@ -1647,7 +1656,10 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                       {/* Content */}
                       <div className="p-3.5 flex-1 flex flex-col justify-between">
                         <div>
-                          <h4 className="font-bold text-[14px] text-[#0B1929] leading-snug line-clamp-2 mb-2">
+                          <h4
+                            onClick={() => setRecipePreviewModal(p)}
+                            className="font-bold text-[14px] text-[#0B1929] leading-snug line-clamp-2 min-h-[38px] mb-2 cursor-pointer hover:text-[var(--brand-primary)] transition-colors"
+                          >
                             {p.nombre}
                           </h4>
 
@@ -1655,46 +1667,24 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                           <div className="grid grid-cols-3 gap-1.5 mb-2.5 text-center">
                             <div className="bg-red-50/70 border border-red-100 rounded-lg p-1">
                               <span className="text-[10px] text-red-600 block font-semibold">Proteína</span>
-                              <span className="text-xs font-bold text-red-900">{p.proteina || 0}g</span>
+                              <span className="text-xs font-bold font-mono flux-num text-red-900">{p.proteina || 0}g</span>
                             </div>
                             <div className="bg-amber-50/70 border border-amber-100 rounded-lg p-1">
                               <span className="text-[10px] text-amber-600 block font-semibold">Carbos</span>
-                              <span className="text-xs font-bold text-amber-900">{p.carbohidratos || 0}g</span>
+                              <span className="text-xs font-bold font-mono flux-num text-amber-900">{p.carbohidratos || 0}g</span>
                             </div>
                             <div className="bg-emerald-50/70 border border-emerald-100 rounded-lg p-1">
                               <span className="text-[10px] text-emerald-600 block font-semibold">Grasas</span>
-                              <span className="text-xs font-bold text-emerald-900">{p.grasas || 0}g</span>
+                              <span className="text-xs font-bold font-mono flux-num text-emerald-900">{p.grasas || 0}g</span>
                             </div>
                           </div>
 
-                          {/* Equivalentes SMAE Estructurados del Platillo */}
-                          {p.smae_equivalentes && Object.keys(p.smae_equivalentes).length > 0 && (
-                            <div className="flex flex-wrap gap-1 mb-2">
-                              {Object.entries(p.smae_equivalentes)
-                                .filter(([, val]) => Number(val) > 0)
-                                .map(([gId, val]) => {
-                                  const grp = SMAE_GROUPS_MAP[gId];
-                                  if (!grp) return null;
-                                  return (
-                                    <span
-                                      key={gId}
-                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50/90 border border-emerald-200/80 text-[10px] font-bold text-emerald-900"
-                                      title={`${val} eq de ${grp.nombre}`}
-                                    >
-                                      <span>{grp.icono}</span>
-                                      <span>{val} {grp.corto}</span>
-                                    </span>
-                                  );
-                                })}
-                            </div>
-                          )}
-
-                          {/* Recipe preview */}
-                          {p.texto && (
-                            <p className="text-[11px] text-[#6B7A8D] line-clamp-2 leading-relaxed mb-2">
-                              {p.texto}
+                          {/* Descripción completa con scroll invisible y altura uniforme */}
+                          <div className="h-[64px] overflow-y-auto scroll-hide pr-0.5 mb-2.5">
+                            <p className="text-[11px] text-[#6B7A8D] leading-relaxed whitespace-pre-line">
+                              {p.texto || "Sin instrucciones de preparación registradas."}
                             </p>
-                          )}
+                          </div>
                         </div>
 
                         {/* Regla 1 + ⋮ */}
