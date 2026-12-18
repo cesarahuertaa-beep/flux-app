@@ -211,7 +211,9 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
 
   // ── Ciclos ──
   const [ciclos, setCiclos] = useState(() => (!isTemplateMode && Array.isArray(_peekCiclos)) ? _peekCiclos : []);
+  const [ciclosLoaded, setCiclosLoaded] = useState(() => !isTemplateMode && Array.isArray(_peekCiclos));
   const [cicloSel, setCicloSel] = useState(() => (!isTemplateMode ? _peekActiveCiclo : null));
+  const pendingPostPlanSubtabRef = useRef(null);
   const isReadOnly = isTemplateMode ? false : Boolean(cicloSel && !cicloSel.activo);
   const [planMenuOpen, setPlanMenuOpen] = useState(false);
   const [planMetaOpen, setPlanMetaOpen] = useState(false);
@@ -1555,7 +1557,10 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     else setShowDiaModal(false);
   }, 20);
   useBackButton(!!showRutinaModal, () => setShowRutinaModal(false), 20);
-  useBackButton(!!showPlanModal, () => setShowPlanModal(false), 20);
+  useBackButton(!!showPlanModal, () => {
+    pendingPostPlanSubtabRef.current = null;
+    setShowPlanModal(false);
+  }, 20);
   useBackButton(planMenuOpen, () => setPlanMenuOpen(false), 18);
   
   const getClientName = (id) => clientes?.find(c => c.id === id)?.nombre ||"Desconocido";
@@ -2130,6 +2135,8 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         setMsg(<div className="flex items-center gap-1.5"><AlertCircle className="w-4 h-4 text-red-500" /> { e.message }</div>); 
       }
       return null;
+    } finally {
+      setCiclosLoaded(true);
     }
   }, [selected?.id, isMiPlan]);
 
@@ -2468,7 +2475,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     }));
   };
 
-  const openCreatePlan = () => {
+  const openCreatePlan = (presetServices = null) => {
     setPlanModalMode("create");
     setEditingCycle(null);
     setHasPatientData(false);
@@ -2489,13 +2496,17 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     const prevServices = activeCycle
       ? parseCycleData(activeCycle, clinicalRec?.servicios_activos).servicios
       : (clinicalRec?.servicios_activos || { nutricion: true, entrenamiento: true });
+    const mergedServices =
+      presetServices && typeof presetServices === "object"
+        ? { ...prevServices, ...presetServices }
+        : { ...prevServices };
 
     setPlanForm({
       fecha_inicio: suggestedStart,
       semanas: defaultWeeks,
       dias: defaultDays,
       fecha_fin: defaultEnd,
-      servicios: { ...prevServices },
+      servicios: mergedServices,
       enfoque: "",
       clonarAnterior: ciclos.length > 0,
       migrarMarcas: true,
@@ -2508,26 +2519,30 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     const onRequestCreatePlan = (ev) => {
       const targetId = ev?.detail?.clienteId;
       if (targetId && selected?.id && String(targetId) !== String(selected.id)) return;
-      openCreatePlan();
+      openCreatePlan(ev?.detail?.presetServices || null);
     };
     window.addEventListener("flux:request-create-plan", onRequestCreatePlan);
     return () => window.removeEventListener("flux:request-create-plan", onRequestCreatePlan);
   }, [selected?.id, ciclos, clinicalRec]);
 
-  const openEditPlan = async (ciclo) => {
+  const openEditPlan = async (ciclo, presetServices = null) => {
     setPlanModalMode("edit");
     setEditingCycle(ciclo);
     const parsed = parseCycleData(ciclo, clinicalRec?.servicios_activos);
     const start = ciclo.fecha_inicio || toDateStr(new Date());
     const dias = parsed.dias || (parsed.semanas * 7);
     const fin = addDaysToDate(start, dias - 1);
+    const mergedServices =
+      presetServices && typeof presetServices === "object"
+        ? { ...parsed.servicios, ...presetServices }
+        : { ...parsed.servicios };
 
     setPlanForm({
       fecha_inicio: start,
       semanas: parsed.semanas,
       dias: dias,
       fecha_fin: fin,
-      servicios: { ...parsed.servicios },
+      servicios: mergedServices,
       enfoque: parsed.enfoque,
       clonarAnterior: false,
     });
@@ -2542,8 +2557,8 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
       let tieneDatos = false;
 
       if (yaInicio && selected?.id) {
-        // 1. Verificar registros en nutrición_progreso para días de este ciclo
-        const nutris = await dbGet(`nutricion?ciclo_id=eq.${ciclo.id}&select=id,nutricion_dias(id)`).catch(() => []);
+        // 1. Verificar registros reales en nutricion_progreso (ignorar filas vacías con agua=0 y comidas=0)
+        const nutris = await dbGetFresh(`nutricion?ciclo_id=eq.${ciclo.id}&select=id,nutricion_dias(id)`).catch(() => []);
         const diaIds = [];
         if (Array.isArray(nutris)) {
           nutris.forEach(n => {
@@ -2551,24 +2566,46 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
           });
         }
         if (diaIds.length > 0) {
-          const npRows = await dbGet(`nutricion_progreso?cliente_id=eq.${selected.id}&dia_id=in.(${diaIds.join(",")})&limit=1`).catch(() => []);
-          if (Array.isArray(npRows) && npRows.length > 0) {
+          const npRows = await dbGetFresh(
+            `nutricion_progreso?cliente_id=eq.${selected.id}&dia_id=in.(${diaIds.join(",")})&select=agua_ml,comidas_realizadas,comidas_done`
+          ).catch(() => []);
+          if (
+            Array.isArray(npRows) &&
+            npRows.some(
+              (row) =>
+                (Number(row?.agua_ml) || 0) > 0 ||
+                (Number(row?.comidas_realizadas) || 0) > 0 ||
+                (row?.comidas_done && typeof row.comidas_done === "object" && Object.values(row.comidas_done).some(Boolean))
+            )
+          ) {
             tieneDatos = true;
           }
         }
 
-        // 2. Si aún no, verificar en rutinas de este ciclo
+        // 2. Si aún no, verificar series reales o sesiones cerradas en rutinas de este ciclo
         if (!tieneDatos) {
-          const ruts = await dbGet(`rutinas?ciclo_id=eq.${ciclo.id}&select=id,ejercicios(id)`).catch(() => []);
+          const ruts = await dbGetFresh(`rutinas?ciclo_id=eq.${ciclo.id}&select=id,ejercicios(id)`).catch(() => []);
+          const rutIds = [];
           const ejIds = [];
           if (Array.isArray(ruts)) {
             ruts.forEach(r => {
+              if (r?.id) rutIds.push(r.id);
               (r.ejercicios || []).forEach(ej => { if (ej.id) ejIds.push(ej.id); });
             });
           }
           if (ejIds.length > 0) {
-            const pRows = await dbGet(`progreso?cliente_id=eq.${selected.id}&ejercicio_id=in.(${ejIds.join(",")})&limit=1`).catch(() => []);
-            if (Array.isArray(pRows) && pRows.length > 0) {
+            const pRows = await dbGetFresh(
+              `progreso?cliente_id=eq.${selected.id}&ejercicio_id=in.(${ejIds.join(",")})&valor=not.is.null&valor=neq.&select=id,valor&limit=5`
+            ).catch(() => []);
+            if (Array.isArray(pRows) && pRows.some((row) => String(row?.valor ?? "").trim() !== "")) {
+              tieneDatos = true;
+            }
+          }
+          if (!tieneDatos && rutIds.length > 0) {
+            const sesRows = await dbGetFresh(
+              `rutina_sesiones?cliente_id=eq.${selected.id}&rutina_id=in.(${rutIds.join(",")})&finalizada=eq.true&select=id&limit=1`
+            ).catch(() => []);
+            if (Array.isArray(sesRows) && sesRows.length > 0) {
               tieneDatos = true;
             }
           }
@@ -2582,6 +2619,52 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
       setCheckingPatientData(false);
     }
   };
+
+  useEffect(() => {
+    if (isTemplateMode || !selected?.id || !ciclosLoaded) return;
+
+    const applyAction = (rawAction) => {
+      if (!rawAction || typeof rawAction !== "object") return false;
+      if (rawAction.clienteId && String(rawAction.clienteId) !== String(selected.id)) return false;
+
+      const enableService = rawAction.enableService;
+      const preset = enableService ? { [enableService]: true } : null;
+      const nextSub =
+        rawAction.subtab ||
+        (enableService === "nutricion" ? "nutri" : enableService === "entrenamiento" ? "deporte" : null);
+      if (nextSub && ["nutri", "deporte", "progreso"].includes(nextSub)) {
+        pendingPostPlanSubtabRef.current = nextSub;
+      }
+
+      const activeTarget = cicloSel || ciclos.find((c) => c.activo) || ciclos[0] || null;
+      if (rawAction.mode === "create" || !activeTarget) {
+        openCreatePlan(preset);
+      } else {
+        openEditPlan(activeTarget, preset);
+      }
+      return true;
+    };
+
+    try {
+      const pendingRaw = sessionStorage.getItem("flux_programar_plan_action");
+      if (pendingRaw) {
+        const parsed = JSON.parse(pendingRaw);
+        if (applyAction(parsed)) {
+          sessionStorage.removeItem("flux_programar_plan_action");
+        }
+      }
+    } catch {}
+
+    const onPlanAction = (ev) => {
+      if (applyAction(ev?.detail)) {
+        try {
+          sessionStorage.removeItem("flux_programar_plan_action");
+        } catch {}
+      }
+    };
+    window.addEventListener("flux:programar-plan-action", onPlanAction);
+    return () => window.removeEventListener("flux:programar-plan-action", onPlanAction);
+  }, [isTemplateMode, selected?.id, ciclosLoaded, ciclos, cicloSel, clinicalRec]);
 
   const savePlan = async () => {
     setSaving(true);
@@ -2639,6 +2722,11 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         }
 
         setShowPlanModal(false);
+        const postEditSub = pendingPostPlanSubtabRef.current;
+        pendingPostPlanSubtabRef.current = null;
+        if (postEditSub && (postEditSub !== "nutri" || planForm.servicios.nutricion) && (postEditSub !== "deporte" || planForm.servicios.entrenamiento)) {
+          setSubtab(postEditSub);
+        }
         setMsg(
           <div className="flex items-center gap-1.5">
             <CheckCircle2 className="w-4 h-4 text-green-500" /> Plan actualizado exitosamente
@@ -2808,13 +2896,19 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         }
 
         setShowPlanModal(false);
-        setSubtab("progreso");
-        setTimeout(() => {
-          if (typeof window !== "undefined") {
-            window.dispatchEvent(new CustomEvent("flux:open-new-evaluation", { detail: { ciclo: newCiclo, clienteId: selected?.id } }));
-            window.dispatchEvent(new CustomEvent("flux:open-checkin", { detail: { ciclo: newCiclo, clienteId: selected?.id } }));
-          }
-        }, 150);
+        const postCreateSub = pendingPostPlanSubtabRef.current;
+        pendingPostPlanSubtabRef.current = null;
+        if (postCreateSub && (postCreateSub !== "nutri" || planForm.servicios.nutricion) && (postCreateSub !== "deporte" || planForm.servicios.entrenamiento)) {
+          setSubtab(postCreateSub);
+        } else {
+          setSubtab("progreso");
+          setTimeout(() => {
+            if (typeof window !== "undefined") {
+              window.dispatchEvent(new CustomEvent("flux:open-new-evaluation", { detail: { ciclo: newCiclo, clienteId: selected?.id } }));
+              window.dispatchEvent(new CustomEvent("flux:open-checkin", { detail: { ciclo: newCiclo, clienteId: selected?.id } }));
+            }
+          }, 150);
+        }
         setMsg(
           <div className="flex items-center gap-1.5">
             <CheckCircle2 className="w-4 h-4 text-green-500" /> Plan creado exitosamente
@@ -7399,7 +7493,10 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
               </div>
               <button
                 type="button"
-                onClick={() => setShowPlanModal(false)}
+                onClick={() => {
+                  pendingPostPlanSubtabRef.current = null;
+                  setShowPlanModal(false);
+                }}
                 className="w-8 h-8 rounded-xl flex items-center justify-center text-[#6B7A8D] hover:text-[#0B1929] hover:bg-gray-100 transition-colors shrink-0"
               >
                 <X className="w-5 h-5" />
@@ -7409,7 +7506,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
             {/* Body */}
             <div className="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 space-y-4">
               
-              {/* Aviso de protección de datos si el paciente ya tiene registros en este ciclo */}
+              {/* Aviso de protección de datos si el paciente ya tiene registros reales en este ciclo */}
               {planModalMode === "edit" && hasPatientData && (
                 <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200/80 flex items-start gap-2.5 text-xs text-amber-900 animate-in fade-in duration-200">
                   <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
@@ -7418,7 +7515,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                       Fecha de inicio bloqueada por seguridad
                     </span>
                     <p className="text-amber-800">
-                      Este plan ya inició y tu paciente cuenta con registros de cumplimiento o series registradas. Puedes extender la duración del plan o ajustar servicios, pero la fecha de inicio no se modifica para preservar su historial clínico.
+                      Este plan ya inició y tu paciente cuenta con registros reales de cumplimiento o series. Puedes extender la duración del plan o ajustar servicios, pero la fecha de inicio no se modifica para preservar su historial clínico.
                     </p>
                   </div>
                 </div>
@@ -7441,15 +7538,24 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                     </label>
                     <input
                       type="date"
-                      disabled={planModalMode === "edit" && hasPatientData}
+                      disabled={planModalMode === "edit" && (checkingPatientData || hasPatientData)}
                       value={planForm.fecha_inicio}
                       onChange={e => handlePlanStartChange(e.target.value)}
                       className={`w-full px-3 py-2 rounded-xl border text-xs sm:text-[13px] bg-white transition-all outline-none ${
-                        planModalMode === "edit" && hasPatientData
+                        planModalMode === "edit" && (checkingPatientData || hasPatientData)
                           ? "bg-gray-100 text-gray-500 border-gray-200 cursor-not-allowed"
                           : "border-[#E2E8F0] text-[#0B1929] focus:border-[var(--brand-primary)]"
                       }`}
                     />
+                    {planModalMode === "edit" && (
+                      <p className={`text-[10.5px] mt-1 leading-tight ${checkingPatientData ? "text-[#6B7A8D]" : hasPatientData ? "text-amber-700" : "text-emerald-700"}`}>
+                        {checkingPatientData
+                          ? "Verificando registros del ciclo..."
+                          : hasPatientData
+                          ? "Bloqueada por registros activos"
+                          : "Sin registros previos: puedes ajustarla incluso al pasado"}
+                      </p>
+                    )}
                   </div>
 
                   {/* Fecha de Fin */}
@@ -7663,7 +7769,10 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
             <div className="p-4 sm:p-5 border-t border-[#E2E8F0] flex justify-end gap-2.5 bg-white modal-safe-footer">
               <button
                 type="button"
-                onClick={() => setShowPlanModal(false)}
+                onClick={() => {
+                  pendingPostPlanSubtabRef.current = null;
+                  setShowPlanModal(false);
+                }}
                 className="px-4 py-2 rounded-xl border border-[#E2E8F0] text-[#6B7A8D] hover:bg-gray-50 font-medium transition-colors text-xs sm:text-[13px] cursor-pointer"
               >
                 Cancelar

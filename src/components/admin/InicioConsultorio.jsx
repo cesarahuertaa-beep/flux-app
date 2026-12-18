@@ -90,6 +90,25 @@ export default function InicioConsultorio({
   const [showRoleModal, setShowRoleModal] = useState(false);
   useBackButton(isActive && showRoleModal, () => setShowRoleModal(false), 50);
 
+  const openPersonalPlanWith = (subtab, planAction = null) => {
+    const actionPayload = planAction
+      ? { ...planAction, ...(myShadowClient?.id ? { clienteId: myShadowClient.id } : {}) }
+      : null;
+    try {
+      sessionStorage.setItem("flux_programar_subtab", subtab);
+      if (actionPayload) {
+        sessionStorage.setItem("flux_programar_plan_action", JSON.stringify(actionPayload));
+      } else {
+        sessionStorage.removeItem("flux_programar_plan_action");
+      }
+    } catch {}
+    window.dispatchEvent(new CustomEvent("flux:programar-subtab", { detail: { subtab } }));
+    if (actionPayload) {
+      window.dispatchEvent(new CustomEvent("flux:programar-plan-action", { detail: actionPayload }));
+    }
+    onNavigateTab?.("mi_entrenamiento");
+  };
+
   const citasQuery = ownerId
     ? `citas?nutriologo_id=eq.${ownerId}&order=fecha_hora.asc&select=id,cliente_id,fecha_hora,modalidad,estado,duracion_minutos`
     : null;
@@ -790,7 +809,7 @@ export default function InicioConsultorio({
                 <button
                   type="button"
                   onClick={() => onNavigateTab?.("mi_entrenamiento")}
-                  className="hidden md:inline-flex items-center justify-center h-[34px] px-3 rounded-xl bg-[#F0F4FA] hover:bg-[#E2E8F0] text-xs font-bold text-[#0B1929] transition-colors cursor-pointer shrink-0"
+                  className="inline-flex items-center justify-center h-[34px] px-3 rounded-xl bg-[#F0F4FA] hover:bg-[#E2E8F0] text-xs font-bold text-[#0B1929] transition-colors cursor-pointer shrink-0"
                 >
                   Gestionar
                 </button>
@@ -821,7 +840,7 @@ export default function InicioConsultorio({
 
               {/* Accesos directos Mi Espacio */}
               <div className="grid grid-cols-2 gap-2">
-                {personalServices?.nutricion && (
+                {personalActiveCycle && personalServices?.nutricion ? (
                   <button
                     type="button"
                     onClick={() => onNavigateTab?.("nutricion")}
@@ -830,9 +849,25 @@ export default function InicioConsultorio({
                     <UtensilsCrossed size={14} className="text-[var(--brand-primary)]" />
                     <span>Nutrición</span>
                   </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openPersonalPlanWith("nutri", {
+                        mode: personalActiveCycle ? "edit" : "create",
+                        enableService: "nutricion",
+                        subtab: "nutri",
+                      })
+                    }
+                    className="h-[40px] px-3 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] hover:border-[var(--brand-primary)] hover:bg-white text-xs font-bold text-[#475569] hover:text-[var(--brand-primary)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    title="Abrir editor de Mi Plan para activar nutrición"
+                  >
+                    <Plus size={13} className="text-[var(--brand-primary)] shrink-0" />
+                    <span className="truncate">{personalActiveCycle ? "Activar Dieta" : "Crear Dieta"}</span>
+                  </button>
                 )}
 
-                {personalServices?.entrenamiento && (
+                {personalActiveCycle && personalServices?.entrenamiento ? (
                   <button
                     type="button"
                     onClick={() => onNavigateTab?.("entrenamiento")}
@@ -840,6 +875,22 @@ export default function InicioConsultorio({
                   >
                     <Dumbbell size={14} className="text-[var(--brand-primary)]" />
                     <span>Entrenamiento</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openPersonalPlanWith("deporte", {
+                        mode: personalActiveCycle ? "edit" : "create",
+                        enableService: "entrenamiento",
+                        subtab: "deporte",
+                      })
+                    }
+                    className="h-[40px] px-3 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] hover:border-[var(--brand-primary)] hover:bg-white text-xs font-bold text-[#475569] hover:text-[var(--brand-primary)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    title="Abrir editor de Mi Plan para activar rutina"
+                  >
+                    <Plus size={13} className="text-[var(--brand-primary)] shrink-0" />
+                    <span className="truncate">{personalActiveCycle ? "Activar Rutina" : "Crear Rutina"}</span>
                   </button>
                 )}
 

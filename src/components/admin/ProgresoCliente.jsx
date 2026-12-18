@@ -1135,38 +1135,68 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
       const metaAguaMl = Number(existingRec?.meta_agua_ml) ||
         (selected?.peso ? Math.round((parseFloat(selected.peso) * 35) / 50) * 50 : 2500);
 
-      const record = {
-        cliente_id: selected.id,
-        dia_id: dia.id,
-        semana: weekNum,
-        agua_ml: aguaMl,
-        meta_agua_ml: metaAguaMl,
-        comidas_done: comidasDonePayload,
-        comidas_realizadas: doneCount,
-        total_comidas: comidasList.length,
-        updated_at: new Date().toISOString(),
-      };
-
-      await dbUpsert("nutricion_progreso?on_conflict=cliente_id,dia_id,semana", [record], {
-        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-      });
-
+      const isClearNutri = aguaMl === 0 && doneCount === 0;
       const mapKey = `${dia.id}-${weekNum}`;
-      setNutriProgreso((prev) => ({ ...prev, [mapKey]: record }));
 
-      try {
-        localStorage.setItem(
-          `flux_nutri_habits_${selected.id}_s${weekNum}_dia_${dia.id}`,
-          JSON.stringify({ agua: aguaMl, comidasDone: comidasDonePayload })
+      if (isClearNutri) {
+        await dbDel(
+          `nutricion_progreso?cliente_id=eq.${selected.id}&dia_id=eq.${dia.id}&semana=eq.${weekNum}`
         );
-      } catch {}
+        setNutriProgreso((prev) => {
+          const next = { ...prev };
+          delete next[mapKey];
+          return next;
+        });
+        updateQueryCache("nutricion_progreso", (old) =>
+          Array.isArray(old)
+            ? old.filter(
+                (r) =>
+                  !(
+                    String(r?.cliente_id) === String(selected.id) &&
+                    String(r?.dia_id) === String(dia.id) &&
+                    Number(r?.semana) === weekNum
+                  )
+              )
+            : old
+        );
+        invalidateCache("nutricion_progreso");
+        try {
+          localStorage.removeItem(`flux_nutri_habits_${selected.id}_s${weekNum}_dia_${dia.id}`);
+        } catch {}
+      } else {
+        const record = {
+          cliente_id: selected.id,
+          dia_id: dia.id,
+          semana: weekNum,
+          agua_ml: aguaMl,
+          meta_agua_ml: metaAguaMl,
+          comidas_done: comidasDonePayload,
+          comidas_realizadas: doneCount,
+          total_comidas: comidasList.length,
+          updated_at: new Date().toISOString(),
+        };
+
+        await dbUpsert("nutricion_progreso?on_conflict=cliente_id,dia_id,semana", [record], {
+          headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        });
+        invalidateCache("nutricion_progreso");
+
+        setNutriProgreso((prev) => ({ ...prev, [mapKey]: record }));
+
+        try {
+          localStorage.setItem(
+            `flux_nutri_habits_${selected.id}_s${weekNum}_dia_${dia.id}`,
+            JSON.stringify({ agua: aguaMl, comidasDone: comidasDonePayload })
+          );
+        } catch {}
+      }
 
       window.dispatchEvent(new CustomEvent("flux:plan-updated", { detail: { clienteId: selected.id } }));
       setNutriEditModal(null);
       setMsg(
         <div className="flex items-center gap-1.5">
           <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-          <span>Registro nutricional actualizado</span>
+          <span>{isClearNutri ? "Registro nutricional limpiado" : "Registro nutricional actualizado"}</span>
         </div>
       );
     } catch (err) {
@@ -1228,66 +1258,102 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
       }
 
       const nowIso = new Date().toISOString();
-      const records = [
-        {
-          ejercicio_id: ej.id,
-          cliente_id: selected.id,
-          semana: parseInt(wi, 10),
-          serie: parseInt(si, 10),
-          tipo: "peso",
-          valor: dbPeso,
-          variante_id: vid || "original",
-          updated_at: nowIso,
-        },
-        {
-          ejercicio_id: ej.id,
-          cliente_id: selected.id,
-          semana: parseInt(wi, 10),
-          serie: parseInt(si, 10),
-          tipo: "reps",
-          valor: dbReps,
-          variante_id: vid || "original",
-          updated_at: nowIso,
-        },
-      ];
+      const vKey = vid || "original";
+      const weekInt = parseInt(wi, 10);
+      const serieInt = parseInt(si, 10);
+      const isClearNow = isClear || (!markFalta && dbPeso === "" && dbReps === "");
 
-      try {
-        await dbUpsert(
-          "progreso?on_conflict=ejercicio_id,cliente_id,semana,serie,tipo,variante_id",
-          records,
-          { headers: { Prefer: "resolution=merge-duplicates,return=minimal" } }
+      if (isClearNow) {
+        const varClause =
+          vKey === "original"
+            ? "or=(variante_id.eq.original,variante_id.is.null)"
+            : `variante_id=eq.${encodeURIComponent(vKey)}`;
+        await dbDel(
+          `progreso?cliente_id=eq.${selected.id}&ejercicio_id=eq.${ej.id}&semana=eq.${weekInt}&serie=eq.${serieInt}&${varClause}`
         );
-      } catch (err) {
-        const errStr = String(err?.message || err || "");
-        if (
-          errStr.includes("57014") ||
-          errStr.includes("statement timeout") ||
-          errStr.includes("on_conflict") ||
-          errStr.includes("constraint")
-        ) {
+        setProgreso((prev) => {
+          const next = { ...prev };
+          delete next[`${ej.id}-${wi}-${si}-peso-${vKey}`];
+          delete next[`${ej.id}-${wi}-${si}-reps-${vKey}`];
+          return next;
+        });
+        updateQueryCache("progreso", (old) =>
+          Array.isArray(old)
+            ? old.filter(
+                (r) =>
+                  !(
+                    String(r?.cliente_id) === String(selected.id) &&
+                    String(r?.ejercicio_id) === String(ej.id) &&
+                    Number(r?.semana) === weekInt &&
+                    Number(r?.serie) === serieInt &&
+                    String(r?.variante_id || "original") === vKey
+                  )
+              )
+            : old
+        );
+        invalidateCache("progreso");
+      } else {
+        const records = [
+          {
+            ejercicio_id: ej.id,
+            cliente_id: selected.id,
+            semana: weekInt,
+            serie: serieInt,
+            tipo: "peso",
+            valor: dbPeso,
+            variante_id: vKey,
+            updated_at: nowIso,
+          },
+          {
+            ejercicio_id: ej.id,
+            cliente_id: selected.id,
+            semana: weekInt,
+            serie: serieInt,
+            tipo: "reps",
+            valor: dbReps,
+            variante_id: vKey,
+            updated_at: nowIso,
+          },
+        ];
+
+        try {
           await dbUpsert(
-            "progreso?on_conflict=ejercicio_id,cliente_id,semana,serie,tipo",
+            "progreso?on_conflict=ejercicio_id,cliente_id,semana,serie,tipo,variante_id",
             records,
             { headers: { Prefer: "resolution=merge-duplicates,return=minimal" } }
           );
-        } else {
-          throw err;
+        } catch (err) {
+          const errStr = String(err?.message || err || "");
+          if (
+            errStr.includes("57014") ||
+            errStr.includes("statement timeout") ||
+            errStr.includes("on_conflict") ||
+            errStr.includes("constraint")
+          ) {
+            await dbUpsert(
+              "progreso?on_conflict=ejercicio_id,cliente_id,semana,serie,tipo",
+              records,
+              { headers: { Prefer: "resolution=merge-duplicates,return=minimal" } }
+            );
+          } else {
+            throw err;
+          }
         }
-      }
+        invalidateCache("progreso");
 
-      const vKey = vid || "original";
-      setProgreso((prev) => ({
-        ...prev,
-        [`${ej.id}-${wi}-${si}-peso-${vKey}`]: dbPeso,
-        [`${ej.id}-${wi}-${si}-reps-${vKey}`]: dbReps,
-      }));
+        setProgreso((prev) => ({
+          ...prev,
+          [`${ej.id}-${wi}-${si}-peso-${vKey}`]: dbPeso,
+          [`${ej.id}-${wi}-${si}-reps-${vKey}`]: dbReps,
+        }));
+      }
 
       window.dispatchEvent(new CustomEvent("flux:plan-updated", { detail: { clienteId: selected.id } }));
       setRutinaEditModal(null);
       setMsg(
         <div className="flex items-center gap-1.5">
           <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-          <span>{isClear ? "Serie limpiada" : "Registro de serie actualizado"}</span>
+          <span>{isClearNow ? "Serie limpiada" : "Registro de serie actualizado"}</span>
         </div>
       );
     } catch (err) {

@@ -106,9 +106,30 @@ export default function InicioOperativo({
   const canBiblioteca = isSuperadmin || (isAdminStaff && staffModules.includes("biblioteca"));
   const canTienda = isSuperadmin || (isAdminStaff && staffModules.includes("tienda"));
   const canMiPlan = isSuperadmin || (isAdminStaff && staffModules.includes("mi_entrenamiento"));
-  const canNutriPersonal = !isRecepcion && personalServices?.nutricion && (isSuperadmin || staffModules.includes("nutricion"));
-  const canEntrenoPersonal = !isRecepcion && personalServices?.entrenamiento && (isSuperadmin || staffModules.includes("entrenamiento"));
+  const allowNutriRole = !isRecepcion && (isSuperadmin || staffModules.includes("nutricion"));
+  const allowEntrenoRole = !isRecepcion && (isSuperadmin || staffModules.includes("entrenamiento"));
+  const canNutriPersonal = allowNutriRole && personalServices?.nutricion;
+  const canEntrenoPersonal = allowEntrenoRole && personalServices?.entrenamiento;
   const canProgresoPersonal = !isRecepcion && (isSuperadmin || staffModules.includes("progreso_atleta"));
+
+  const openPersonalPlanWith = (subtab, planAction = null) => {
+    const actionPayload = planAction
+      ? { ...planAction, ...(myShadowClient?.id ? { clienteId: myShadowClient.id } : {}) }
+      : null;
+    try {
+      sessionStorage.setItem("flux_programar_subtab", subtab);
+      if (actionPayload) {
+        sessionStorage.setItem("flux_programar_plan_action", JSON.stringify(actionPayload));
+      } else {
+        sessionStorage.removeItem("flux_programar_plan_action");
+      }
+    } catch {}
+    window.dispatchEvent(new CustomEvent("flux:programar-subtab", { detail: { subtab } }));
+    if (actionPayload) {
+      window.dispatchEvent(new CustomEvent("flux:programar-plan-action", { detail: actionPayload }));
+    }
+    onNavigateTab?.("mi_entrenamiento");
+  };
 
   const [showRoleModal, setShowRoleModal] = useState(false);
   useBackButton(isActive && showRoleModal, () => setShowRoleModal(false), 50);
@@ -1010,7 +1031,7 @@ export default function InicioOperativo({
                 )}
 
                 <div className="grid grid-cols-2 gap-2">
-                  {canNutriPersonal && (
+                  {personalActiveCycle && canNutriPersonal ? (
                     <button
                       type="button"
                       onClick={() => onNavigateTab?.("nutricion")}
@@ -1019,8 +1040,25 @@ export default function InicioOperativo({
                       <UtensilsCrossed size={14} className="text-[var(--brand-primary)]" />
                       <span>Nutrición</span>
                     </button>
-                  )}
-                  {canEntrenoPersonal && (
+                  ) : allowNutriRole && canMiPlan ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openPersonalPlanWith("nutri", {
+                          mode: personalActiveCycle ? "edit" : "create",
+                          enableService: "nutricion",
+                          subtab: "nutri",
+                        })
+                      }
+                      className="h-[38px] px-3 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] hover:border-[var(--brand-primary)] hover:bg-white text-xs font-bold text-[#475569] hover:text-[var(--brand-primary)] flex items-center justify-center gap-1.5 cursor-pointer"
+                      title="Abrir Mi Plan para activar nutrición"
+                    >
+                      <Plus size={13} className="text-[var(--brand-primary)] shrink-0" />
+                      <span className="truncate">{personalActiveCycle ? "Activar Dieta" : "Crear Dieta"}</span>
+                    </button>
+                  ) : null}
+
+                  {personalActiveCycle && canEntrenoPersonal ? (
                     <button
                       type="button"
                       onClick={() => onNavigateTab?.("entrenamiento")}
@@ -1029,7 +1067,23 @@ export default function InicioOperativo({
                       <Dumbbell size={14} className="text-[var(--brand-primary)]" />
                       <span>Entreno</span>
                     </button>
-                  )}
+                  ) : allowEntrenoRole && canMiPlan ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openPersonalPlanWith("deporte", {
+                          mode: personalActiveCycle ? "edit" : "create",
+                          enableService: "entrenamiento",
+                          subtab: "deporte",
+                        })
+                      }
+                      className="h-[38px] px-3 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] hover:border-[var(--brand-primary)] hover:bg-white text-xs font-bold text-[#475569] hover:text-[var(--brand-primary)] flex items-center justify-center gap-1.5 cursor-pointer"
+                      title="Abrir Mi Plan para activar rutina"
+                    >
+                      <Plus size={13} className="text-[var(--brand-primary)] shrink-0" />
+                      <span className="truncate">{personalActiveCycle ? "Activar Rutina" : "Crear Rutina"}</span>
+                    </button>
+                  ) : null}
                   {canProgresoPersonal && (
                     <button
                       type="button"

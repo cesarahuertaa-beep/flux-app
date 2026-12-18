@@ -1616,6 +1616,7 @@ export const captureAuthHashSynchronously = (isAppMode = false) => {
   sessionStorage.removeItem("flux_admin_tab");
   sessionStorage.removeItem("flux_cliente_tab");
   sessionStorage.removeItem("flux_programar_subtab");
+  sessionStorage.removeItem("flux_programar_plan_action");
   sessionStorage.removeItem("flux_admin_selected_client");
 
   if (token) {

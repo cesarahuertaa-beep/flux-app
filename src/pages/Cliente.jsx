@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, Suspense } from "react";
 import { AppLayout } from "../components/ui/AppLayout";
-import { dbPeek, dbGet, dbGetFresh, dbUpsert, getPendingMutations } from "../lib/supabase";
+import { dbPeek, dbGet, dbGetFresh, dbUpsert, dbDel, invalidateCache, updateQueryCache, getPendingMutations } from "../lib/supabase";
 import { useBackButton } from "../lib/backButtonHandler";
 import { getAll } from "../lib/offlineQueue";
 import { useBrand } from "../components/BrandContext";
@@ -539,21 +539,51 @@ export default function ClienteView({
   const handleNutriProgressChange = (record) => {
     if (!record?.dia_id || !cliente?.id) return;
     const key = `${record.dia_id}-${record.semana}`;
+    const isEmpty = (Number(record.agua_ml) || 0) <= 0 && (Number(record.comidas_realizadas) || 0) <= 0;
     const fullRecord = {
       ...record,
       cliente_id: cliente.id,
       updated_at: new Date().toISOString(),
     };
-    setNutriProgreso((prev) => ({ ...prev, [key]: fullRecord }));
-    pendingNutriSavesRef.current[key] = fullRecord;
+    setNutriProgreso((prev) => {
+      if (isEmpty) {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      }
+      return { ...prev, [key]: fullRecord };
+    });
+    pendingNutriSavesRef.current[key] = isEmpty ? { ...fullRecord, _delete: true } : fullRecord;
 
     if (nutriSaveTimerRef.current) clearTimeout(nutriSaveTimerRef.current);
     nutriSaveTimerRef.current = setTimeout(async () => {
       const batch = Object.values(pendingNutriSavesRef.current);
       if (batch.length === 0) return;
       pendingNutriSavesRef.current = {};
+      const toUpsert = batch.filter((r) => !r._delete);
+      const toDelete = batch.filter((r) => r._delete);
       try {
-        await offlineAwareNutriUpsert(batch);
+        if (toUpsert.length > 0) {
+          await offlineAwareNutriUpsert(toUpsert);
+        }
+        for (const d of toDelete) {
+          await dbDel(
+            `nutricion_progreso?cliente_id=eq.${cliente.id}&dia_id=eq.${d.dia_id}&semana=eq.${Number(d.semana) || 1}`
+          );
+          updateQueryCache("nutricion_progreso", (old) =>
+            Array.isArray(old)
+              ? old.filter(
+                  (r) =>
+                    !(
+                      String(r?.cliente_id) === String(cliente.id) &&
+                      String(r?.dia_id) === String(d.dia_id) &&
+                      Number(r?.semana) === (Number(d.semana) || 1)
+                    )
+                )
+              : old
+          );
+          invalidateCache("nutricion_progreso");
+        }
       } catch (e) {
         console.error("Error guardando progreso nutricional:", e);
       }
@@ -568,9 +598,39 @@ export default function ClienteView({
     const recordsToSave = Object.values(pendingSavesRef.current || {});
     if (recordsToSave.length === 0) return true;
     pendingSavesRef.current = {};
+    const toUpsert = recordsToSave.filter((r) => String(r?.valor ?? "").trim() !== "");
+    const toDelete = recordsToSave.filter((r) => String(r?.valor ?? "").trim() === "");
     setSyncStatus("saving");
     try {
-      await offlineAwareUpsert(recordsToSave);
+      if (toUpsert.length > 0) {
+        await offlineAwareUpsert(toUpsert);
+      }
+      for (const d of toDelete) {
+        const vKey = d.variante_id || "original";
+        const varClause =
+          vKey === "original"
+            ? "or=(variante_id.eq.original,variante_id.is.null)"
+            : `variante_id=eq.${encodeURIComponent(vKey)}`;
+        await dbDel(
+          `progreso?cliente_id=eq.${d.cliente_id}&ejercicio_id=eq.${d.ejercicio_id}&semana=eq.${d.semana}&serie=eq.${d.serie}&tipo=eq.${encodeURIComponent(d.tipo)}&${varClause}`
+        );
+        updateQueryCache("progreso", (old) =>
+          Array.isArray(old)
+            ? old.filter(
+                (r) =>
+                  !(
+                    String(r?.cliente_id) === String(d.cliente_id) &&
+                    String(r?.ejercicio_id) === String(d.ejercicio_id) &&
+                    Number(r?.semana) === Number(d.semana) &&
+                    Number(r?.serie) === Number(d.serie) &&
+                    String(r?.tipo) === String(d.tipo) &&
+                    String(r?.variante_id || "original") === vKey
+                  )
+              )
+            : old
+        );
+        invalidateCache("progreso");
+      }
       setSyncStatus(navigator.onLine && (await getPendingMutations()) === 0 ? "synced" : "local");
       return true;
     } catch (e) {

@@ -137,6 +137,23 @@ export default function InicioAtleta({
     return text.charAt(0).toUpperCase() + text.slice(1);
   }, []);
 
+  const openMiPlanWith = (subtab, planAction = null) => {
+    const actionPayload = planAction ? { ...planAction, clienteId } : null;
+    try {
+      sessionStorage.setItem("flux_programar_subtab", subtab);
+      if (actionPayload) {
+        sessionStorage.setItem("flux_programar_plan_action", JSON.stringify(actionPayload));
+      } else {
+        sessionStorage.removeItem("flux_programar_plan_action");
+      }
+    } catch {}
+    window.dispatchEvent(new CustomEvent("flux:programar-subtab", { detail: { subtab } }));
+    if (actionPayload) {
+      window.dispatchEvent(new CustomEvent("flux:programar-plan-action", { detail: actionPayload }));
+    }
+    onNavigateTab?.("mi_plan");
+  };
+
   // ── Tracker compartido de pasos NEAT ──
   const stepsState = useStepsTracker({
     cliente,
@@ -473,7 +490,7 @@ export default function InicioAtleta({
                   </div>
                 </div>
 
-                {hasNutriService && diaActual && (
+                {hasNutriService && diaActual && !isFinished && (
                   <button
                     type="button"
                     onClick={() => onNavigateTab?.("nutricion")}
@@ -567,21 +584,47 @@ export default function InicioAtleta({
                   <p>
                     {isFinished
                       ? "Completaste todas las semanas de tu ciclo actual."
+                      : !cicloActivo && isCivil
+                      ? "Aún no tienes un plan activo. Crea tu primer plan para diseñar tu alimentación y metas."
+                      : !hasNutriService
+                      ? isCivil
+                        ? "El módulo de nutrición está desactivado en tu plan actual."
+                        : "La pauta de nutrición está desactivada en tu plan actual."
                       : isSelfManaged
-                      ? "Aún no tienes un plan alimenticio activo para hoy. Puedes seguir registrando tu agua aquí debajo."
+                      ? "Aún no tienes un plan alimenticio diseñado para hoy. Puedes seguir registrando tu agua aquí debajo."
                       : "Tu especialista está preparando o actualizando tu plan alimenticio. Mientras tanto puedes registrar tu agua diaria."}
                   </p>
-                  {isCivil && !isFinished && (
+                  {isCivil && (
                     <button
                       type="button"
                       onClick={() => {
-                        try { sessionStorage.setItem("flux_programar_subtab", "nutri"); } catch {}
-                        window.dispatchEvent(new CustomEvent("flux:programar-subtab", { detail: { subtab: "nutri" } }));
-                        onNavigateTab?.("mi_plan");
+                        if (isFinished || !cicloActivo) {
+                          openMiPlanWith("nutri", {
+                            mode: "create",
+                            enableService: "nutricion",
+                            subtab: "nutri",
+                          });
+                        } else if (!hasNutriService) {
+                          openMiPlanWith("nutri", {
+                            mode: "edit",
+                            enableService: "nutricion",
+                            subtab: "nutri",
+                          });
+                        } else {
+                          openMiPlanWith("nutri");
+                        }
                       }}
                       className="inline-flex items-center gap-1 text-xs font-bold text-white hover:underline cursor-pointer"
                     >
-                      <span>Diseñar mi dieta</span>
+                      <span>
+                        {isFinished
+                          ? "Diseñar nuevo ciclo"
+                          : !cicloActivo
+                          ? "Crear mi primer plan"
+                          : !hasNutriService
+                          ? "Activar nutrición en Mi Plan"
+                          : "Diseñar mi dieta"}
+                      </span>
                       <ChevronRight size={14} />
                     </button>
                   )}
@@ -733,6 +776,10 @@ export default function InicioAtleta({
                   <p>
                     {isFinished
                       ? "Ciclo de entrenamiento concluido."
+                      : !cicloActivo && isCivil
+                      ? "Aún no tienes un plan activo. Crea tu primer plan para configurar tus rutinas."
+                      : !hasEntrenamientoService
+                      ? "El módulo de entrenamiento está desactivado en tu plan actual."
                       : isCivil
                       ? "Configura tus rutinas para registrar series y cargas."
                       : "Consulta tu pestaña de Entrenamiento cuando tu rutina esté lista."}
@@ -741,13 +788,33 @@ export default function InicioAtleta({
                     <button
                       type="button"
                       onClick={() => {
-                        try { sessionStorage.setItem("flux_programar_subtab", "deporte"); } catch {}
-                        window.dispatchEvent(new CustomEvent("flux:programar-subtab", { detail: { subtab: "deporte" } }));
-                        onNavigateTab?.("mi_plan");
+                        if (isFinished || !cicloActivo) {
+                          openMiPlanWith("deporte", {
+                            mode: "create",
+                            enableService: "entrenamiento",
+                            subtab: "deporte",
+                          });
+                        } else if (!hasEntrenamientoService) {
+                          openMiPlanWith("deporte", {
+                            mode: "edit",
+                            enableService: "entrenamiento",
+                            subtab: "deporte",
+                          });
+                        } else {
+                          openMiPlanWith("deporte");
+                        }
                       }}
                       className="inline-flex items-center gap-1 text-xs font-bold text-[var(--brand-primary)] hover:underline cursor-pointer"
                     >
-                      <span>{isFinished ? "Diseñar nuevo ciclo" : "Diseñar mi rutina"}</span>
+                      <span>
+                        {isFinished
+                          ? "Diseñar nuevo ciclo"
+                          : !cicloActivo
+                          ? "Crear mi primer plan"
+                          : !hasEntrenamientoService
+                          ? "Activar rutina en Mi Plan"
+                          : "Diseñar mi rutina"}
+                      </span>
                       <ChevronRight size={14} />
                     </button>
                   )}
