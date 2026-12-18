@@ -1001,7 +1001,7 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
         : ingredientes.filter(i => i.categoria === c.id).length;
       return {
         key: c.id,
-        label: `${c.icono} ${c.nombre} (${count})`
+        label: `${c.nombre} (${count})`
       };
     });
   }, [ingredientes]);
@@ -1694,53 +1694,69 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
           <div className="space-y-4">
             {/* Grid de Alimentos SMAE */}
             {ingredientesFiltrados.length === 0 ? (
-              <div className="text-center py-20 text-[#6B7A8D] bg-white rounded-2xl border border-[#E2E8F0] shadow-sm">
-                <Apple size={48} className="mx-auto mb-4 opacity-20" />
-                <div className="text-[16px] font-semibold mb-1.5 text-[#0B1929]">
+              <div className="text-center py-12 md:py-16 text-[#6B7A8D] md:bg-white md:rounded-2xl md:border md:border-[#E2E8F0] md:shadow-sm px-6">
+                <Apple size={44} className="mx-auto mb-3 text-[#CBD5E1]" />
+                <div className="text-[16px] font-bold mb-1 text-[#0B1929]">
                   {ingredientes.length === 0 ? "El catálogo de alimentos SMAE está vacío" : "No hay alimentos SMAE que coincidan"}
                 </div>
-                <div className="text-[13px] text-[#6B7A8D]">
-                  {ingredientes.length === 0 && isSuperadmin ? "Agrega el primer alimento SMAE con el botón de arriba" : "Intenta con otros filtros"}
+                <div className="text-[13px] text-[#6B7A8D] max-w-sm mx-auto">
+                  {ingredientes.length === 0 && isSuperadmin ? "Agrega el primer alimento SMAE con el botón de arriba" : "Intenta con otros filtros o términos de búsqueda."}
                 </div>
+                {ingredientes.length === 0 && isSuperadmin && (
+                  <button
+                    type="button"
+                    onClick={openNewIng}
+                    className="mt-4 inline-flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white h-[40px] px-4 rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    <Plus size={15} /> Nuevo alimento SMAE
+                  </button>
+                )}
               </div>
             ) : (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3 md:gap-4">
                 {ingredientesPaginados.map((ing) => {
                   const catInfo = CATEGORIAS_INGREDIENTES.find(c => c.id === ing.categoria);
+                  const hasRealPhoto = Boolean(ing.foto && !String(ing.foto).startsWith("data:image/svg+xml"));
 
                   return (
                     <div
                       key={ing.id}
-                      className="group bg-white border border-[#E2E8F0] shadow-sm rounded-2xl overflow-hidden relative transition-all hover:shadow-md flex flex-col justify-between"
+                      onClick={isSuperadmin ? () => openEditIng(ing) : undefined}
+                      className={`group flux-card rounded-2xl overflow-hidden relative transition-all flex flex-col justify-between ${
+                        isSuperadmin ? "hover:border-[var(--brand-primary)]/40 cursor-pointer" : ""
+                      }`}
                     >
-                      {/* Media Area */}
-                      <div className="h-[145px] bg-[#F8FAFC] relative overflow-hidden flex items-center justify-center p-4 border-b border-[#F0F4FA]">
-                        {ing.foto ? (
-                          <img
+                      {/* Media Area (homologada a Platillos) */}
+                      <div className="h-[145px] bg-[#F4F7FB] relative overflow-hidden border-b border-[#F0F4FA]">
+                        {hasRealPhoto ? (
+                          <CachedImage
                             src={ing.foto}
                             alt={ing.nombre}
                             loading="lazy"
-                            decoding="async"
-                            className="max-h-[105px] max-w-[105px] object-contain drop-shadow-md group-hover:scale-105 transition-transform duration-300"
-                            onError={(e) => {
-                              e.currentTarget.onerror = null;
-                              e.currentTarget.src = "https://images.unsplash.com/photo-1498837167922-ddd27525d352?w=150&auto=format&fit=crop&q=60";
-                            }}
+                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                            fallback={
+                              <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1 bg-[#F4F7FB]">
+                                <Utensils size={34} />
+                                <span className="text-[11px] font-semibold">Sin imagen</span>
+                              </div>
+                            }
                           />
                         ) : (
-                          <Apple className="w-10 h-10 text-slate-300" />
+                          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1 bg-[#F4F7FB]">
+                            <Utensils size={34} />
+                            <span className="text-[11px] font-semibold">Sin imagen</span>
+                          </div>
                         )}
 
                         {/* Badges superiores sobre el media */}
                         <div className="absolute top-2.5 left-2.5">
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border shadow-2xs bg-white/95 text-[#0B1929] border-slate-200 backdrop-blur-xs flex items-center gap-1.5">
-                            <span>{catInfo?.icono || "🍽️"}</span>
-                            <span>{catInfo?.corto || catInfo?.nombre || ing.categoria}</span>
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border shadow-2xs bg-white/95 text-[#0B1929] border-[#E2E8F0] backdrop-blur-xs inline-block truncate max-w-[140px]">
+                            {catInfo?.corto || catInfo?.nombre || ing.categoria}
                           </span>
                         </div>
                         <div className="absolute top-2.5 right-2.5">
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#0B1929]/80 text-white backdrop-blur-xs flex items-center gap-1 shadow-2xs">
-                            <Flame className="w-3 h-3 text-emerald-400" />
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold font-mono flux-num bg-[#0B1929]/80 text-white backdrop-blur-xs flex items-center gap-1 shadow-2xs">
+                            <Flame className="w-3 h-3 text-amber-400" />
                             <span>{ing.smaeMeta?.kcal ?? catInfo?.kcal ?? 0} kcal / 1 eq</span>
                           </span>
                         </div>
@@ -1749,64 +1765,69 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                       {/* Content */}
                       <div className="p-3.5 flex-1 flex flex-col justify-between">
                         <div>
-                          <h4 className="font-bold text-[14px] text-[#0B1929] leading-snug line-clamp-2 mb-2 text-left">
-                            {ing.nombre}
-                          </h4>
+                          <div className="flex items-start justify-between gap-2 mb-2.5">
+                            <h4 className="font-bold text-[14px] text-[#0B1929] leading-snug line-clamp-2 min-h-[38px] flex-1 group-hover:text-[var(--brand-primary)] transition-colors">
+                              {ing.nombre}
+                            </h4>
+                            {isSuperadmin && (
+                              <div className="shrink-0 -mt-0.5" onClick={(ev) => ev.stopPropagation()}>
+                                <ActionMenu
+                                  title={ing.nombre}
+                                  size="sm"
+                                  variant="subtle"
+                                  buttonLabel={`Más opciones para ${ing.nombre}`}
+                                  items={[
+                                    {
+                                      id: "edit",
+                                      label: "Editar alimento SMAE",
+                                      icon: <Edit2 size={15} />,
+                                      onClick: () => openEditIng(ing),
+                                    },
+                                    {
+                                      id: "delete",
+                                      label: "Eliminar alimento SMAE",
+                                      icon: <Trash2 size={15} />,
+                                      danger: true,
+                                      onClick: () => setDeleteIngModal(ing),
+                                    },
+                                  ]}
+                                />
+                              </div>
+                            )}
+                          </div>
 
-                          {/* Especificaciones oficiales de 1 Equivalente SMAE */}
-                          <div className="grid grid-cols-2 gap-1.5 mb-2 text-center">
-                            <div className="bg-emerald-50/70 border border-emerald-100 rounded-lg p-1.5">
-                              <span className="text-[10px] text-emerald-700 block font-semibold">Porción (1 Eq)</span>
-                              <span className="text-xs font-bold text-emerald-950 truncate block">{ing.porcion1Eq || `${ing.gramosBase || 30} g`}</span>
+                          {/* Macros 1 Eq (homologado a Platillos) */}
+                          <div className="grid grid-cols-3 gap-1.5 mb-2.5 text-center">
+                            <div className="bg-red-50/70 border border-red-100 rounded-lg p-1">
+                              <span className="text-[10px] text-red-600 block font-semibold">Proteína</span>
+                              <span className="text-xs font-bold font-mono flux-num text-red-900">{ing.smaeMeta?.proteina ?? 0}g</span>
                             </div>
-                            <div className="bg-slate-50 border border-slate-200/80 rounded-lg p-1.5">
-                              <span className="text-[10px] text-slate-500 block font-semibold">Macros (1 Eq)</span>
-                              <span className="text-[11px] font-bold text-slate-800 block truncate">
-                                {ing.smaeMeta?.proteina ?? 0}P · {ing.smaeMeta?.carbohidratos ?? 0}C · {ing.smaeMeta?.grasas ?? 0}G
-                              </span>
+                            <div className="bg-amber-50/70 border border-amber-100 rounded-lg p-1">
+                              <span className="text-[10px] text-amber-600 block font-semibold">Carbos</span>
+                              <span className="text-xs font-bold font-mono flux-num text-amber-900">{ing.smaeMeta?.carbohidratos ?? 0}g</span>
+                            </div>
+                            <div className="bg-emerald-50/70 border border-emerald-100 rounded-lg p-1">
+                              <span className="text-[10px] text-emerald-600 block font-semibold">Grasas</span>
+                              <span className="text-xs font-bold font-mono flux-num text-emerald-900">{ing.smaeMeta?.grasas ?? 0}g</span>
                             </div>
                           </div>
+
+                          {/* Porción equivalente + etiquetas en pie limpio */}
+                          <div className="bg-[#F8FAFC] border border-[#E2E8F0]/80 rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                            <span className="text-[#6B7A8D] font-semibold shrink-0">Porción (1 Eq)</span>
+                            <span className="font-bold font-mono flux-num text-[#0B1929] truncate">
+                              {ing.porcion1Eq || `${ing.gramosBase || 30} g`}
+                            </span>
+                          </div>
+
                           {Array.isArray(ing.dietTags) && ing.dietTags.length > 0 && (
-                            <div className="flex flex-wrap gap-1 mb-2">
-                              {ing.dietTags.map((tg) => {
-                                const meta = DISH_RESTRICTION_OPTIONS.find((d) => d.id === tg);
-                                return (
-                                  <span key={tg} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
-                                    {meta ? `${meta.icono} ${meta.label}` : tg}
-                                  </span>
-                                );
-                              })}
-                            </div>
+                            <p className="text-[10px] font-medium text-[#6B7A8D] truncate mt-2">
+                              {ing.dietTags
+                                .map((tg) => DISH_RESTRICTION_OPTIONS.find((d) => d.id === tg)?.label || tg)
+                                .join(" · ")}
+                            </p>
                           )}
                         </div>
-
-                        {/* Regla 1 + ⋮ */}
-                        {isSuperadmin && (
-                          <div className="flex items-center gap-1.5 pt-2.5 flux-hairline-t">
-                            <button
-                              type="button"
-                              onClick={() => openEditIng(ing)}
-                              className="flex-1 h-9 flex justify-center items-center gap-1.5 bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer"
-                            >
-                              <Edit2 size={13} className="text-[var(--brand-primary)]" /> Editar
-                            </button>
-                            <ActionMenu
-                              title={ing.nombre}
-                              size="md"
-                              variant="subtle"
-                              buttonLabel={`Más opciones para ${ing.nombre}`}
-                              items={[
-                                {
-                                  id: "delete",
-                                  label: "Eliminar alimento SMAE",
-                                  icon: <Trash2 size={15} />,
-                                  danger: true,
-                                  onClick: () => setDeleteIngModal(ing),
-                                },
-                              ]}
-                            />
-                          </div>
-                        )}
                       </div>
                     </div>
                   );
