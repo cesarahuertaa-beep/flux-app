@@ -1394,6 +1394,15 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                   const isArchived = e.activo === false;
                   const isMergeSelected = mergeMode && mergeSelectedIds.includes(e.id);
                   const muscleLabel = GRUPO_LABELS[normalizeMuscleGroup(e.grupo_muscular)] || e.grupo_muscular;
+                  const isVideoFile = /\.(mp4|webm|mov)($|\?)/i.test(e.gif_url || "");
+                  const isGifFile = /\.gif($|\?)/i.test(e.gif_url || "");
+                  const mediaLabel = !e.gif_url
+                    ? "Sin video"
+                    : isVideoFile
+                      ? "Video MP4"
+                      : isGifFile
+                        ? "GIF animado"
+                        : "Demostración";
                   return (
                     <div
                       key={e.id}
@@ -1417,16 +1426,16 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                       } ${isArchived && !isMergeSelected ? "opacity-85" : ""}`}
                     >
                       {/* Media Area */}
-                      <div className="h-[145px] bg-white relative overflow-hidden border-b border-[#F0F4FA]">
+                      <div className="h-[145px] bg-[#F4F7FB] relative overflow-hidden border-b border-[#E2E8F0]/70">
                         {e.gif_url ? (
                           <>
                             <CachedImage
                               src={e.gif_url}
                               alt={e.nombre}
                               loading="lazy"
-                              className="w-full h-full object-contain bg-white p-1.5 transition-transform duration-500 group-hover:scale-105"
+                              className={`w-full h-full object-contain p-2 transition-transform duration-500 group-hover:scale-105 ${isVideoFile ? "" : "mix-blend-multiply"}`}
                               fallback={
-                                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1 bg-[#F8FAFC]">
+                                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1 bg-[#F4F7FB]">
                                   <Dumbbell size={36} />
                                 </div>
                               }
@@ -1438,52 +1447,71 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                             </div>
                           </>
                         ) : (
-                          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1 bg-[#F8FAFC]">
+                          <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1 bg-[#F4F7FB]">
                             <Dumbbell size={34} />
                             <span className="text-[11px] font-semibold">Sin demostración</span>
                           </div>
                         )}
 
-                        {/* Estado Archivado o Check de fusión (sin saturar la imagen) */}
-                        {isArchived && (
-                          <div className="absolute top-2.5 left-2.5">
+                        {/* Grupo muscular arriba a la izquierda + Archivado si aplica */}
+                        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border shadow-2xs bg-white/95 text-[#0B1929] border-[#E2E8F0] backdrop-blur-xs flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: accentColor }} />
+                            <span className="truncate max-w-[130px]">{muscleLabel}</span>
+                          </span>
+                          {isArchived && (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100/95 text-amber-800 border border-amber-200 backdrop-blur-xs">
                               Archivado
                             </span>
-                          </div>
-                        )}
-                        {mergeMode && (
+                          )}
+                        </div>
+
+                        {/* Indicador circular de Play o Check de fusión arriba a la derecha */}
+                        {(mergeMode || e.gif_url) && (
                           <div className="absolute top-2.5 right-2.5">
-                            <span
-                              className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shadow-sm transition-colors ${
-                                isMergeSelected
-                                  ? "bg-[var(--brand-primary)] border-[var(--brand-primary)] text-white"
-                                  : "bg-white/95 border-slate-300 text-transparent"
-                              }`}
-                            >
-                              <Check size={14} strokeWidth={3} />
-                            </span>
+                            {mergeMode ? (
+                              <span
+                                className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shadow-sm transition-colors ${
+                                  isMergeSelected
+                                    ? "bg-[var(--brand-primary)] border-[var(--brand-primary)] text-white"
+                                    : "bg-white/95 border-slate-300 text-transparent"
+                                }`}
+                              >
+                                <Check size={14} strokeWidth={3} />
+                              </span>
+                            ) : (
+                              <span
+                                className="w-7 h-7 rounded-full bg-[#0B1929]/75 text-white backdrop-blur-xs flex items-center justify-center shadow-xs"
+                                aria-hidden="true"
+                              >
+                                <Play size={11} className="ml-0.5 fill-current" />
+                              </span>
+                            )}
                           </div>
                         )}
                       </div>
 
                       {/* Content */}
-                      <div className="p-3.5 flex-1 flex flex-col justify-between gap-2">
-                        <h4 className="font-bold text-[14px] text-[#0B1929] leading-snug line-clamp-2">
+                      <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+                        <h4 className="font-bold text-[14px] text-[#0B1929] leading-snug line-clamp-2 min-h-[38px]">
                           {e.nombre}
                         </h4>
 
-                        <div className="flex items-center justify-between gap-2 min-w-0">
-                          <div className="flex items-center gap-1.5 text-xs text-[#6B7A8D] min-w-0 truncate">
-                            <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: accentColor }} />
-                            <span className="font-medium text-[#0B1929] truncate">{muscleLabel}</span>
-                            {!e.gif_url && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="text-[#9BA5B0] shrink-0">Sin video</span>
-                              </>
+                        <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[#F0F4FA] min-w-0">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border truncate ${
+                              e.gif_url
+                                ? "bg-[#F8FAFC] border-[#E2E8F0] text-[#0B1929]"
+                                : "bg-[#F8FAFC] border-[#E2E8F0]/70 text-[#9BA5B0]"
+                            }`}
+                          >
+                            {e.gif_url ? (
+                              <Video size={12} className="text-[var(--brand-primary)] shrink-0" />
+                            ) : (
+                              <Dumbbell size={12} className="text-[#9BA5B0] shrink-0" />
                             )}
-                          </div>
+                            <span className="truncate">{mediaLabel}</span>
+                          </span>
 
                           {!mergeMode && isSuperadmin && (
                             <div className="shrink-0" onClick={(ev) => ev.stopPropagation()}>
