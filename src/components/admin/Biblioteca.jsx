@@ -26,7 +26,6 @@ import {
   Upload,
   Loader2,
   Sparkles,
-  Eye,
   Archive,
   ArchiveRestore,
   GitMerge
@@ -1615,13 +1614,11 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                   return (
                     <div
                       key={p.id}
-                      className="group flux-card rounded-2xl overflow-hidden relative transition-all hover:border-[var(--brand-primary)]/35 flex flex-col justify-between"
+                      onClick={() => setRecipePreviewModal(p)}
+                      className="group flux-card rounded-2xl overflow-hidden relative transition-all hover:border-[var(--brand-primary)]/40 cursor-pointer flex flex-col justify-between"
                     >
                       {/* Media Area */}
-                      <div
-                        onClick={() => setRecipePreviewModal(p)}
-                        className="h-[145px] bg-[#F4F7FB] relative overflow-hidden cursor-pointer border-b border-[#F0F4FA]"
-                      >
+                      <div className="h-[145px] bg-[#F4F7FB] relative overflow-hidden border-b border-[#F0F4FA]">
                         {p.foto_url ? (
                           <CachedImage
                             src={p.foto_url}
@@ -1656,12 +1653,36 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                       {/* Content */}
                       <div className="p-3.5 flex-1 flex flex-col justify-between">
                         <div>
-                          <h4
-                            onClick={() => setRecipePreviewModal(p)}
-                            className="font-bold text-[14px] text-[#0B1929] leading-snug line-clamp-2 min-h-[38px] mb-2 cursor-pointer hover:text-[var(--brand-primary)] transition-colors"
-                          >
-                            {p.nombre}
-                          </h4>
+                          <div className="flex items-start justify-between gap-2 mb-2.5">
+                            <h4 className="font-bold text-[14px] text-[#0B1929] leading-snug line-clamp-2 min-h-[38px] flex-1 group-hover:text-[var(--brand-primary)] transition-colors">
+                              {p.nombre}
+                            </h4>
+                            {isSuperadmin && (
+                              <div className="shrink-0 -mt-0.5" onClick={(ev) => ev.stopPropagation()}>
+                                <ActionMenu
+                                  title={p.nombre}
+                                  size="sm"
+                                  variant="subtle"
+                                  buttonLabel={`Más opciones para ${p.nombre}`}
+                                  items={[
+                                    {
+                                      id: "edit",
+                                      label: "Editar platillo",
+                                      icon: <Edit2 size={15} />,
+                                      onClick: () => openEditPlatillo(p),
+                                    },
+                                    {
+                                      id: "delete",
+                                      label: "Eliminar platillo",
+                                      icon: <Trash2 size={15} />,
+                                      danger: true,
+                                      onClick: () => setDeletePlatilloModal(p),
+                                    },
+                                  ]}
+                                />
+                              </div>
+                            )}
+                          </div>
 
                           {/* Macros Pills */}
                           <div className="grid grid-cols-3 gap-1.5 mb-2.5 text-center">
@@ -1680,56 +1701,11 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
                           </div>
 
                           {/* Descripción completa con scroll invisible y altura uniforme */}
-                          <div className="h-[64px] overflow-y-auto scroll-hide pr-0.5 mb-2.5">
+                          <div className="h-[72px] overflow-y-auto scroll-hide pr-0.5">
                             <p className="text-[11px] text-[#6B7A8D] leading-relaxed whitespace-pre-line">
                               {p.texto || "Sin instrucciones de preparación registradas."}
                             </p>
                           </div>
-                        </div>
-
-                        {/* Regla 1 + ⋮ */}
-                        <div className="flex items-center gap-1.5 pt-2.5 flux-hairline-t">
-                          {isSuperadmin ? (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => openEditPlatillo(p)}
-                                className="flex-1 h-9 flex justify-center items-center gap-1.5 bg-[#F3F6FA] hover:bg-[#E8EEF6] text-[#0B1929] rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer"
-                              >
-                                <Edit2 size={13} className="text-[var(--brand-primary)]" /> Editar
-                              </button>
-                              <ActionMenu
-                                title={p.nombre}
-                                size="md"
-                                variant="subtle"
-                                buttonLabel={`Más opciones para ${p.nombre}`}
-                                items={[
-                                  {
-                                    id: "preview",
-                                    label: "Ver receta completa",
-                                    icon: <Eye size={15} />,
-                                    onClick: () => setRecipePreviewModal(p),
-                                  },
-                                  {
-                                    id: "delete",
-                                    label: "Eliminar platillo",
-                                    icon: <Trash2 size={15} />,
-                                    danger: true,
-                                    onClick: () => setDeletePlatilloModal(p),
-                                  },
-                                ]}
-                              />
-                            </>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setRecipePreviewModal(p)}
-                              className="flex-1 h-9 flex items-center justify-center gap-1.5 text-[#0B1929] bg-[#F3F6FA] hover:bg-[#E8EEF6] rounded-xl px-3 text-xs font-semibold transition-colors cursor-pointer"
-                            >
-                              <Eye size={13} className="text-[var(--brand-primary)]" />
-                              <span>Ver receta</span>
-                            </button>
-                          )}
                         </div>
                       </div>
                     </div>
