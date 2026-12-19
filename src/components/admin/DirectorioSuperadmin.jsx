@@ -172,6 +172,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
 
   const [patientSearch, setPatientSearch] = useState("");
   const [patientFilter, setPatientFilter] = useState("todos"); // "todos" | "inactivos" | "venciendo" | "al_dia"
+  const [nutriFilter, setNutriFilter] = useState("todos"); // "todos" | "titulares" | "estudiantes" | "alerta"
   const [retentionData, setRetentionData] = useState({ activeCiclos: [], lastActivityMap: {} });
 
   // Forms
@@ -805,9 +806,35 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
     setSaving(false);
   };
 
+  const nutriStats = useMemo(() => {
+    let titulares = 0;
+    let estudiantes = 0;
+    let alerta = 0;
+    for (const n of nutriologos) {
+      if (n.role === "nutriologo_estudiante") estudiantes += 1;
+      else titulares += 1;
+      const st = getNutriAccountStatus(n);
+      if (!st.isActive || st.inGrace) alerta += 1;
+    }
+    return { titulares, estudiantes, alerta };
+  }, [nutriologos]);
+
   const filteredNutris = nutriologos.filter(n => {
-    const term = search.toLowerCase();
-    return (n.nombre || "").toLowerCase().includes(term) || (n.nombre_marca || "").toLowerCase().includes(term);
+    const term = search.toLowerCase().trim();
+    const matchesSearch = !term ||
+      (n.nombre || "").toLowerCase().includes(term) ||
+      (n.apellidos || "").toLowerCase().includes(term) ||
+      (n.nombre_marca || "").toLowerCase().includes(term) ||
+      (n.cedula || "").toLowerCase().includes(term);
+    if (!matchesSearch) return false;
+
+    if (nutriFilter === "titulares") return n.role !== "nutriologo_estudiante";
+    if (nutriFilter === "estudiantes") return n.role === "nutriologo_estudiante";
+    if (nutriFilter === "alerta") {
+      const st = getNutriAccountStatus(n);
+      return !st.isActive || st.inGrace;
+    }
+    return true;
   });
 
   // Cargar métricas de retención para el nutriólogo seleccionado
@@ -969,170 +996,176 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
     const nClients = clientes.filter(c => c.nutriologo_id === n.id);
     const accStatus = getNutriAccountStatus(n);
 
-    const handleEditNutri = (e) => openEditNutriModal(n, e);
-
     const whatsAppUrl = n.telefono
       ? `https://wa.me/${n.telefono.replace(/\D/g, '').length === 10 ? '52' + n.telefono.replace(/\D/g, '') : n.telefono.replace(/\D/g, '')}`
       : "";
-    
+
+    const displayName = n.nombre_marca || formatShortName(n.nombre, n.apellidos) || n.nombre || "Sin nombre";
+    const fullSpecialist = formatShortName(n.nombre, n.apellidos) || n.nombre || "";
+    const isDuplicateSpecialist = fullSpecialist.trim().toLowerCase() === displayName.trim().toLowerCase();
+    const roleLabel = n.role === "nutriologo_estudiante" ? "Estudiante" : "Titular";
+    const statusDotClass = !accStatus.isActive ? "bg-rose-500" : accStatus.inGrace ? "bg-amber-400" : "bg-emerald-500";
+    const statusTitle = !accStatus.isActive
+      ? "Cuenta inactiva"
+      : accStatus.inGrace
+        ? "En periodo de gracia (pago pendiente)"
+        : "Cuenta activa y al corriente";
+
+    const desktopMetaParts = [
+      roleLabel,
+      !isDuplicateSpecialist && fullSpecialist ? fullSpecialist : null,
+      n.cedula ? `Céd. ${n.cedula}` : null,
+      n.creado_por_nombre && !n.isSuperadmin ? `Invitado por ${n.creado_por_nombre}` : null,
+    ].filter(Boolean);
+
+    const menuItems = [
+      {
+        id: "open",
+        label: "Ver pacientes",
+        icon: <Users size={15} />,
+        onClick: () => setSelectedNutri(n),
+      },
+      {
+        id: "edit",
+        label: "Editar perfil y estado",
+        icon: <Edit2 size={15} />,
+        onClick: () => openEditNutriModal(n),
+      },
+      ...(whatsAppUrl
+        ? [
+            {
+              id: "whatsapp",
+              label: "Contactar por WhatsApp",
+              icon: <MessageCircle size={15} />,
+              onClick: () => window.open(whatsAppUrl, "_blank", "noopener,noreferrer"),
+            },
+          ]
+        : []),
+    ];
+
     return (
-      <div 
-        key={n.id} 
+      <div
+        key={n.id}
         onClick={() => setSelectedNutri(n)}
-        className="bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all cursor-pointer group"
+        className="bg-white rounded-none md:rounded-2xl border-0 border-b border-[#F0F4FA] md:border md:border-[#E2E8F0] overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all cursor-pointer group"
       >
-        {/* ── VISTA MÓVIL (Formato compacto de 2 filas con punto de estado en la esquina inferior derecha) ── */}
-        <div className="px-4 py-2.5 md:hidden flex items-center gap-3">
-          {/* Foto con puntito de estado en la esquina inferior derecha */}
+        {/* ── VISTA MÓVIL (Compacta 2 filas + acceso rápido + ⋮) ── */}
+        <div className="px-4 py-3 md:hidden flex items-center gap-3">
           <div className="relative shrink-0">
             <div className="w-12 h-12 rounded-xl border border-slate-100 overflow-hidden flex items-center justify-center bg-slate-50">
               {n.logo_url ? (
-                <CachedImage 
-                  src={n.logo_url} 
-                  alt={n.nombre || "Logo"} 
-                  className="w-full h-full object-cover" 
-                  fallback={<User className="text-slate-300" size={22}/>} 
+                <CachedImage
+                  src={n.logo_url}
+                  alt={n.nombre || "Logo"}
+                  className="w-full h-full object-cover"
+                  fallback={<User className="text-slate-300" size={22} />}
                 />
               ) : (
-                <User className="text-slate-300" size={22}/>
+                <User className="text-slate-300" size={22} />
               )}
             </div>
             <span
-              className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
-                !accStatus.isActive
-                  ? "bg-rose-500"
-                  : accStatus.inGrace
-                  ? "bg-amber-400"
-                  : "bg-emerald-500"
-              }`}
-              title={
-                !accStatus.isActive
-                  ? "Cuenta inactiva"
-                  : accStatus.inGrace
-                  ? "En periodo de gracia (pago pendiente)"
-                  : "Cuenta activa y al corriente"
-              }
+              className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${statusDotClass}`}
+              title={statusTitle}
             />
           </div>
 
           <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-            {/* Fila 1: Nombre de la marca + WhatsApp rápido */}
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-1.5">
               <h3 className="font-semibold text-[#0B1929] text-[15px] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors">
-                {n.nombre_marca || formatShortName(n.nombre, n.apellidos) || "Sin nombre"}
+                {displayName}
               </h3>
-              {whatsAppUrl && (
-                <a
-                  href={whatsAppUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="w-8 h-8 rounded-xl bg-emerald-50 hover:bg-[#25D366] text-[#16A34A] hover:text-white flex items-center justify-center transition-colors shrink-0"
-                  title={`Contactar por WhatsApp a ${n.nombre}`}
-                  aria-label={`Contactar por WhatsApp a ${n.nombre}`}
-                >
-                  <MessageCircle size={15} />
-                </a>
-              )}
+              <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                {whatsAppUrl && (
+                  <a
+                    href={whatsAppUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="w-8 h-8 rounded-xl bg-emerald-50 hover:bg-[#25D366] text-[#16A34A] hover:text-white flex items-center justify-center transition-colors shrink-0"
+                    title={`Contactar por WhatsApp a ${n.nombre}`}
+                    aria-label={`Contactar por WhatsApp a ${n.nombre}`}
+                  >
+                    <MessageCircle size={15} />
+                  </a>
+                )}
+                <ActionMenu
+                  title={displayName}
+                  size="sm"
+                  variant="subtle"
+                  buttonLabel={`Más opciones para ${displayName}`}
+                  items={menuItems}
+                />
+              </div>
             </div>
 
-            {/* Fila 2: Meta editorial limpia sin pared de badges */}
-            {(() => {
-              const titleText = (n.nombre_marca || n.nombre || "").trim().toLowerCase();
-              const shortSpecialist = formatShortName(n.nombre, n.apellidos);
-              const isDuplicateName = (n.nombre || "").trim().toLowerCase() === titleText;
-              const roleLabel = n.role === "nutriologo_estudiante" ? "Estudiante" : "Titular";
-              const parts = [
+            <p className="text-xs text-[#6B7A8D] truncate flux-num">
+              {[
                 roleLabel,
                 `${nClients.length} ${nClients.length === 1 ? "pac." : "pacs."}`,
-                !isDuplicateName && shortSpecialist ? shortSpecialist : null,
-              ].filter(Boolean);
-              return (
-                <p className="text-xs text-[#6B7A8D] truncate flux-num">
-                  {parts.join(" · ")}
-                </p>
-              );
-            })()}
+                !isDuplicateSpecialist && fullSpecialist ? fullSpecialist : null,
+              ].filter(Boolean).join(" · ")}
+            </p>
           </div>
         </div>
 
-        {/* ── VISTA ESCRITORIO (md:flex) ── */}
-        <div className="hidden md:flex p-4.5 items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 min-w-0">
+        {/* ── VISTA ESCRITORIO (Minimal-Editorial 2 cols + ActionMenu ⋮) ── */}
+        <div className="hidden md:flex p-4.5 items-center justify-between gap-3.5">
+          <div className="flex items-center gap-3.5 min-w-0 flex-1">
             <div className="relative shrink-0">
-              <div className="w-12 h-12 rounded-xl border border-slate-100 overflow-hidden flex items-center justify-center bg-slate-50 relative">
+              <div className="w-12 h-12 rounded-xl border border-slate-100 overflow-hidden flex items-center justify-center bg-[#F8FAFC] relative">
                 {n.logo_url ? (
-                  <CachedImage 
-                    src={n.logo_url} 
-                    alt={n.nombre || "Logo"} 
-                    className="w-full h-full object-cover" 
-                    fallback={<User className="text-slate-300" size={22}/>} 
+                  <CachedImage
+                    src={n.logo_url}
+                    alt={n.nombre || "Logo"}
+                    className="w-full h-full object-cover"
+                    fallback={<User className="text-slate-300" size={22} />}
                   />
                 ) : (
-                  <User className="text-slate-300" size={22}/>
+                  <User className="text-slate-300" size={22} />
                 )}
-                {n.isSuperadmin && <div className="absolute top-0 right-0 w-2.5 h-2.5 bg-amber-400 rounded-full border-2 border-white"></div>}
+                {n.isSuperadmin && <div className="absolute top-0 right-0 w-2.5 h-2.5 bg-amber-400 rounded-full border-2 border-white" />}
               </div>
               <span
-                className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${
-                  !accStatus.isActive
-                    ? "bg-rose-500"
-                    : accStatus.inGrace
-                    ? "bg-amber-400"
-                    : "bg-emerald-500"
-                }`}
-                title={
-                  !accStatus.isActive
-                    ? "Cuenta inactiva"
-                    : accStatus.inGrace
-                    ? "En periodo de gracia (pago pendiente)"
-                    : "Cuenta activa y al corriente"
-                }
+                className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-white ${statusDotClass}`}
+                title={statusTitle}
               />
             </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 mb-0.5">
-                <h3 className="font-bold text-[#0B1929] text-base md:text-lg truncate group-hover:text-[var(--brand-primary)] transition-colors">
-                  {n.nombre_marca || n.nombre || "Sin nombre"}
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 mb-0.5 min-w-0">
+                <h3 className="font-bold text-[#0B1929] text-[15px] leading-snug truncate group-hover:text-[var(--brand-primary)] transition-colors" style={{ fontFamily: "DM Sans" }}>
+                  {displayName}
                 </h3>
-                {n.role === "nutriologo_estudiante" ? (
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700 shrink-0">ESTUDIANTE</span>
-                ) : (
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-700 shrink-0">TITULAR</span>
-                )}
-              </div>
-              <div className="text-xs text-[#6B7A8D] flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span>{n.nombre}</span>
-                {n.cedula && (
-                  <span className="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded text-[10px] font-semibold">
-                    Céd: {n.cedula}
+                {!accStatus.isActive && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                    Inactiva
                   </span>
                 )}
-                {whatsAppUrl && (
-                  <a 
-                    href={whatsAppUrl} 
-                    target="_blank" 
-                    rel="noreferrer" 
-                    onClick={(e) => e.stopPropagation()}
-                    className="text-emerald-600 font-medium no-underline inline-flex items-center gap-1 hover:text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded transition-colors"
-                  >
-                    <MessageCircle size={12} /> WhatsApp
-                  </a>
-                )}
-                {n.creado_por_nombre && !n.isSuperadmin && (
-                  <span className="flex items-center gap-1 text-slate-400 text-[11px]">
-                    <UserPlus size={11} /> Invitado por: <span className="font-medium text-slate-500">{n.creado_por_nombre}</span>
+                {accStatus.isActive && accStatus.inGrace && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                    Gracia
                   </span>
                 )}
               </div>
+
+              <p className="text-xs text-[#6B7A8D] truncate flux-num">
+                {desktopMetaParts.join(" · ")}
+              </p>
             </div>
           </div>
-          
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F0F4FA] text-[#0B1929] text-xs font-bold border border-[#E2E8F0]/80">
-              <Users size={14} className="text-[#6B7A8D]" />
+
+          <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F8FAFC] text-[#0B1929] text-xs font-bold border border-[#E2E8F0] flux-num">
+              <Users size={13} className="text-[#6B7A8D]" />
               <span>{nClients.length} {nClients.length === 1 ? "Paciente" : "Pacientes"}</span>
             </div>
+            <ActionMenu
+              title={displayName}
+              size="sm"
+              variant="subtle"
+              buttonLabel={`Más opciones para ${displayName}`}
+              items={menuItems}
+            />
           </div>
         </div>
       </div>
@@ -1247,14 +1280,24 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
             {/* Controles de búsqueda y acción */}
             <div className="flex items-center gap-2 sm:gap-3 w-full mt-1">
               <div className="relative flex-1 min-w-0">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
+                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
                 <input
                   type="text"
                   placeholder="Buscar por nombre o email..."
                   value={patientSearch}
                   onChange={(e) => setPatientSearch(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl text-sm focus:outline-none focus:border-[var(--brand-primary)] placeholder:text-[#9BA5B0]"
+                  className="w-full h-[42px] pl-10 pr-8 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-sm text-[#0B1929] focus:outline-none focus:bg-white focus:border-[var(--brand-primary)] placeholder:text-[#9BA5B0] transition-colors"
                 />
+                {patientSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setPatientSearch("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9BA5B0] hover:text-[#0B1929] p-0.5 rounded transition-colors cursor-pointer"
+                    title="Limpiar búsqueda"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
               </div>
               {isSuperadminProfile && (
                 <button
@@ -1645,58 +1688,112 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
             {/* Controles de búsqueda y acción */}
             <div className="flex items-center gap-2 sm:gap-3 w-full">
               <div className="relative flex-1 min-w-0">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
+                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9BA5B0]" />
                 <input
                   type="text"
-                  placeholder="Buscar por nutriólogo o marca..."
+                  placeholder="Buscar por nutriólogo, marca o cédula..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2.5 bg-[#F7F9FC] border border-[#E2E8F0] rounded-xl text-sm focus:outline-none focus:border-[var(--brand-primary)] placeholder:text-[#9BA5B0]"
+                  className="w-full h-[42px] pl-10 pr-8 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-sm text-[#0B1929] focus:outline-none focus:bg-white focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]/15 placeholder:text-[#9BA5B0] transition-all"
                 />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#9BA5B0] hover:text-[#0B1929] p-0.5 rounded transition-colors cursor-pointer"
+                    title="Limpiar búsqueda"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
               </div>
               <button 
                 type="button"
                 onClick={() => setShowInviteNutri(true)} 
-                className="flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white h-[42px] px-3 sm:px-4 rounded-xl text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer"
+                className="flex items-center justify-center gap-1.5 bg-[var(--brand-primary)] text-white w-[42px] sm:w-auto h-[42px] sm:px-4 rounded-xl text-sm font-semibold shadow-sm hover:opacity-90 active:scale-95 transition-all shrink-0 cursor-pointer"
                 title="Nuevo Nutriólogo"
                 aria-label="Nuevo Nutriólogo"
               >
                 <Plus size={18} strokeWidth={2.5} className="shrink-0" />
-                <span className="hidden sm:inline">Nutriólogo</span>
+                <span className="hidden sm:inline whitespace-nowrap">Nutriólogo</span>
               </button>
+            </div>
+
+            {/* Píldoras de filtro de directorio */}
+            <div className="-mx-4 md:mx-0">
+              <div className="flex gap-1.5 sm:gap-2 overflow-x-auto scroll-hide px-4 md:px-0 pb-0.5">
+                {[
+                  { key: "todos", label: `Todos (${nutriologos.length})` },
+                  ...(nutriStats.titulares > 0 ? [{ key: "titulares", label: `Titulares (${nutriStats.titulares})` }] : []),
+                  ...(nutriStats.estudiantes > 0 ? [{ key: "estudiantes", label: `Estudiantes (${nutriStats.estudiantes})` }] : []),
+                  ...(nutriStats.alerta > 0 ? [{ key: "alerta", label: `Con alerta (${nutriStats.alerta})` }] : []),
+                ].map((f) => (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => setNutriFilter(f.key)}
+                    className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-semibold border transition-all shrink-0 whitespace-nowrap cursor-pointer ${
+                      nutriFilter === f.key
+                        ? "bg-[var(--brand-primary)] text-white border-[var(--brand-primary)] shadow-sm"
+                        : "bg-white text-[#6B7A8D] border-[#E2E8F0] hover:bg-[#F0F4FA] hover:text-[#0B1929]"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
           {/* Directorio List */}
-          <div className="flex-1 px-0 py-0 pb-28 md:p-8">
+          <div className="flex-1 px-0 py-0 pb-28 md:px-8 md:py-6">
             {loading ? (
-              <div className="max-w-5xl mx-auto"><ListSkeleton rows={5} /></div>
-            ) : (
-              <div className="flex flex-col gap-0 md:gap-4 max-w-5xl mx-auto">
-                {filteredNutris.filter(n => n.isSuperadmin).map(n => renderNutri(n))}
+              <ListSkeleton rows={5} />
+            ) : (() => {
+              const term = search.toLowerCase().trim();
+              const showAtletas =
+                nutriFilter === "todos" &&
+                (!term || "atletas independientes autodirigidos sin nutriologo".includes(term));
+              const atletasIndependientes = clientes.filter(c => !c.nutriologo_id);
+              const superadminNutris = filteredNutris.filter(n => n.isSuperadmin);
+              const regularNutris = filteredNutris.filter(n => !n.isSuperadmin);
+              const isEmpty = !showAtletas && superadminNutris.length === 0 && regularNutris.length === 0;
 
-                {(() => {
-                  const atletasIndependientes = clientes.filter(c => !c.nutriologo_id);
-                  return (
-                    <div 
-                      key="__atletas__" 
+              if (isEmpty) {
+                return (
+                  <div className="text-center py-12 md:py-16 text-[#6B7A8D] md:bg-white md:rounded-2xl md:border md:border-[#E2E8F0] md:shadow-xs px-6">
+                    <Users size={42} className="mx-auto mb-3 text-[#CBD5E1]" />
+                    <div className="text-base font-bold text-[#0B1929] mb-1">Sin coincidencias en el directorio</div>
+                    <p className="text-xs sm:text-sm text-[#6B7A8D]">
+                      Intenta con otro nombre, marca, cédula o filtro.
+                    </p>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-0 md:gap-4 items-stretch">
+                  {superadminNutris.map(n => renderNutri(n))}
+
+                  {showAtletas && (
+                    <div
+                      key="__atletas__"
                       onClick={() => setSelectedNutri({ id: "__atletas__", nombre: "Atletas Independientes", nombre_marca: "Atletas Independientes", isAtletas: true })}
-                      className="bg-white rounded-none md:rounded-2xl border-0 md:border border-[#E2E8F0] overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all cursor-pointer group"
+                      className="bg-white rounded-none md:rounded-2xl border-0 border-b border-[#F0F4FA] md:border md:border-[#E2E8F0] overflow-hidden shadow-none md:shadow-xs hover:border-[var(--brand-primary)]/40 hover:shadow-sm transition-all cursor-pointer group"
                     >
-                      {/* Vista Móvil (Estructurada y con contador colapsado en fila 1) */}
-                      <div className="px-4 py-2.5 md:hidden flex items-center gap-3">
+                      {/* Vista Móvil */}
+                      <div className="px-4 py-3 md:hidden flex items-center gap-3">
                         <div className="w-12 h-12 rounded-xl border border-slate-100 shrink-0 flex items-center justify-center bg-[var(--brand-primary)]/10">
                           <Dumbbell className="text-[var(--brand-primary)]" size={20} />
                         </div>
 
-                        <div className="flex-1 min-w-0 flex flex-col gap-1">
-                          {/* Fila 1: Título y contador colapsado a la derecha */}
+                        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                           <div className="flex items-center justify-between gap-2">
                             <h3 className="font-semibold text-[#0B1929] text-[15px] leading-tight truncate group-hover:text-[var(--brand-primary)] transition-colors">
                               Atletas Independientes
                             </h3>
-                            <div 
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#F0F4FA] text-[#0B1929] text-[11px] font-bold border border-[#E2E8F0]/80 shrink-0"
+                            <div
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#F0F4FA] text-[#0B1929] text-[11px] font-bold font-mono flux-num border border-[#E2E8F0]/80 shrink-0"
                               title={`${atletasIndependientes.length} ${atletasIndependientes.length !== 1 ? 'atletas' : 'atleta'}`}
                             >
                               <Users size={11} className="text-[#6B7A8D]" />
@@ -1704,49 +1801,42 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
                             </div>
                           </div>
 
-                          {/* Fila 2: Banner y subtítulo */}
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#E8F1FB] text-[var(--brand-primary)] shrink-0 leading-none">
-                              AUTODIRIGIDOS
-                            </span>
-                            <span className="text-[11px] text-[#6B7A8D] leading-tight truncate">
-                              Sin nutriólogo asignado
-                            </span>
-                          </div>
+                          <p className="text-xs text-[#6B7A8D] truncate">
+                            Autodirigidos · Sin nutriólogo asignado
+                          </p>
                         </div>
                       </div>
 
                       {/* Vista Escritorio */}
-                      <div className="hidden md:flex p-4.5 items-center justify-between gap-4">
-                        <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="hidden md:flex p-4.5 items-center justify-between gap-3.5 h-full">
+                        <div className="flex items-center gap-3.5 min-w-0 flex-1">
                           <div className="w-12 h-12 rounded-xl border border-slate-100 shrink-0 flex items-center justify-center bg-[var(--brand-primary)]/10">
                             <Dumbbell className="text-[var(--brand-primary)]" size={20} />
                           </div>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2 mb-0.5">
-                              <h3 className="font-bold text-[#0B1929] text-base md:text-lg leading-tight group-hover:text-[var(--brand-primary)] transition-colors">
-                                Atletas Independientes
-                              </h3>
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#E8F1FB] text-[var(--brand-primary)] shrink-0">AUTODIRIGIDOS</span>
-                            </div>
-                            <p className="text-xs text-[#6B7A8D]">Usuarios que gestionan su propio plan · Sin nutriólogo asignado</p>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="font-bold text-[#0B1929] text-[15px] leading-snug mb-0.5 truncate group-hover:text-[var(--brand-primary)] transition-colors" style={{ fontFamily: "DM Sans" }}>
+                              Atletas Independientes
+                            </h3>
+                            <p className="text-xs text-[#6B7A8D] truncate">
+                              Autodirigidos · Usuarios que gestionan su propio plan
+                            </p>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F0F4FA] text-[#0B1929] text-xs font-bold border border-[#E2E8F0]/80">
-                            <Users size={14} className="text-[#6B7A8D]" />
-                            <span>{atletasIndependientes.length} Atleta{atletasIndependientes.length !== 1 ? 's' : ''}</span>
+                          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F8FAFC] text-[#0B1929] text-xs font-bold border border-[#E2E8F0] flux-num">
+                            <Users size={13} className="text-[#6B7A8D]" />
+                            <span>{atletasIndependientes.length} {atletasIndependientes.length !== 1 ? 'Atletas' : 'Atleta'}</span>
                           </div>
                         </div>
                       </div>
                     </div>
-                  );
-                })()}
+                  )}
 
-                {filteredNutris.filter(n => !n.isSuperadmin).map(n => renderNutri(n))}
-              </div>
-            )}
+                  {regularNutris.map(n => renderNutri(n))}
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
