@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { BrowserRouter, HashRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Capacitor } from "@capacitor/core";
-import { setAuthToken, restoreSession, restoreProfileId, setProfileId, saveRefreshToken, dbGetFresh, dbUpsert, captureAuthHashSynchronously, clearOfflineData, syncNativeCredentials, hydrateOfflineCache } from "./lib/supabase";
+import { setAuthToken, restoreSession, restoreProfileId, setProfileId, saveRefreshToken, dbGetFresh, dbUpsert, captureAuthHashSynchronously, clearOfflineData, syncNativeCredentials, hydrateOfflineCache, onSessionExpired } from "./lib/supabase";
 import { syncQueue } from "./lib/offlineQueue";
 import { initSyncManager, runSync } from "./lib/syncManager";
 import { BrandProvider } from "./components/BrandContext";
@@ -131,6 +131,18 @@ export default function App() {
     setAtletaData(null);
     setSession(null);
   }, []);
+
+  useEffect(() => {
+    onSessionExpired((reasonMsg) => {
+      let hasRole = false;
+      try { hasRole = Boolean(localStorage.getItem("flux_role")); } catch { /* ignore */ }
+      if (!sessionRef.current && !hasRole) return;
+      handleLogout(
+        reasonMsg || "Tu sesión expiró porque iniciaste sesión en otro dispositivo. Por favor ingresa nuevamente."
+      );
+    });
+    return () => onSessionExpired(null);
+  }, [handleLogout]);
 
   const validateSessionLiveness = useCallback(async (targetSession, force = false) => {
     const s = targetSession || sessionRef.current;

@@ -32,6 +32,7 @@ export const getPublicAppUrl = () => {
 let _authToken = (typeof window !== "undefined" && localStorage.getItem("flux_token")) || null;
 let _profileId = null;
 let _onSessionExpired = null; // callback para redirigir al login
+let _sessionExpireNotified = false;
 let _isRefreshing = false;
 let _refreshQueue = []; // promesas pendientes mientras se renueva el token
 
@@ -87,8 +88,12 @@ export const syncNativeCredentials = () => {
 
 export const setAuthToken = (t) => {
   _authToken = t;
-  if (t) localStorage.setItem("flux_token", t);
-  else localStorage.removeItem("flux_token");
+  if (t) {
+    _sessionExpireNotified = false;
+    localStorage.setItem("flux_token", t);
+  } else {
+    localStorage.removeItem("flux_token");
+  }
   syncNativeCredentials();
 };
 
@@ -201,6 +206,80 @@ export const refreshSession = async () => {
     t.done();
     return "OFFLINE";
   }
+};
+
+const refreshSessionLocked = async () => {
+  if (!_isRefreshing) {
+    _isRefreshing = true;
+    try {
+      const ok = await refreshSession();
+      _refreshQueue.forEach((resolve) => resolve(ok));
+      _refreshQueue = [];
+      return ok;
+    } finally {
+      _isRefreshing = false;
+    }
+  }
+  return new Promise((res) => _refreshQueue.push(res));
+};
+
+const hasStoredUserSession = () => {
+  try {
+    return typeof window !== "undefined" && Boolean(localStorage.getItem("flux_role"));
+  } catch {
+    return false;
+  }
+};
+
+export const notifySessionExpired = (
+  reason = "Tu sesión expiró porque iniciaste sesión en otro dispositivo o tu acceso fue renovado. Por favor inicia sesión nuevamente."
+) => {
+  _authToken = null;
+  try {
+    localStorage.removeItem("flux_token");
+    localStorage.removeItem("flux_refresh_token");
+  } catch { /* ignore */ }
+  if (!_sessionExpireNotified && typeof _onSessionExpired === "function") {
+    _sessionExpireNotified = true;
+    try {
+      _onSessionExpired(reason);
+    } catch { /* ignore */ }
+  }
+};
+
+export const ensureAuthenticatedToken = async () => {
+  const existing = getValidToken();
+  if (existing) return existing;
+
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    throw new Error("OFFLINE");
+  }
+
+  let hasRt = false;
+  try {
+    hasRt = typeof window !== "undefined" && Boolean(localStorage.getItem("flux_refresh_token"));
+  } catch { /* ignore */ }
+
+  if (!hasRt) {
+    if (hasStoredUserSession()) {
+      notifySessionExpired();
+      throw new Error("SESSION_EXPIRED");
+    }
+    return null;
+  }
+
+  const ok = await refreshSessionLocked();
+  if (ok === true) {
+    const refreshed = getValidToken();
+    if (refreshed) return refreshed;
+  }
+  if (ok === false) {
+    if (hasStoredUserSession()) {
+      notifySessionExpired();
+    }
+    throw new Error("SESSION_EXPIRED");
+  }
+  throw new Error("OFFLINE");
 };
 
 export const getAuthToken = () => _authToken;
@@ -724,6 +803,31 @@ const q = async (path, opts = {}, onBackgroundUpdate = null) => {
 
   const fetchNetwork = async () => {
     const { headers: extraHeaders, upsert, force, ...restOpts } = opts;
+
+    // Si hay una sesión de usuario activa pero el access_token se perdió o fue limpiado,
+    // intentar restaurarlo vía refresh_token antes de consultar con SUPA_KEY (evita respuestas RLS vacías como anon).
+    if (!getValidToken() && hasStoredUserSession()) {
+      try {
+        await ensureAuthenticatedToken();
+      } catch (sessionErr) {
+        if (sessionErr?.message === "SESSION_EXPIRED") {
+          throw sessionErr;
+        }
+        if (isGet) {
+          const cached = queryCache.get(path);
+          if (cached && !returnedCache) return cached.data;
+        } else if (isQueueable(method, table)) {
+          const fallbackPrefer = upsert ? "resolution=merge-duplicates,return=representation" : "return=representation";
+          await queueMutation(method, path, restOpts.body, extraHeaders?.Prefer || fallbackPrefer);
+          let echo = [];
+          try { const b = restOpts.body ? JSON.parse(restOpts.body) : []; echo = Array.isArray(b) ? b : [b]; } catch { /* ignore */ }
+          return method === "POST" ? echo : [];
+        }
+        if (returnedCache) return;
+        throw new Error("OFFLINE");
+      }
+    }
+
     const prefer = upsert ? "resolution=merge-duplicates,return=representation" : "return=representation";
     const headers = {
       apikey: SUPA_KEY,
@@ -759,25 +863,13 @@ const q = async (path, opts = {}, onBackgroundUpdate = null) => {
       throw new Error("OFFLINE");
     }
 
-    // Interceptar 401 — renovar token de forma segura sin destruir jamás la caché offline
+    // Interceptar 401 — renovar token de forma segura; si el refresh_token fue revocado online, cerrar sesión limpiamente en vez de degradar a anon
     if (r.status === 401 && _authToken) {
-      let ok;
-      if (!_isRefreshing) {
-        _isRefreshing = true;
-        ok = await refreshSession();
-        _isRefreshing = false;
-        _refreshQueue.forEach((resolve) => resolve(ok));
-        _refreshQueue = [];
-      } else {
-        ok = await new Promise((res) => _refreshQueue.push(res));
-      }
+      const ok = await refreshSessionLocked();
 
       if (ok === false) {
-        // Sesión permanente Local-First: si el refresh_token fue rotado en otro dispositivo o caducó,
-        // degradar a SUPA_KEY en lugar de cerrar la sesión automáticamente.
-        _authToken = null;
-        try { localStorage.removeItem("flux_token"); } catch { /* ignore */ }
-        return fetchNetwork();
+        notifySessionExpired();
+        throw new Error("SESSION_EXPIRED");
       }
 
       if (ok === "OFFLINE" || !ok) {
@@ -1051,7 +1143,7 @@ export const dbUpsert = async (p, b, opts = {}) => {
   }
   // Interceptar 401 en upsert — renovar token silenciosamente; si falla, encolar para no perder jamás el registro
   if (r.status === 401 && _authToken) {
-    const ok = await refreshSession();
+    const ok = await refreshSessionLocked();
     if (ok !== true) return queueIt();
     return dbUpsert(p, normalizedBody, opts);
   }
@@ -1103,7 +1195,7 @@ export const flushMutations = async () => {
             });
           r = await send();
           if (r.status === 401) {
-            const ok = await refreshSession();
+            const ok = await refreshSessionLocked();
             if (ok !== true) {
               t.done();
               break; // sin sesión renovada o sin red: conservar en cola para reintentar luego
@@ -1222,7 +1314,7 @@ export const storageUpload = async (bucket, path, file, opts = {}) => {
 
       if (isAuthIssue && hasRt && attempt === 1) {
         clearTimeout(timer);
-        const refreshed = await refreshSession();
+        const refreshed = await refreshSessionLocked();
         if (refreshed === true) {
           attempt--; // Retry with fresh token
           continue;
@@ -1348,7 +1440,7 @@ const fetchStorageWithAuthRetry = async (url, initBuilder) => {
   let r = await fetch(url, initBuilder(token));
   const hasRt = typeof window !== "undefined" && !!localStorage.getItem("flux_refresh_token");
   if (r.status === 401 && hasRt) {
-    const refreshed = await refreshSession();
+    const refreshed = await refreshSessionLocked();
     if (refreshed === true) {
       r = await fetch(url, initBuilder(getValidToken()));
     }
@@ -1477,21 +1569,6 @@ export const authSignUp = async (email, password, nombre) => {
   return d;
 };
 
-const refreshSessionLocked = async () => {
-  if (!_isRefreshing) {
-    _isRefreshing = true;
-    try {
-      const ok = await refreshSession();
-      _refreshQueue.forEach((resolve) => resolve(ok));
-      _refreshQueue = [];
-      return ok;
-    } finally {
-      _isRefreshing = false;
-    }
-  }
-  return new Promise((res) => _refreshQueue.push(res));
-};
-
 export const invokeEdgeFunction = async (functionName, body = {}, opts = {}) => {
   const { requireAuth = false, timeoutMs = 25000, _retried = false } = opts;
 
@@ -1507,6 +1584,7 @@ export const invokeEdgeFunction = async (functionName, body = {}, opts = {}) => 
     } else if (ok === "OFFLINE") {
       throw new Error("No se pudo validar tu sesión por falta de conexión. Intenta de nuevo con internet.");
     } else {
+      if (hasStoredUserSession()) notifySessionExpired();
       throw new Error("Tu sesión expiró. Vuelve a iniciar sesión para continuar.");
     }
   }
@@ -1547,6 +1625,7 @@ export const invokeEdgeFunction = async (functionName, body = {}, opts = {}) => 
     if (ok === "OFFLINE") {
       throw new Error("No se pudo validar tu sesión por falta de conexión. Intenta de nuevo con internet.");
     }
+    if (hasStoredUserSession()) notifySessionExpired();
     throw new Error("Tu sesión expiró (pudo haberse abierto en otro dispositivo). Vuelve a iniciar sesión para continuar.");
   }
 

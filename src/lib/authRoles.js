@@ -1,4 +1,4 @@
-import { dbGet, dbGetFresh, dbPeek, dbPatch, dbPost, dbDel, storageListFolder, storageRemoveMany, extractStorageBucketAndPath, getValidToken } from "./supabase";
+import { dbGet, dbGetFresh, dbPeek, dbPatch, dbPost, dbDel, storageListFolder, storageRemoveMany, extractStorageBucketAndPath, getValidToken, ensureAuthenticatedToken } from "./supabase";
 import { deleteClinicalRecord } from "./clinicalRecord";
 
 const _linkedClientIds = new Set();
@@ -65,6 +65,13 @@ export function canSwitchRoles(multiRoles, currentRole = null, currentData = nul
 export async function refreshUserRoles(authUserId, userEmail) {
   const cleanEmail = (userEmail || "").trim().toLowerCase();
   if (!cleanEmail && !authUserId) return [];
+
+  // Jamás recalcular ni sobrescribir roles sin un JWT de usuario válido:
+  // en modo anónimo `profiles` responde 200 pero `clientes` responde [] por RLS, mutilando multiRoles.
+  const validToken = await ensureAuthenticatedToken();
+  if (!validToken) {
+    throw new Error("SESSION_EXPIRED");
+  }
 
   let availableRoles = [];
   let hadNetworkOrQueryError = false;
