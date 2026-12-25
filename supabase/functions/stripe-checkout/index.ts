@@ -4,11 +4,7 @@
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+import { getCorsHeaders, getPublicAppUrl } from "../_shared/cors.ts";
 
 function toFormUrlEncoded(params: Record<string, string | number | boolean | undefined | null>): string {
   const searchParams = new URLSearchParams();
@@ -106,6 +102,7 @@ function inferTierFromPaidAmount(
 }
 
 serve(async (req: Request) => {
+  const corsHeaders = getCorsHeaders(req);
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -130,7 +127,7 @@ serve(async (req: Request) => {
     const userType = body?.userType || "nutriologo"; // "nutriologo" | "civil"
     const userId = body?.userId || "";
     const email = (body?.email || "").trim().toLowerCase();
-    const returnUrl = body?.returnUrl || "https://flux-sport.com";
+    const returnUrl = body?.returnUrl || getPublicAppUrl();
     const requestedTier = body?.tier !== undefined && body?.tier !== null ? Number(body.tier) : null;
     const requestedPeriod = body?.billingPeriod === "annual" ? "annual" : "monthly";
 

@@ -316,7 +316,7 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
           profile: existingProfiles[0],
           cliente: existingClientes[0],
           email: cleanEmail,
-          typedData: { ...formNutri, email: cleanEmail, nombre: cleanNombre }
+          typedData: { ...formNutri, email: cleanEmail, nombre: cleanNombre, apellidos: cleanApellidos || null }
         });
         setConflictType("nutri");
         setShowInviteNutri(false);
@@ -328,22 +328,29 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
       const finalCedula = targetRole === "nutriologo" ? (formNutri.cedula?.trim() || null) : null;
       const authUser = await authInvite(cleanEmail, { 
         role: targetRole, 
-        nombre: cleanNombre, 
-        nombre_marca: formNutri.nombre_marca,
-        cedula: finalCedula
-      });
-      await updateProfile(authUser.id, {
-        role: targetRole,
         nombre: cleanNombre,
         apellidos: cleanApellidos || null,
-        telefono: formNutri.telefono,
-        nombre_marca: formNutri.nombre_marca,
-        logo_url: formNutri.logo_url,
-        color_primario: formNutri.color_primario,
+        telefono: formNutri.telefono || null,
+        nombre_marca: formNutri.nombre_marca || null,
+        logo_url: formNutri.logo_url || null,
+        color_primario: formNutri.color_primario || "#1A6FD4",
         cedula: finalCedula,
-        creado_por_nombre: myName,
-        activo: true
+        creado_por_nombre: myName || null,
       });
+      if (authUser?.id) {
+        await updateProfile(authUser.id, {
+          role: targetRole,
+          nombre: cleanNombre,
+          apellidos: cleanApellidos || null,
+          telefono: formNutri.telefono,
+          nombre_marca: formNutri.nombre_marca,
+          logo_url: formNutri.logo_url,
+          color_primario: formNutri.color_primario,
+          cedula: finalCedula,
+          creado_por_nombre: myName,
+          activo: true
+        }).catch(() => {});
+      }
       setShowInviteNutri(false);
       setFormNutri({ nombres: "", apellidos: "", email: "", telefono: "", nombre_marca: "", logo_url: "", color_primario: "#1A6FD4", role: "nutriologo", cedula: "" });
       loadNutriologos();
@@ -745,19 +752,22 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
       const targetId = p?.id || c?.auth_id;
 
       const finalNombre = useNewData ? conflictUser.typedData.nombre : (p?.nombre || c?.nombre || conflictUser.typedData.nombre);
+      const finalApellidos = useNewData ? (conflictUser.typedData.apellidos || null) : (p?.apellidos || c?.apellidos || conflictUser.typedData.apellidos || null);
       const finalTelefono = useNewData ? conflictUser.typedData.telefono : (p?.telefono || c?.telefono || conflictUser.typedData.telefono);
 
       if (conflictType === "nutri") {
         const targetRole = conflictUser.typedData?.role || "nutriologo";
+        const finalCedula = targetRole === "nutriologo" ? (conflictUser.typedData.cedula || p?.cedula || null) : null;
         if (p) {
           await dbPatch(`profiles?id=eq.${p.id}`, {
             role: targetRole,
             nombre: finalNombre,
+            apellidos: finalApellidos,
             telefono: finalTelefono,
             nombre_marca: useNewData ? conflictUser.typedData.nombre_marca : p.nombre_marca,
             logo_url: useNewData ? conflictUser.typedData.logo_url : p.logo_url,
             color_primario: useNewData ? conflictUser.typedData.color_primario : p.color_primario,
-            cedula: targetRole === "nutriologo" ? (conflictUser.typedData.cedula || p.cedula || null) : null,
+            cedula: finalCedula,
             creado_por_nombre: myName,
             activo: true
           });
@@ -767,22 +777,44 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
             email: conflictUser.email,
             role: targetRole,
             nombre: finalNombre,
+            apellidos: finalApellidos,
             telefono: finalTelefono,
             nombre_marca: conflictUser.typedData.nombre_marca || finalNombre,
             logo_url: conflictUser.typedData.logo_url || "",
             color_primario: conflictUser.typedData.color_primario || "#1A6FD4",
-            cedula: targetRole === "nutriologo" ? (conflictUser.typedData.cedula || null) : null,
+            cedula: finalCedula,
             creado_por_nombre: myName,
             activo: true
           });
+        } else {
+          const authUser = await authInvite(conflictUser.email, {
+            role: targetRole,
+            nombre: finalNombre,
+            apellidos: finalApellidos,
+            telefono: finalTelefono || null,
+            nombre_marca: conflictUser.typedData.nombre_marca || finalNombre,
+            logo_url: conflictUser.typedData.logo_url || null,
+            color_primario: conflictUser.typedData.color_primario || "#1A6FD4",
+            cedula: finalCedula,
+            creado_por_nombre: myName || null,
+          });
+          if (c && authUser?.id) {
+            await dbPatch(`clientes?id=eq.${c.id}`, {
+              auth_id: authUser.id,
+              ...(useNewData ? { nombre: finalNombre, apellidos: finalApellidos, telefono: finalTelefono } : {}),
+            }).catch(() => {});
+          }
         }
-        if (useNewData && c) await dbPatch(`clientes?id=eq.${c.id}`, { nombre: finalNombre, telefono: finalTelefono });
+        if (useNewData && c && (p || targetId)) {
+          await dbPatch(`clientes?id=eq.${c.id}`, { nombre: finalNombre, apellidos: finalApellidos, telefono: finalTelefono });
+        }
         loadNutriologos();
       } else {
         const existingCheck = await dbGet(`clientes?email=ilike.${encodeURIComponent(conflictUser.email)}&nutriologo_id=eq.${resolvedOwnerId}`);
         if (existingCheck.length === 0) {
           await dbPost("clientes", {
             nombre: finalNombre,
+            apellidos: finalApellidos,
             objetivo: conflictUser.typedData.objetivo || "Mejorar salud",
             email: conflictUser.email,
             telefono: finalTelefono,
@@ -791,15 +823,15 @@ export function DirectorioSuperadmin({ myId, clientes, loadClientes, setMsg, set
             activo: true
           });
         }
-        if (useNewData && p) await dbPatch(`profiles?id=eq.${p.id}`, { nombre: finalNombre, telefono: finalTelefono });
+        if (useNewData && p) await dbPatch(`profiles?id=eq.${p.id}`, { nombre: finalNombre, apellidos: finalApellidos, telefono: finalTelefono });
         loadClientes();
       }
 
       setMsg(`✅ Permisos otorgados exitosamente.`);
       setConflictUser(null);
       setConflictType(null);
-      setFormNutri({ nombre: "", email: "", telefono: "", nombre_marca: "", logo_url: "", color_primario: "#1A6FD4", role: "nutriologo" });
-      setFormClient({ nombre: "", email: "", objetivo: "", telefono: "" });
+      setFormNutri({ nombres: "", apellidos: "", email: "", telefono: "", nombre_marca: "", logo_url: "", color_primario: "#1A6FD4", role: "nutriologo", cedula: "" });
+      setFormClient({ nombres: "", apellidos: "", email: "", objetivo: "", telefono: "" });
     } catch (e) {
       setMsg("❌ Error al resolver: " + e.message);
     }

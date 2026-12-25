@@ -102,7 +102,7 @@ export default function Aprobaciones({ setMsg, approverName = "" }) {
                   mapa_url: sol.mapa_url || "",
                   activo: true,
                   ...(approverName ? { creado_por_nombre: approverName } : {})
-                });
+                }).catch(() => {});
               }
             } catch (inviteErr) {
               if (inviteErr.message?.includes("already been registered") || inviteErr.message?.includes("already exists")) {

@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import {
   loadAllCache,
   persistCacheKey,
@@ -13,6 +14,19 @@ import {
 
 const SUPA_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPA_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const DEFAULT_PUBLIC_APP_URL = (import.meta.env.VITE_PUBLIC_APP_URL || "https://flux-sport.com").replace(/\/+$/, "");
+
+export const getPublicAppUrl = () => {
+  if (typeof window !== "undefined") {
+    const isNative = Capacitor.isNativePlatform();
+    const host = window.location.hostname;
+    const isLocalHost = host === "localhost" || host === "127.0.0.1";
+    if (!isNative && (!isLocalHost || import.meta.env.DEV)) {
+      return window.location.origin.replace(/\/+$/, "");
+    }
+  }
+  return DEFAULT_PUBLIC_APP_URL;
+};
 
 // Token de autenticación — se activa al hacer login o se restaura desde localStorage
 let _authToken = (typeof window !== "undefined" && localStorage.getItem("flux_token")) || null;
@@ -1446,11 +1460,7 @@ export const authSignIn = async (email, password) => {
 };
 
 export const authSignUp = async (email, password, nombre) => {
-  const redirectUrl =
-    typeof window !== "undefined" &&
-    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
-      ? `${window.location.origin}/login`
-      : "https://flux-sport.com/login";
+  const redirectUrl = `${getPublicAppUrl()}/login`;
 
   const r = await fetch(`${SUPA_URL}/auth/v1/signup?redirect_to=${encodeURIComponent(redirectUrl)}`, {
     method: "POST",
@@ -1467,41 +1477,90 @@ export const authSignUp = async (email, password, nombre) => {
   return d;
 };
 
-export const authInvite = async (email, extraData = {}) => {
-  const r = await fetch(`${SUPA_URL}/functions/v1/invite-user`, {
-    method: "POST",
-    headers: { apikey: SUPA_KEY, Authorization: `Bearer ${_authToken || SUPA_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ email, ...extraData }),
-  });
-  const d = await r.json();
-  if (!r.ok) throw new Error(d.error || "Error al invitar usuario");
-  return d;
+const refreshSessionLocked = async () => {
+  if (!_isRefreshing) {
+    _isRefreshing = true;
+    try {
+      const ok = await refreshSession();
+      _refreshQueue.forEach((resolve) => resolve(ok));
+      _refreshQueue = [];
+      return ok;
+    } finally {
+      _isRefreshing = false;
+    }
+  }
+  return new Promise((res) => _refreshQueue.push(res));
 };
 
-export const invokeEdgeFunction = async (functionName, body = {}) => {
-  const token = getValidToken() || SUPA_KEY;
-  const r = await fetch(`${SUPA_URL}/functions/v1/${functionName}`, {
-    method: "POST",
-    headers: {
-      apikey: SUPA_KEY,
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
+export const invokeEdgeFunction = async (functionName, body = {}, opts = {}) => {
+  const { requireAuth = false, timeoutMs = 25000, _retried = false } = opts;
+
+  if (isOfflineNow()) {
+    throw new Error("Sin conexión a internet. Verifica tu señal e intenta de nuevo.");
+  }
+
+  let token = getValidToken();
+  if (requireAuth && !token) {
+    const ok = await refreshSessionLocked();
+    if (ok === true) {
+      token = getValidToken();
+    } else if (ok === "OFFLINE") {
+      throw new Error("No se pudo validar tu sesión por falta de conexión. Intenta de nuevo con internet.");
+    } else {
+      throw new Error("Tu sesión expiró. Vuelve a iniciar sesión para continuar.");
+    }
+  }
+
+  const t = withTimeout(timeoutMs);
+  let r;
+  try {
+    r = await fetch(`${SUPA_URL}/functions/v1/${functionName}`, {
+      method: "POST",
+      headers: {
+        apikey: SUPA_KEY,
+        Authorization: `Bearer ${token || SUPA_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: t.signal,
+    });
+    t.done();
+  } catch (err) {
+    t.done();
+    if (err?.name === "AbortError") {
+      throw new Error("La solicitud tardó demasiado. Verifica tu conexión e intenta de nuevo.");
+    }
+    throw new Error("No se pudo conectar con el servidor. Verifica tu conexión a internet e intenta de nuevo.");
+  }
+
   const data = await r.json().catch(() => ({}));
+  const rawErrMsg = String(data.message || data.error || "");
+  const isTokenExpired =
+    r.status === 401 ||
+    (r.status === 500 && /token inv[aá]lido|expirado|invalid jwt/i.test(rawErrMsg));
+
+  if (isTokenExpired && !_retried) {
+    const ok = await refreshSessionLocked();
+    if (ok === true) {
+      return invokeEdgeFunction(functionName, body, { ...opts, _retried: true });
+    }
+    if (ok === "OFFLINE") {
+      throw new Error("No se pudo validar tu sesión por falta de conexión. Intenta de nuevo con internet.");
+    }
+    throw new Error("Tu sesión expiró (pudo haberse abierto en otro dispositivo). Vuelve a iniciar sesión para continuar.");
+  }
+
   if (!r.ok) {
-    throw new Error(data.message || data.error || `Error en función ${functionName} (${r.status})`);
+    throw new Error(rawErrMsg || `Error en función ${functionName} (${r.status})`);
   }
   return data;
 };
 
+export const authInvite = (email, extraData = {}) =>
+  invokeEdgeFunction("invite-user", { email, ...extraData }, { requireAuth: true });
+
 export const authResetPassword = async (email) => {
-  const redirectUrl =
-    typeof window !== "undefined" &&
-    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
-      ? `${window.location.origin}/login`
-      : "https://flux-sport.com/login";
+  const redirectUrl = `${getPublicAppUrl()}/login`;
 
   const r = await fetch(`${SUPA_URL}/auth/v1/recover`, {
     method: "POST",

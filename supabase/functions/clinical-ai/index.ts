@@ -1,24 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-
-const ALLOWED_ORIGINS = [
-  "https://flux-sport.com",
-  "https://www.flux-sport.com",
-  "https://flux-app-xi.vercel.app",
-  "capacitor://localhost",
-  "http://localhost",
-  "http://localhost:5173",
-  "http://localhost:3000",
-];
-
-const getCorsHeaders = (req: Request) => {
-  const origin = req.headers.get("origin") || "";
-  const isAllowed = ALLOWED_ORIGINS.includes(origin) || origin.startsWith("http://localhost");
-  return {
-    "Access-Control-Allow-Origin": isAllowed ? origin : "*",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  };
-};
+import { getCorsHeaders } from "../_shared/cors.ts";
 
 function parseTags(rawText: string | null | undefined): string[] {
   if (!rawText || typeof rawText !== "string") return [];
