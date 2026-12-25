@@ -35,6 +35,7 @@ import {
   getGoalPresetInfo,
   getActivityFactorInfo
 } from "../../lib/bodyComposition";
+import { peekClinicalRecord } from "../../lib/clinicalRecord";
 import { GRUPOS, normalizeMuscleGroup } from "../../lib/constants";
 import { normalizeSeriesDetalle } from "../../utils/routineHelpers";
 import { generateProgresoPDF } from "../../utils/pdf";
@@ -87,6 +88,61 @@ const RANKS = [
 
 const MODEL_BODY_COLOR = "#94A3B8";
 const MODEL_HIGHLIGHT_COLORS = RANKS.slice(1).map(r => r.color);
+
+const MUSCLE_SVG_TO_GROUP = {
+  chest: "pecho",
+  abs: "abdomen",
+  obliques: "oblicuos",
+  "front-deltoids": "deltoide_anterior",
+  "back-deltoids": "deltoide_posterior",
+  trapezius: "trapecio",
+  "upper-back": "dorsal",
+  "lower-back": "lumbar",
+  biceps: "biceps",
+  triceps: "triceps",
+  forearm: "antebrazo",
+  gluteal: "gluteo",
+  quadriceps: "cuadriceps",
+  hamstring: "isquiotibial",
+  calves: "pantorrilla",
+  adductor: "aductor",
+  abductors: "abductor",
+  "left-soleus": "soleo",
+  "right-soleus": "soleo",
+  neck: "cuello",
+};
+
+const parseLocalDayMs = (input) => {
+  if (!input) return null;
+  if (input instanceof Date) {
+    if (Number.isNaN(input.getTime())) return null;
+    return new Date(input.getFullYear(), input.getMonth(), input.getDate(), 12, 0, 0).getTime();
+  }
+  const raw = String(input).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+    const [y, m, d] = raw.slice(0, 10).split("-").map(Number);
+    if (y && m && d) return new Date(y, m - 1, d, 12, 0, 0).getTime();
+  }
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), 12, 0, 0).getTime();
+};
+
+// Índice entero de semana calendario (lunes a domingo) continuo en el tiempo
+const getCalendarWeekIndex = (input) => {
+  const dayMs = parseLocalDayMs(input);
+  if (dayMs == null) return null;
+  const d = new Date(dayMs);
+  const mondayOffset = (d.getDay() + 6) % 7; // lunes = 0 ... domingo = 6
+  const mondayUtc = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() - mondayOffset);
+  return Math.floor(mondayUtc / (7 * 86400000));
+};
+
+const isFemaleGender = (raw) => {
+  if (!raw) return false;
+  const s = String(raw).trim().toLowerCase();
+  return s === "f" || s.startsWith("fem") || s.startsWith("muj");
+};
 
 const getRank = (xp) => {
   return [...RANKS].reverse().find(r => xp >= r.min) || RANKS[0];
@@ -164,7 +220,8 @@ export default function Progreso({
   const pendingRefreshRef = useRef(false);
   const brand = useBrand();
   const isEstandar = cliente && !cliente.nutriologo_id && cliente.plan_tipo !== 'premium' && cliente.objetivo !== 'Mi entrenamiento personal';
-  const currentBodyType = cliente?.genero === 'Femenino' ? 'female' : 'male';
+  const rawGender = cliente?.genero || (cliente?.id ? peekClinicalRecord(cliente.id)?.anamnesis?.genero : "");
+  const currentBodyType = isFemaleGender(rawGender) ? 'female' : 'male';
 
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [paywallFeature, setPaywallFeature] = useState("metricas");
@@ -199,6 +256,7 @@ export default function Progreso({
   const [kpiCompareMode, setKpiCompareMode] = useState('prev'); // 'prev' | 'initial'
   const [expandedPlans, setExpandedPlans] = useState({});
   const [showXpHelp, setShowXpHelp] = useState(false);
+  const [selectedMuscle, setSelectedMuscle] = useState(null);
   const [galleryPage, setGalleryPage] = useState(1);
   const [personalPhotos, setPersonalPhotos] = useState(() => readLocalPersonalPhotos(cliente?.id));
   const [loadingPersonalPhotos, setLoadingPersonalPhotos] = useState(
@@ -707,14 +765,22 @@ export default function Progreso({
       const [allCiclos, rutinas, progs] = await Promise.all([
         dbGet(`ciclos?cliente_id=eq.${cliente.id}&order=created_at.desc`).catch(() => []),
         dbGet(`rutinas?cliente_id=eq.${cliente.id}&select=id,ciclo_id,ejercicios(*)`).catch(() => []),
-        dbGet(`progreso?cliente_id=eq.${cliente.id}&limit=3000`).catch(() => [])
+        dbGet(`progreso?cliente_id=eq.${cliente.id}&order=updated_at.asc&limit=5000`).catch(() => [])
       ]);
 
       const validCiclos = Array.isArray(allCiclos) ? allCiclos : [];
       setCiclos(validCiclos);
       const ciclosActivos = validCiclos.filter(c => c.activo);
 
+      const cycleStartMap = {};
+      validCiclos.forEach((c) => {
+        if (!c?.id) return;
+        const startMs = parseLocalDayMs(c.fecha_inicio || c.created_at);
+        if (startMs != null) cycleStartMap[String(c.id)] = startMs;
+      });
+
       const ejMap = {};
+      const ejCycleStartMap = {};
       const warmupMap = {};
       const registerWarmups = (ejKey, detalleRaw) => {
         const det = normalizeSeriesDetalle(detalleRaw);
@@ -726,9 +792,13 @@ export default function Progreso({
       };
       const pendingEjIds = [];
       (rutinas || []).forEach(r => {
+        const rCycleStart = r?.ciclo_id ? cycleStartMap[String(r.ciclo_id)] : null;
         (r.ejercicios || []).forEach(e => {
           if (e.id && e.grupo_muscular) {
             ejMap[e.id] = e.grupo_muscular;
+          }
+          if (e.id && rCycleStart != null) {
+            ejCycleStartMap[String(e.id)] = rCycleStart;
           }
           if (e.id) registerWarmups(String(e.id), e.series_detalle);
           if (e.id && Array.isArray(e.alternativas)) {
@@ -790,15 +860,28 @@ export default function Progreso({
       }
 
       const byEj = {};
+      const cicloFallback = validCiclos.find(c => c.activo) || validCiclos[0];
+      const fallbackStartMs = parseLocalDayMs(cicloFallback?.fecha_inicio || cicloFallback?.created_at);
+
       (progs || []).forEach(p => {
         if (!p.ejercicio_id || p.semana == null) return;
         const varId = p.variante_id || "original";
         const ejVarKey = varId === "original" ? String(p.ejercicio_id) : `${p.ejercicio_id}__${varId}`;
+        const baseStartMs = ejCycleStartMap[String(p.ejercicio_id)] ?? fallbackStartMs;
+        let absWeek = null;
+        if (baseStartMs != null && Number.isFinite(Number(p.semana))) {
+          absWeek = getCalendarWeekIndex(new Date(baseStartMs + Number(p.semana) * 7 * 86400000));
+        }
+        if (absWeek == null) {
+          absWeek = getCalendarWeekIndex(p.updated_at || p.created_at);
+        }
+        if (absWeek == null) return;
+
         if (!byEj[ejVarKey]) byEj[ejVarKey] = {};
-        if (!byEj[ejVarKey][p.semana]) byEj[ejVarKey][p.semana] = {};
+        if (!byEj[ejVarKey][absWeek]) byEj[ejVarKey][absWeek] = {};
         const serieKey = p.serie != null ? p.serie : 0;
-        if (!byEj[ejVarKey][p.semana][serieKey]) byEj[ejVarKey][p.semana][serieKey] = {};
-        byEj[ejVarKey][p.semana][serieKey][p.tipo] = p.valor;
+        if (!byEj[ejVarKey][absWeek][serieKey]) byEj[ejVarKey][absWeek][serieKey] = {};
+        byEj[ejVarKey][absWeek][serieKey][p.tipo] = p.valor;
       });
 
       const muscleXP = {};
@@ -811,14 +894,11 @@ export default function Progreso({
       const sortedWeeks = Array.from(allWeeks).sort((a,b)=>a-b);
 
       if (sortedWeeks.length > 0) {
-        // Calcular la semana actual del ciclo en tiempo real
-        const cicloActivo = validCiclos.find(c => c.activo) || validCiclos[0];
-        const startStr = cicloActivo?.fecha_inicio || cicloActivo?.created_at || null;
-        const { currentCycleWeek } = getCurrentCycleWeekInfo(startStr);
-        const currentWeekIdx = Math.max(0, (currentCycleWeek || 1) - 1);
-
+        // Línea de tiempo universal continua por semana calendario real hasta hoy
+        const currentAbsWeek = getCalendarWeekIndex(new Date());
         const minWeek = sortedWeeks[0];
-        const maxWeek = Math.max(sortedWeeks[sortedWeeks.length - 1], currentWeekIdx);
+        const maxWeek = Math.max(sortedWeeks[sortedWeeks.length - 1], currentAbsWeek ?? sortedWeeks[sortedWeeks.length - 1]);
+        const currentWeekIdx = currentAbsWeek ?? maxWeek;
 
         const muscleStarted = {};
         EXACT_GROUPS.forEach(g => { muscleStarted[g] = false; });
@@ -1862,7 +1942,7 @@ export default function Progreso({
 
               {/* Explicación colapsable de XP */}
               {showXpHelp && (
-                <div className="mb-6 bg-blue-50/70 border border-blue-100 rounded-2xl p-4 flex gap-3 text-left relative z-10 animate-in fade-in">
+                <div className="mb-6 bg-[var(--brand-primary-light)]/50 border border-[var(--brand-primary)]/20 rounded-2xl p-4 flex gap-3 text-left relative z-10 animate-in fade-in">
                   <div className="hidden sm:block text-[var(--brand-primary)] shrink-0 mt-0.5">
                     <TrendingUp size={18} />
                   </div>
@@ -1886,82 +1966,130 @@ export default function Progreso({
                 </div>
               )}
 
-              <div className="flex flex-col lg:flex-row items-center lg:items-start justify-between gap-6 lg:gap-10 relative z-10">
-                <div className="flex flex-row justify-center drop-shadow-[0_0_15px_rgba(59,130,246,0.22)] w-full lg:w-[340px] shrink-0">
-                  <div className="flex justify-center gap-2 md:gap-4 w-full max-w-[340px] mx-auto">
-                    <div className="w-1/2 flex justify-center">
-                      <Model
-                        bodyType={currentBodyType}
-                        data={getBodyData(groupAvg)}
-                        bodyColor={MODEL_BODY_COLOR}
-                        highlightedColors={MODEL_HIGHLIGHT_COLORS}
-                        style={{ width: '100%', maxWidth: '10.5rem', padding: '0.25rem' }}
-                        type="anterior"
-                      />
+              {(() => {
+                const bodyData = getBodyData(groupAvg);
+                const handleMuscleClick = ({ muscle }) => {
+                  const mappedGroup = MUSCLE_SVG_TO_GROUP[muscle];
+                  if (!mappedGroup) return;
+                  setSelectedMuscle((prev) => (prev === mappedGroup ? null : mappedGroup));
+                };
+                const selectedXp = selectedMuscle ? (groupAvg[selectedMuscle] || 0) : 0;
+                const selectedRank = selectedMuscle ? getRank(selectedXp) : null;
+                const selectedLabel = selectedMuscle ? (GROUP_LABELS[selectedMuscle] || selectedMuscle.replace(/_/g, " ")) : "";
+
+                return (
+                  <div className="flex flex-col lg:flex-row items-center lg:items-start justify-between gap-6 lg:gap-10 relative z-10">
+                    <div className="flex flex-col items-center w-full lg:w-[370px] shrink-0">
+                      <div
+                        className="flex justify-center gap-2 sm:gap-4 w-full max-w-[360px] mx-auto pb-3"
+                        style={{ filter: "drop-shadow(0 0 14px color-mix(in srgb, var(--brand-primary) 22%, transparent))" }}
+                      >
+                        <div className="w-1/2 flex justify-center">
+                          <Model
+                            bodyType={currentBodyType}
+                            data={bodyData}
+                            bodyColor={MODEL_BODY_COLOR}
+                            highlightedColors={MODEL_HIGHLIGHT_COLORS}
+                            onClick={handleMuscleClick}
+                            svgStyle={{ overflow: "visible" }}
+                            style={{ width: '100%', maxWidth: '11rem', padding: '0.25rem' }}
+                            type="anterior"
+                          />
+                        </div>
+                        <div className="w-1/2 flex justify-center">
+                          <Model
+                            bodyType={currentBodyType}
+                            data={bodyData}
+                            bodyColor={MODEL_BODY_COLOR}
+                            highlightedColors={MODEL_HIGHLIGHT_COLORS}
+                            onClick={handleMuscleClick}
+                            svgStyle={{ overflow: "visible" }}
+                            style={{ width: '100%', maxWidth: '11rem', padding: '0.25rem' }}
+                            type="posterior"
+                          />
+                        </div>
+                      </div>
+
+                      {selectedMuscle && selectedRank && (
+                        <div className="mt-2 inline-flex items-center gap-2 bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-1.5 rounded-xl text-xs animate-in fade-in">
+                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: selectedRank.color }} />
+                          <span className="font-bold text-[#0B1929] capitalize">{selectedLabel}</span>
+                          <span className="text-[#9BA5B0]">·</span>
+                          <span className="font-bold" style={{ color: selectedRank.color }}>{selectedRank.name}</span>
+                          <span className="font-mono flux-num text-[#6B7A8D]">{selectedXp} XP</span>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedMuscle(null)}
+                            className="text-[#9BA5B0] hover:text-[#0B1929] ml-0.5 cursor-pointer"
+                            aria-label="Cerrar selección"
+                          >
+                            <X size={13} />
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    <div className="w-1/2 flex justify-center">
-                      <Model
-                        bodyType={currentBodyType}
-                        data={getBodyData(groupAvg)}
-                        bodyColor={MODEL_BODY_COLOR}
-                        highlightedColors={MODEL_HIGHLIGHT_COLORS}
-                        style={{ width: '100%', maxWidth: '10.5rem', padding: '0.25rem' }}
-                        type="posterior"
-                      />
+
+                    <div className="md:bg-[#F8FAFC] md:border md:border-[#E2E8F0] md:rounded-2xl p-0 md:p-5 w-full flex-1">
+                      <div className="flex items-center justify-between mb-3">
+                        <p className="text-[11px] font-bold text-[#6B7A8D] tracking-widest uppercase">RANGOS POR GRUPO</p>
+                        <span className="hidden sm:inline text-[10px] font-semibold text-[#9BA5B0]">Toca un músculo para inspeccionar</span>
+                      </div>
+                      {Object.keys(groupAvg).length > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {Object.entries(groupAvg).sort((a, b) => b[1] - a[1]).map(([g, xp]) => {
+                            const rank = getRank(xp);
+                            const nextRank = getNextRank(xp);
+                            const pctToNext = nextRank
+                              ? Math.min(100, Math.max(0, Math.round(((xp - rank.min) / (nextRank.min - rank.min)) * 100)))
+                              : 100;
+                            const remaining = nextRank ? Math.max(0, nextRank.min - xp) : 0;
+                            const label = GROUP_LABELS[g] || g.replace(/_/g, " ");
+                            const isSelected = selectedMuscle === g;
+                            return (
+                              <div
+                                key={g}
+                                onClick={() => setSelectedMuscle((prev) => (prev === g ? null : g))}
+                                className={`bg-[#F8FAFC] md:bg-white rounded-xl px-3.5 py-2.5 shadow-none md:shadow-[0_1px_2px_rgba(11,25,41,0.02)] space-y-2 transition-all cursor-pointer border ${
+                                  isSelected
+                                    ? "border-[var(--brand-primary)] ring-2 ring-[var(--brand-primary)]/20"
+                                    : "border-[#E2E8F0]/70 md:border-[#E2E8F0] hover:border-[var(--brand-primary)]/40"
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: rank.color }} />
+                                    <span className="text-xs md:text-sm font-semibold text-[#0B1929] truncate capitalize">{label}</span>
+                                  </div>
+                                  <div className="text-right shrink-0">
+                                    <span className="text-xs font-bold whitespace-nowrap" style={{ color: rank.color }}>{rank.name}</span>
+                                    <span className="text-[10px] font-mono flux-num text-[#6B7A8D] ml-1.5">{xp} XP</span>
+                                  </div>
+                                </div>
+
+                                {/* Barra de progreso al siguiente rango */}
+                                <div>
+                                  <div className="h-1.5 w-full rounded-full bg-[#E2E8F0] overflow-hidden">
+                                    <div
+                                      className="h-full rounded-full transition-all duration-500"
+                                      style={{ width: `${pctToNext}%`, background: rank.color }}
+                                    />
+                                  </div>
+                                  <div className="flex items-center justify-between text-[10px] text-[#94A3B8] mt-1">
+                                    <span>{nextRank ? `Faltan ${remaining} XP` : "Rango máximo"}</span>
+                                    {nextRank && <span className="font-semibold text-[#6B7A8D]">{nextRank.name}</span>}
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-[#6B7A8D] text-center py-6">Aún no hay suficiente historial de entrenamiento para calcular avances.</p>
+                      )}
                     </div>
                   </div>
-                </div>
-
-                <div className="md:bg-[#F8FAFC] md:border md:border-[#E2E8F0] md:rounded-2xl p-0 md:p-5 w-full flex-1">
-                  <div className="flex items-center justify-between mb-3">
-                    <p className="text-[11px] font-bold text-[#6B7A8D] tracking-widest uppercase">RANGOS POR GRUPO</p>
-                    <span className="hidden sm:inline text-[10px] font-semibold text-[#9BA5B0]">Según tu rutina activa</span>
-                  </div>
-                  {Object.keys(groupAvg).length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {Object.entries(groupAvg).sort((a, b) => b[1] - a[1]).map(([g, xp]) => {
-                        const rank = getRank(xp);
-                        const nextRank = getNextRank(xp);
-                        const pctToNext = nextRank
-                          ? Math.min(100, Math.max(0, Math.round(((xp - rank.min) / (nextRank.min - rank.min)) * 100)))
-                          : 100;
-                        const remaining = nextRank ? Math.max(0, nextRank.min - xp) : 0;
-                        const label = GROUP_LABELS[g] || g.replace(/_/g, " ");
-                        return (
-                          <div key={g} className="bg-[#F8FAFC] md:bg-white border border-[#E2E8F0]/70 md:border-[#E2E8F0] rounded-xl px-3.5 py-2.5 shadow-none md:shadow-[0_1px_2px_rgba(11,25,41,0.02)] space-y-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: rank.color }} />
-                                <span className="text-xs md:text-sm font-semibold text-[#0B1929] truncate capitalize">{label}</span>
-                              </div>
-                              <div className="text-right shrink-0">
-                                <span className="text-xs font-bold whitespace-nowrap" style={{ color: rank.color }}>{rank.name}</span>
-                                <span className="text-[10px] font-mono text-[#6B7A8D] ml-1.5">{xp} XP</span>
-                              </div>
-                            </div>
-
-                            {/* Barra de progreso al siguiente rango */}
-                            <div>
-                              <div className="h-1.5 w-full rounded-full bg-[#E2E8F0] overflow-hidden">
-                                <div
-                                  className="h-full rounded-full transition-all duration-500"
-                                  style={{ width: `${pctToNext}%`, background: rank.color }}
-                                />
-                              </div>
-                              <div className="flex items-center justify-between text-[10px] text-[#94A3B8] mt-1">
-                                <span>{nextRank ? `Faltan ${remaining} XP` : "Rango máximo"}</span>
-                                {nextRank && <span className="font-semibold text-[#6B7A8D]">{nextRank.name}</span>}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-[#6B7A8D] text-center py-6">Aún no hay suficiente historial de entrenamiento para calcular avances.</p>
-                  )}
-                </div>
-              </div>
+                );
+              })()}
 
               {/* Leyenda compacta de rangos */}
               <div className="mt-6 md:mt-8 pt-5 border-t border-[#E2E8F0]">
