@@ -1605,6 +1605,11 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
 
   const fetchFreshAdherenceSnapshot = useCallback(async (targetCicloObj) => {
     if (!selected?.id) return;
+    const validTarget =
+      targetCicloObj && typeof targetCicloObj === "object" && targetCicloObj.id != null
+        ? targetCicloObj
+        : null;
+    const resolvedTarget = validTarget || cicloActivo || cicloSel || null;
     setLoadingAdherenceSnapshot(true);
     try {
       const fetchCicloResources = async (cObj) => {
@@ -1635,7 +1640,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
       const npRows = await dbGetFresh(`nutricion_progreso?cliente_id=eq.${selected.id}&limit=1000`).catch(() => []);
       const validNp = Array.isArray(npRows) ? npRows : [];
 
-      const currentRes = await fetchCicloResources(targetCicloObj);
+      const currentRes = await fetchCicloResources(resolvedTarget);
       const currDiaIds = new Set(currentRes.ds.map((d) => String(d.id)));
       const currHasNutriActivity = validNp.some((r) => {
         if (!r || r.dia_id == null || !currDiaIds.has(String(r.dia_id))) return false;
@@ -1644,14 +1649,17 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
       });
       const currHasEntrenoActivity = currentRes.ps.some((p) => p && p.valor !== undefined && p.valor !== null && p.valor !== "");
 
-      let cicloEvaluado = targetCicloObj;
+      let cicloEvaluado = resolvedTarget;
       let chosenRes = currentRes;
 
       // Si el ciclo actual recién se creó (0 actividad) y existe un ciclo previo, evaluamos el ciclo inmediato anterior con datos
       if (!currHasNutriActivity && !currHasEntrenoActivity) {
         const allCiclos = await dbGetFresh(`ciclos?cliente_id=eq.${selected.id}&order=created_at.desc`).catch(() => ciclos || []);
         const list = Array.isArray(allCiclos) && allCiclos.length > 0 ? allCiclos : (ciclos || []);
-        const prevCandidates = list.filter((c) => String(c.id) !== String(targetCicloObj?.id));
+        const targetIdStr = resolvedTarget?.id != null ? String(resolvedTarget.id) : null;
+        const prevCandidates = targetIdStr
+          ? list.filter((c) => String(c.id) !== targetIdStr)
+          : list;
         for (const cand of prevCandidates) {
           const candRes = await fetchCicloResources(cand);
           if (candRes.ds.length > 0 || candRes.rs.length > 0) {
@@ -1659,7 +1667,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             chosenRes = candRes;
             break;
           }
-          if (!cicloEvaluado || String(cicloEvaluado.id) === String(targetCicloObj?.id)) {
+          if (!cicloEvaluado || (targetIdStr && String(cicloEvaluado.id) === targetIdStr)) {
             cicloEvaluado = cand;
             chosenRes = candRes;
           }
@@ -1699,11 +1707,15 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
     } finally {
       setLoadingAdherenceSnapshot(false);
     }
-  }, [selected?.id, ciclos]);
+  }, [selected?.id, ciclos, cicloActivo, cicloSel]);
 
   const openNewEvaluation = useCallback((explicitCiclo = null) => {
     const base = emptyForm();
-    const targetCiclo = explicitCiclo || cicloActivo || cicloSel;
+    const validExplicitCiclo =
+      explicitCiclo && typeof explicitCiclo === "object" && explicitCiclo.id != null
+        ? explicitCiclo
+        : null;
+    const targetCiclo = validExplicitCiclo || cicloActivo || cicloSel;
     if (targetCiclo?.id) {
       base.ciclo_id = targetCiclo.id;
     }
@@ -1711,7 +1723,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
 
     // Objetivo, FAF y días actuales según datos actuales del cliente o entrenamiento activo
     const fallbackGoal = inferGoalFromText(selected?.objetivo || targetCiclo?.nombre || "");
-    const matchesLoadedCycle = !explicitCiclo || String(explicitCiclo.id) === String((cicloActivo || cicloSel)?.id || "");
+    const matchesLoadedCycle = !validExplicitCiclo || String(validExplicitCiclo.id) === String((cicloActivo || cicloSel)?.id || "");
     const trainingDays = matchesLoadedCycle ? countActiveRoutineDays(rutinas) : 0;
     let calculatedFaf = null;
     if (trainingDays > 0) {
@@ -3393,7 +3405,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
               )}
               {!isReadOnly && (
                 <button
-                  onClick={openNewEvaluation}
+                  onClick={() => openNewEvaluation()}
                   className={`${displayedMetricas.length === 0 ? "hidden sm:inline-flex" : "inline-flex"} h-[38px] px-3.5 rounded-xl bg-[var(--brand-primary)] text-white hover:opacity-90 transition-opacity items-center justify-center gap-1.5 cursor-pointer text-xs sm:text-sm font-bold`}
                   title="Nueva evaluación"
                 >
@@ -3461,7 +3473,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                   : `Registra la primera evaluación corporal y check-in para ${cycleInfo.enfoque ? `${cycleInfo.enfoque} (${cycleInfo.nombreBase})` : cycleInfo.nombreBase}.`}
               </div>
               {!isReadOnly && (
-                <button onClick={openNewEvaluation} className="bg-[var(--brand-primary)] text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold hover:opacity-90 transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-sm mx-auto">
+                <button onClick={() => openNewEvaluation()} className="bg-[var(--brand-primary)] text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold hover:opacity-90 transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-sm mx-auto">
                   <Plus className="w-4 h-4" /> Registrar evaluación
                 </button>
               )}
