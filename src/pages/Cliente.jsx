@@ -464,11 +464,16 @@ export default function ClienteView({
   };
 
   useEffect(() => {
-    loadData({ silent: hasLoadedRef.current });
+    loadData({ silent: hasLoadedRef.current, forceFresh: true });
     let cacheTimer = null;
+    let lastFocusAt = 0;
 
     const onFocus = () => {
-      if (document.visibilityState === 'visible') loadData({ silent: true, forceFresh: false });
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastFocusAt < 10000) return;
+      lastFocusAt = now;
+      loadData({ silent: true, forceFresh: true });
     };
 
     const onCacheUpdated = (ev) => {

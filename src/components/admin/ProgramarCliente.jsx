@@ -2264,7 +2264,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
 
   useEffect(() => {
     if (isTemplateMode) return;
-    loadCiclos();
+    loadCiclos(null, { forceFresh: true });
   }, [loadCiclos, isTemplateMode]);
   useEffect(() => {
     if (isTemplateMode) return;
@@ -2301,15 +2301,19 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         if (cicloSel !== undefined) loadData(cicloSel, { silent: true, forceFresh: false });
       }, 250);
     };
+    let lastResumeAt = 0;
     const onResumeSync = () => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       if (saving || showDiaModal || showRutinaModal || showPlanModal || savingRutinaRef.current || savingDiaRef.current) {
         pendingCacheReloadRef.current = true;
         return;
       }
+      const now = Date.now();
+      if (now - lastResumeAt < 10000) return;
+      lastResumeAt = now;
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        loadCiclos();
+        loadCiclos(null, { forceFresh: true });
         if (cicloSel !== undefined) loadData(cicloSel, { silent: true, forceFresh: false });
       }, 300);
     };

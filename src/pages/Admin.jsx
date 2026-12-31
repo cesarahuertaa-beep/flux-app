@@ -367,8 +367,9 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
 
   useEffect(() => {
     if (!personalAthleteId) return undefined;
-    loadPersonalCycle();
+    loadPersonalCycle({ forceFresh: true });
     let timer = null;
+    let lastFocusAt = 0;
     const onPlanOrCacheUpdate = (ev) => {
       const t = ev?.detail?.table;
       if (t && t !== "ciclos" && t !== "*") return;
@@ -377,14 +378,25 @@ export default function Admin({ role, isSuperadmin, profileId, onLogout, onModoA
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => loadPersonalCycle({ forceFresh: ev?.type === "flux:plan-updated" }), 150);
     };
+    const onPersonalResume = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastFocusAt < 10000) return;
+      lastFocusAt = now;
+      loadPersonalCycle({ forceFresh: true });
+    };
     window.addEventListener("flux:plan-updated", onPlanOrCacheUpdate);
     window.addEventListener("flux:cache-updated", onPlanOrCacheUpdate);
     window.addEventListener("flux:synced", onPlanOrCacheUpdate);
+    window.addEventListener("visibilitychange", onPersonalResume);
+    window.addEventListener("focus", onPersonalResume);
     return () => {
       if (timer) clearTimeout(timer);
       window.removeEventListener("flux:plan-updated", onPlanOrCacheUpdate);
       window.removeEventListener("flux:cache-updated", onPlanOrCacheUpdate);
       window.removeEventListener("flux:synced", onPlanOrCacheUpdate);
+      window.removeEventListener("visibilitychange", onPersonalResume);
+      window.removeEventListener("focus", onPersonalResume);
     };
   }, [personalAthleteId, loadPersonalCycle]);
 

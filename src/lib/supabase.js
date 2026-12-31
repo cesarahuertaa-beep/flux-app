@@ -406,10 +406,12 @@ const mergeNativeSyncedCache = async () => {
     const batchToPersist = new Map();
     for (const [key, entry] of Object.entries(parsed)) {
       if (!entry || !Array.isArray(entry.data)) continue;
-      const existing = queryCache.get(key);
       const nativeTs = Number(entry.timestamp || 0);
-      if (!existing || nativeTs >= Number(existing.timestamp || 0)) {
-        const record = { data: entry.data, timestamp: nativeTs || Date.now(), invalidated: false };
+      if (nativeTs <= 0) continue;
+      const existing = queryCache.get(key);
+      const existingTs = Number(existing?.timestamp || 0);
+      if (!existing || nativeTs > existingTs) {
+        const record = { data: entry.data, timestamp: nativeTs, invalidated: false };
         queryCache.set(key, record);
         batchToPersist.set(key, record);
       }
