@@ -2451,17 +2451,20 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
 
   const handlePlanStartChange = (newStart) => {
     if (!newStart) return;
-    const currentDays = Number(planForm.dias) || 28;
-    const newEnd = addDaysToDate(newStart, currentDays - 1);
+    const w = Math.min(52, Math.max(1, parseInt(planForm.semanas, 10) || 1));
+    const d = w * 7;
+    const newEnd = addDaysToDate(newStart, d - 1);
     setPlanForm(p => ({
       ...p,
       fecha_inicio: newStart,
+      semanas: w,
+      dias: d,
       fecha_fin: newEnd
     }));
   };
 
   const handlePlanWeeksChange = (newWeeks) => {
-    const w = Math.max(1, parseInt(newWeeks, 10) || 1);
+    const w = Math.min(52, Math.max(1, parseInt(newWeeks, 10) || 1));
     const d = w * 7;
     const newEnd = addDaysToDate(planForm.fecha_inicio, d - 1);
     setPlanForm(p => ({
@@ -2469,31 +2472,6 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
       semanas: w,
       dias: d,
       fecha_fin: newEnd
-    }));
-  };
-
-  const handlePlanDaysChange = (newDays) => {
-    const d = Math.max(1, parseInt(newDays, 10) || 1);
-    const w = Math.max(1, Math.round(d / 7));
-    const newEnd = addDaysToDate(planForm.fecha_inicio, d - 1);
-    setPlanForm(p => ({
-      ...p,
-      dias: d,
-      semanas: w,
-      fecha_fin: newEnd
-    }));
-  };
-
-  const handlePlanEndChange = (newEnd) => {
-    if (!newEnd) return;
-    if (newEnd < planForm.fecha_inicio) return;
-    const d = Math.max(1, diffDaysBetween(planForm.fecha_inicio, newEnd));
-    const w = Math.max(1, Math.round(d / 7));
-    setPlanForm(p => ({
-      ...p,
-      fecha_fin: newEnd,
-      dias: d,
-      semanas: w
     }));
   };
 
@@ -7588,17 +7566,19 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                     )}
                   </div>
 
-                  {/* Fecha de Fin */}
+                  {/* Fecha de Fin (solo visualización, derivada de inicio + semanas) */}
                   <div>
                     <label className="block text-[11px] font-bold text-[#6B7A8D] uppercase tracking-wider mb-1">
                       Fecha de fin
                     </label>
                     <input
                       type="date"
-                      min={planForm.fecha_inicio}
+                      disabled
+                      readOnly
+                      tabIndex={-1}
+                      aria-readonly="true"
                       value={planForm.fecha_fin}
-                      onChange={e => handlePlanEndChange(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] bg-white text-xs sm:text-[13px] text-[#0B1929] focus:border-[var(--brand-primary)] outline-none"
+                      className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] text-xs sm:text-[13px] text-[#475569] outline-none pointer-events-none select-none cursor-default"
                     />
                   </div>
 
@@ -7617,18 +7597,19 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                     />
                   </div>
 
-                  {/* Días */}
+                  {/* Días (solo visualización, derivada de semanas) */}
                   <div>
                     <label className="block text-[11px] font-bold text-[#6B7A8D] uppercase tracking-wider mb-1">
                       Duración (Días totales)
                     </label>
                     <input
                       type="number"
-                      min="1"
-                      max="365"
+                      disabled
+                      readOnly
+                      tabIndex={-1}
+                      aria-readonly="true"
                       value={planForm.dias}
-                      onChange={e => handlePlanDaysChange(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] bg-white text-xs sm:text-[13px] text-[#0B1929] focus:border-[var(--brand-primary)] outline-none font-semibold"
+                      className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] bg-[#F1F5F9] text-xs sm:text-[13px] text-[#475569] outline-none font-semibold pointer-events-none select-none cursor-default"
                     />
                   </div>
                 </div>
