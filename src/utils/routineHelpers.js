@@ -1115,14 +1115,81 @@ export function buildExerciseChartSeries({
   };
 }
 
-/** Evalúa ejecución real, faltas y estado ('sealed' | 'complete' | 'partial' | 'pending') de una rutina en una semana 0-based. */
-export function evaluateRoutineWeekStatus(routine, weekIdx, progreso = {}, finalizedSessions = {}) {
+/**
+ * Resuelve el estado definitivo de una rutina en una semana 0-based (fuente única de verdad).
+ *
+ * Estados (`weekState`):
+ * - 'sealed_manual': Sellada explícitamente en `rutina_sesiones` (`finalizada === true`).
+ * - 'future':        La semana aún no inicia (`isCycleFuture || currentWeekIdx < 0 || weekIdx > currentWeekIdx`).
+ * - 'open':          Semana en curso (o sin contexto temporal) sin sello manual; el atleta sigue registrando.
+ * - 'auto_sealed':   Semana pasada vencida (`weekIdx < currentWeekIdx`) sin sello manual con >= 1 serie real registrada.
+ *                    Sus series vacías cuentan como falta automática y suma como sesión sellada/cerrada.
+ * - 'closed_empty':  Semana pasada vencida (`weekIdx < currentWeekIdx`) sin sello manual y con 0 series reales.
+ *                    Sus series vacías cuentan como falta automática, queda cerrada, pero NO suma a `sealedSessionsCount`.
+ */
+export function resolveWeekState({
+  isManualSealed = false,
+  completedSets = 0,
+  weekIdx = 0,
+  currentWeekIdx = null,
+  isCycleFuture = false,
+} = {}) {
+  const hasTemporalContext =
+    Boolean(isCycleFuture) || (typeof currentWeekIdx === "number" && Number.isFinite(currentWeekIdx));
+  const isFuture =
+    Boolean(isCycleFuture) ||
+    (hasTemporalContext && currentWeekIdx < 0) ||
+    (hasTemporalContext && currentWeekIdx >= 0 && weekIdx > currentWeekIdx);
+  const isPast = !isFuture && hasTemporalContext && currentWeekIdx >= 0 && weekIdx < currentWeekIdx;
+  const isCurrent = !isFuture && hasTemporalContext && currentWeekIdx >= 0 && weekIdx === currentWeekIdx;
+
+  let weekState = "open";
+  if (isManualSealed) {
+    weekState = "sealed_manual";
+  } else if (isFuture) {
+    weekState = "future";
+  } else if (isPast) {
+    weekState = completedSets > 0 ? "auto_sealed" : "closed_empty";
+  } else {
+    weekState = "open";
+  }
+
+  const isAutoSealed = weekState === "auto_sealed";
+  const isClosedEmpty = weekState === "closed_empty";
+  const isSealed = weekState === "sealed_manual" || isAutoSealed;
+  const isClosed = isSealed || isClosedEmpty;
+  const autoFaltaEnabled = isPast;
+
+  return {
+    weekState,
+    isFuture,
+    isPast,
+    isCurrent,
+    isManualSealed: Boolean(isManualSealed),
+    isAutoSealed,
+    isClosedEmpty,
+    isSealed,
+    isClosed,
+    autoFaltaEnabled,
+    sealedSource: weekState === "sealed_manual" ? "manual" : isAutoSealed ? "auto" : null,
+  };
+}
+
+/** Evalúa ejecución real, faltas y estado ('sealed' | 'missed' | 'complete' | 'partial' | 'pending') de una rutina en una semana 0-based. */
+export function evaluateRoutineWeekStatus(
+  routine,
+  weekIdx,
+  progreso = {},
+  finalizedSessions = {},
+  options = {}
+) {
   const ejs = Array.isArray(routine?.ejercicios) ? routine.ejercicios : [];
-  const isSealed = Boolean(routine?.id && finalizedSessions?.[`${routine.id}-${weekIdx + 1}`]?.finalizada);
+  const isManualSealed = Boolean(routine?.id && finalizedSessions?.[`${routine.id}-${weekIdx + 1}`]?.finalizada);
 
   let expectedSets = 0;
   let completedSets = 0;
-  let faltaSets = 0;
+  let manualFaltaSets = 0;
+  let unresolvedSets = 0;
   let volumeKg = 0;
   const completedByMuscle = {};
   const expectedByMuscle = {};
@@ -1175,21 +1242,37 @@ export function evaluateRoutineWeekStatus(routine, weekIdx, progreso = {}, final
         }
         completedByMuscle[completedGrp] = (completedByMuscle[completedGrp] || 0) + 1;
       } else if (setFalta) {
-        faltaSets++;
+        manualFaltaSets++;
+      } else {
+        unresolvedSets++;
       }
     }
   }
 
+  const weekStateInfo = resolveWeekState({
+    isManualSealed,
+    completedSets,
+    weekIdx,
+    currentWeekIdx: options?.currentWeekIdx ?? null,
+    isCycleFuture: Boolean(options?.isCycleFuture),
+  });
+
+  const autoFaltaSets = weekStateInfo.autoFaltaEnabled ? unresolvedSets : 0;
+  const faltaSets = manualFaltaSets + autoFaltaSets;
+
   let status = "pending";
-  if (isSealed) status = "sealed";
+  if (weekStateInfo.isSealed) status = "sealed";
+  else if (weekStateInfo.isClosedEmpty) status = "missed";
   else if (expectedSets > 0 && completedSets >= expectedSets) status = "complete";
-  else if (completedSets > 0 || faltaSets > 0) status = "partial";
+  else if (completedSets > 0 || manualFaltaSets > 0) status = "partial";
 
   return {
-    isSealed,
+    ...weekStateInfo,
     status,
     expectedSets,
     completedSets,
+    manualFaltaSets,
+    autoFaltaSets,
     faltaSets,
     volumeKg,
     completedByMuscle,
@@ -1216,6 +1299,9 @@ export function computeCycleTrainingKpis({
   let totalVolumeKg = 0;
   let activeSessionsCount = 0;
   let sealedSessionsCount = 0;
+  let manualSealedSessionsCount = 0;
+  let autoSealedSessionsCount = 0;
+  let closedEmptySessionsCount = 0;
   let expectedSessions = 0;
   let currentWeekActiveCount = 0;
   let currentWeekSealedCount = 0;
@@ -1234,19 +1320,27 @@ export function computeCycleTrainingKpis({
     const rWeekInfo = rStartRaw
       ? getCurrentCycleWeekInfo(rStartRaw)
       : { currentCycleWeek: currentWeekIdx >= 0 ? currentWeekIdx + 1 : 1, isFuture: currentWeekIdx < 0 };
+    const rActualCurrentWeekIdx = rWeekInfo.isFuture
+      ? -1
+      : Math.max(0, (rWeekInfo.currentCycleWeek || 1) - 1);
     const maxAllowedWeekIdx = rWeekInfo.isFuture
       ? -1
-      : Math.min(weeksLen - 1, Math.max(0, (rWeekInfo.currentCycleWeek || 1) - 1));
+      : Math.min(weeksLen - 1, rActualCurrentWeekIdx);
     const isRoutineInCurrentWeek = !rWeekInfo.isFuture && (rWeekInfo.currentCycleWeek || 1) <= weeksLen;
     if (isRoutineInCurrentWeek) hasAnyCurrentWeek = true;
 
     let rExpectedSets = 0;
     let rCompletedSets = 0;
     const sealedWeeks = [];
+    const autoSealedWeeks = [];
+    const closedEmptyWeeks = [];
     let currentWkEval = null;
 
     for (let w = 0; w <= maxAllowedWeekIdx; w++) {
-      const wkEval = evaluateRoutineWeekStatus(r, w, progreso, finalizedSessions);
+      const wkEval = evaluateRoutineWeekStatus(r, w, progreso, finalizedSessions, {
+        currentWeekIdx: rActualCurrentWeekIdx,
+        isCycleFuture: rWeekInfo.isFuture,
+      });
       const isSealed = wkEval.isSealed;
       const sessionHasCompleted = wkEval.completedSets > 0;
       if (isRoutineInCurrentWeek && w === maxAllowedWeekIdx) {
@@ -1256,6 +1350,14 @@ export function computeCycleTrainingKpis({
       if (isSealed) {
         sealedSessionsCount++;
         sealedWeeks.push(w + 1);
+        if (wkEval.isManualSealed) manualSealedSessionsCount++;
+        else if (wkEval.isAutoSealed) {
+          autoSealedSessionsCount++;
+          autoSealedWeeks.push(w + 1);
+        }
+      } else if (wkEval.isClosedEmpty && ejs.length > 0) {
+        closedEmptySessionsCount++;
+        closedEmptyWeeks.push(w + 1);
       }
 
       rCompletedSets += wkEval.completedSets;
@@ -1320,6 +1422,8 @@ export function computeCycleTrainingKpis({
       completedSets: rCompletedSets,
       adherencePct: rExpectedSets > 0 ? Math.min(100, Math.round((rCompletedSets / rExpectedSets) * 100)) : 0,
       sealedWeeks,
+      autoSealedWeeks,
+      closedEmptyWeeks,
       currentWeekStatus,
       currentWeekCompletedSets: currentWkEval ? currentWkEval.completedSets : 0,
       currentWeekExpectedSets: currentWkEval ? currentWkEval.expectedSets : 0,
@@ -1354,6 +1458,9 @@ export function computeCycleTrainingKpis({
     expectedSessions,
     activeSessionsCount,
     sealedSessionsCount,
+    manualSealedSessionsCount,
+    autoSealedSessionsCount,
+    closedEmptySessionsCount,
     hasActiveCurrentWeek: hasAnyCurrentWeek,
     currentWeekActiveCount,
     currentWeekSealedCount,

@@ -303,7 +303,10 @@ export default function InicioAtleta({
       rutina: r,
       idx,
       token: extractRoutineDayToken(r.nombre),
-      eval: evaluateRoutineWeekStatus(r, weekIdx, progreso, finalizedSessions),
+      eval: evaluateRoutineWeekStatus(r, weekIdx, progreso, finalizedSessions, {
+        currentWeekIdx: weekIdx,
+        isCycleFuture: false,
+      }),
     }));
 
     const exactUnsealed = evaluated.find((e) => e.token === todayToken && e.eval.status !== "sealed" && e.eval.status !== "complete");
@@ -706,7 +709,7 @@ export default function InicioAtleta({
                   </div>
                 </div>
 
-                {todayRoutineSummary && (
+                {todayRoutineSummary && !isFinished && (
                   <span
                     className={`text-xs font-bold flux-num shrink-0 ${
                       todayRoutineSummary.eval.status === "sealed" || todayRoutineSummary.eval.status === "complete"
@@ -722,6 +725,8 @@ export default function InicioAtleta({
                       ? "100%"
                       : todayRoutineSummary.eval.status === "partial"
                       ? `${todayRoutineSummary.pct}%`
+                      : todayRoutineSummary.eval.status === "missed"
+                      ? "Sin registro"
                       : "Pendiente"}
                   </span>
                 )}

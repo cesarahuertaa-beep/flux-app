@@ -62,6 +62,7 @@ import {
   getSeriesVisualLabels,
   computeSupersetMetadata,
   computeCycleTrainingKpis,
+  evaluateRoutineWeekStatus,
   buildExerciseChartSeries,
   convertWeightToInput,
 } from "../../utils/routineHelpers";
@@ -4035,6 +4036,8 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                             ? "Semana actual: 100% completada"
                             : wkStatus === "partial"
                             ? `Semana actual: parcial (${tabSummary?.currentWeekCompletedSets || 0}/${tabSummary?.currentWeekExpectedSets || 0} ser.)`
+                            : wkStatus === "missed"
+                            ? "Sin registro (semana concluida)"
                             : "Semana actual: sin registros";
                         return (
                           <button
@@ -4082,6 +4085,13 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
             const startRaw = r?.fecha_inicio || cicloSel?.fecha_inicio || cicloSel?.created_at || r?.created_at;
             const { currentCycleWeek, isFuture: isCycleFuture } = getCurrentCycleWeekInfo(startRaw);
             const currentWeekIdx = isCycleFuture ? -1 : Math.max(0, (currentCycleWeek || 1) - 1);
+            const weekEvalByIdx = {};
+            semanas.forEach((s) => {
+              weekEvalByIdx[s.idx] = evaluateRoutineWeekStatus(r, s.idx, progreso, finalizedSessions, {
+                currentWeekIdx,
+                isCycleFuture,
+              });
+            });
             const numSemanas = Math.max(1, semanas.length);
             const maxVisibleWeekNum = semanas.length > 0 ? semanas[semanas.length - 1].weekNum : 1;
             const metricColPercent = (62 / (numSemanas * 2)).toFixed(2);
@@ -4183,7 +4193,9 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                             Serie
                           </th>
                           {semanas.map((s,i)=>{
-                            const isWeekSealed = Boolean(finalizedSessions?.[`${r.id}-${s.weekNum}`]?.finalizada);
+                            const wkEval = weekEvalByIdx[s.idx];
+                            const isWeekSealed = Boolean(wkEval?.isSealed);
+                            const isWeekClosedEmpty = Boolean(wkEval?.isClosedEmpty);
                             return (
                             <th 
                               key={i} 
@@ -4193,12 +4205,14 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                   ? "bg-[var(--brand-primary)]/10 text-[var(--brand-primary)]"
                                   : isWeekSealed
                                   ? "bg-emerald-50/70 text-[#0B1929]"
+                                  : isWeekClosedEmpty
+                                  ? "bg-slate-100/80 text-[#6B7A8D]"
                                   : "bg-gray-50 text-[var(--brand-primary)]"
                               }`}
                             >
                               <div className="flex flex-col items-center gap-0.5">
                                 <span>{s.label}</span>
-                                {(s.isCurrent || isWeekSealed) && (
+                                {(s.isCurrent || isWeekSealed || isWeekClosedEmpty) && (
                                   <div className="flex items-center justify-center gap-1 flex-wrap">
                                     {s.isCurrent && (
                                       <span className="text-[8px] px-1.5 py-0.2 rounded-full bg-[var(--brand-primary)] text-white font-extrabold uppercase leading-tight">
@@ -4206,9 +4220,25 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                       </span>
                                     )}
                                     {isWeekSealed && (
-                                      <span className="inline-flex items-center gap-0.5 text-[8px] px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 font-extrabold uppercase leading-tight">
+                                      <span
+                                        title={
+                                          wkEval?.isAutoSealed
+                                            ? "Cerrada automáticamente al terminar la semana (pendientes marcados como falta)"
+                                            : "Sesión sellada manualmente"
+                                        }
+                                        className="inline-flex items-center gap-0.5 text-[8px] px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 font-extrabold uppercase leading-tight"
+                                      >
                                         <Lock className="w-2.5 h-2.5" />
                                         Sellada
+                                      </span>
+                                    )}
+                                    {isWeekClosedEmpty && (
+                                      <span
+                                        title="Semana concluida sin series registradas (marcadas como falta)"
+                                        className="inline-flex items-center gap-0.5 text-[8px] px-1.5 py-0.2 rounded-full bg-slate-200/80 text-slate-600 border border-slate-300/80 font-extrabold uppercase leading-tight"
+                                      >
+                                        <Lock className="w-2.5 h-2.5" />
+                                        Sin reg.
                                       </span>
                                     )}
                                   </div>
@@ -4428,7 +4458,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
                                       emptyColorClass = "text-[#6B7A8D]";
                                       emptyWeightClass = "font-bold";
                                     } else {
-                                      const isWeekClosed = !isCycleFuture && wi < currentWeekIdx;
+                                      const isWeekClosed = Boolean(weekEvalByIdx[wi]?.autoFaltaEnabled);
                                       const thisVariantWorkedWeek = variantWorkedWeek(vid, wi);
                                       if (isWeekClosed && (isOriginal || thisVariantWorkedWeek)) {
                                         isAutoFalta = true;

@@ -529,6 +529,10 @@ export default function Training({
 }) {
   // Semana actual (índice 0-based para leer de progreso)
   const wi = Math.max(0, semanaActualCiclo - 1);
+  const weekEvalCtx = useMemo(
+    () => ({ currentWeekIdx: isLocked ? -1 : wi, isCycleFuture: Boolean(isLocked) }),
+    [isLocked, wi]
+  );
 
   useEffect(() => {
     timerStore.setInTrainingView(Boolean(isActive));
@@ -606,7 +610,9 @@ export default function Training({
   const todayWeekCode = WEEKDAY_CODES[new Date().getDay()];
   const recommendedRutinaIdx = useMemo(() => {
     if (rutinasValidas.length === 0) return 0;
-    const statuses = rutinasValidas.map((r) => evaluateRoutineWeekStatus(r, wi, progreso, finalizedSessions).status);
+    const statuses = rutinasValidas.map(
+      (r) => evaluateRoutineWeekStatus(r, wi, progreso, finalizedSessions, weekEvalCtx).status
+    );
     const exactMatchIndices = rutinasValidas
       .map((r, i) => (resolveRoutineWeekdayCode(r.nombre) === todayWeekCode ? i : -1))
       .filter((i) => i >= 0);
@@ -622,7 +628,7 @@ export default function Training({
 
     if (exactMatchIndices.length > 0) return exactMatchIndices[0];
     return 0;
-  }, [rutinasValidas, wi, progreso, finalizedSessions, todayWeekCode]);
+  }, [rutinasValidas, wi, progreso, finalizedSessions, todayWeekCode, weekEvalCtx]);
 
   const activeRutinaIdx =
     rutinaPick.sig === planSig && rutinaPick.idx !== null && rutinaPick.idx < rutinasValidas.length
@@ -852,10 +858,11 @@ export default function Training({
     };
   };
 
-  const sessionKey = rutinaActiva?.id ? `${rutinaActiva.id}-${semanaActualCiclo}` : null;
-  const currentSessionRec = sessionKey ? finalizedSessions?.[sessionKey] : null;
-  const isSessionFinalized = Boolean(currentSessionRec?.finalizada);
-  const inputsDisabled = isLocked || isSessionFinalized;
+  const currentWeekEval = rutinaActiva
+    ? evaluateRoutineWeekStatus(rutinaActiva, wi, progreso, finalizedSessions, weekEvalCtx)
+    : null;
+  const isSessionFinalized = Boolean(currentWeekEval?.isSealed);
+  const inputsDisabled = isLocked || Boolean(currentWeekEval?.isClosed);
 
   // ── Métricas en vivo de la sesión del día (reales vs resueltas con 'Falta') ──
   let totalSetsDay = 0;
@@ -976,7 +983,7 @@ export default function Training({
                 }
               }
 
-              const rStatus = evaluateRoutineWeekStatus(r, wi, progreso, finalizedSessions).status;
+              const rStatus = evaluateRoutineWeekStatus(r, wi, progreso, finalizedSessions, weekEvalCtx).status;
               return (
                 <button
                   key={r.id || i}
