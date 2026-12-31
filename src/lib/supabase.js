@@ -456,6 +456,13 @@ export const hydrateOfflineCache = () => {
 
       // 4. Reaplicar cualquier mutación pendiente local encima para no perder ediciones hechas offline
       await reapplyPendingMutations();
+
+      // 5. Al arrancar online, marcar tablas dinámicas como pendientes de revalidación pasiva:
+      //    dbPeek sigue pintando en 0ms desde caché local, pero el primer dbGet consulta la nube
+      //    en lugar de quedar atrapado 5 min con datos viejos de otra sesión/dispositivo.
+      if (typeof navigator === "undefined" || navigator.onLine !== false) {
+        markDynamicCacheForRefresh();
+      }
     } catch (e) {
       console.warn("[FLUX hydrate]", e?.message);
     } finally {
@@ -495,8 +502,14 @@ if (typeof window !== "undefined") {
   window.addEventListener("flux:native-sync-complete", () => {
     window.__onFluxNativeSync?.();
   });
+  let _lastHiddenAt = 0;
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
+    if (document.visibilityState === "hidden") {
+      _lastHiddenAt = Date.now();
+    } else if (document.visibilityState === "visible") {
+      if (_lastHiddenAt > 0 && Date.now() - _lastHiddenAt > 5000) {
+        markDynamicCacheForRefresh();
+      }
       window.__onFluxNativeSync?.();
     }
   });
@@ -534,6 +547,42 @@ const RELATED_TABLES = {
   "rpc/vincular_auth_pacientes": ["clientes"],
 };
 
+const DYNAMIC_SYNC_TABLES = new Set([
+  "profiles",
+  "clientes",
+  "ciclos",
+  "nutricion",
+  "nutricion_dias",
+  "comidas",
+  "rutinas",
+  "ejercicios",
+  "rutina_sesiones",
+  "progreso",
+  "nutricion_progreso",
+  "metricas_progreso",
+  "pasos_diarios",
+  "citas",
+  "notificaciones",
+  "recibos_pago",
+  "recibos_pago_civil",
+  "solicitudes_profesionales",
+  "solicitudes_entrenamiento",
+]);
+
+/**
+ * Marca en RAM las tablas dinámicas de usuario como pendientes de revalidación sin borrar su data
+ * ni disparar re-renders innecesarios: dbPeek sigue entregando 0 ms, y el siguiente dbGet/refresh
+ * valida contra Supabase y solo notifica a la UI si algo cambió en otro dispositivo.
+ */
+export const markDynamicCacheForRefresh = () => {
+  for (const [key, entry] of queryCache.entries()) {
+    const keyTable = key.split("?")[0];
+    if (entry && DYNAMIC_SYNC_TABLES.has(keyTable)) {
+      entry.invalidated = true;
+    }
+  }
+};
+
 /** Marca como obsoleta (NO borra): así el dato sigue disponible en 0 ms para dbPeek pero se refresca cuando se consulte. */
 export const invalidateCache = (table, extraDetail = null) => {
   const targets = table ? (RELATED_TABLES[table] || [table]) : null;
@@ -557,6 +606,7 @@ let _rtHeartbeatTimer = null;
 let _rtReconnectTimer = null;
 let _rtRef = 1;
 let _rtJoined = false;
+let _rtWasDisconnected = false;
 const _clientInstanceId = Math.random().toString(36).slice(2, 10);
 
 const handleRemoteTableChange = (table, payload = null) => {
@@ -663,6 +713,11 @@ export const initRealtimeSync = () => {
           })
         );
         _rtJoined = true;
+        if (_rtWasDisconnected) {
+          _rtWasDisconnected = false;
+          markDynamicCacheForRefresh();
+          refreshStaleCache(15 * 60 * 1000, 16).catch(() => {});
+        }
       } catch { /* ignore */ }
 
       if (_rtHeartbeatTimer) clearInterval(_rtHeartbeatTimer);
@@ -701,6 +756,7 @@ export const initRealtimeSync = () => {
     };
 
     const scheduleReconnect = () => {
+      _rtWasDisconnected = true;
       if (_rtHeartbeatTimer) {
         clearInterval(_rtHeartbeatTimer);
         _rtHeartbeatTimer = null;
@@ -1239,18 +1295,25 @@ export const refreshStaleCache = async (maxAgeMs = 15 * 60 * 1000, limit = 8) =>
   if (_flushingPromise) await _flushingPromise;
   const effectiveMaxAge = Math.max(maxAgeMs, 10 * 60 * 1000);
   const now = Date.now();
+  const getPriority = (k) => (k.startsWith("ciclos") ? 0 : k.startsWith("clientes") ? 1 : 2);
   const stale = [...queryCache.entries()]
     .filter(([k, v]) => {
       if (k.startsWith("rpc/")) return false;
       if (v.invalidated) return true;
       // Catálogos estáticos no necesitan refresco periódico por tiempo
-      if (k.startsWith("biblioteca_ejercicios")) {
+      if (k.startsWith("biblioteca_ejercicios") || k.startsWith("smae_alimentos") || k.startsWith("biblioteca_platillos")) {
         return false;
       }
       return now - (v.timestamp || 0) > effectiveMaxAge;
     })
-    .sort((a, b) => (a[1].invalidated === b[1].invalidated ? a[1].timestamp - b[1].timestamp : a[1].invalidated ? -1 : 1))
-    .slice(0, Math.min(limit, 10));
+    .sort((a, b) => {
+      if (a[1].invalidated !== b[1].invalidated) return a[1].invalidated ? -1 : 1;
+      const pa = getPriority(a[0]);
+      const pb = getPriority(b[0]);
+      if (pa !== pb) return pa - pb;
+      return a[1].timestamp - b[1].timestamp;
+    })
+    .slice(0, Math.min(limit, 20));
   for (const [path] of stale) {
     try {
       await q(path, { force: true });
@@ -1551,13 +1614,17 @@ export const authSignIn = async (email, password) => {
   return d;
 };
 
-export const authSignUp = async (email, password, nombre) => {
+export const authSignUp = async (email, password, nombre, extraMeta = {}) => {
   const redirectUrl = `${getPublicAppUrl()}/login`;
 
   const r = await fetch(`${SUPA_URL}/auth/v1/signup?redirect_to=${encodeURIComponent(redirectUrl)}`, {
     method: "POST",
     headers: { apikey: SUPA_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password, data: { nombre } }),
+    body: JSON.stringify({
+      email,
+      password,
+      data: { nombre, ...(extraMeta && typeof extraMeta === "object" ? extraMeta : {}) },
+    }),
   });
   const d = await r.json();
   if (!r.ok) throw new Error(d.msg || d.error_description || d.message || "Error registrando cuenta");
@@ -1567,6 +1634,35 @@ export const authSignUp = async (email, password, nombre) => {
     if (d.session.access_token) setAuthToken(d.session.access_token);
   }
   return d;
+};
+
+export const authResendSignUp = async (email) => {
+  const cleanEmail = (email || "").trim().toLowerCase();
+  if (!cleanEmail) throw new Error("Ingresa tu correo electrónico.");
+  const redirectUrl = `${getPublicAppUrl()}/login`;
+
+  const r = await fetch(`${SUPA_URL}/auth/v1/resend`, {
+    method: "POST",
+    headers: { apikey: SUPA_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      type: "signup",
+      email: cleanEmail,
+      options: { email_redirect_to: redirectUrl },
+    }),
+  });
+  if (!r.ok) {
+    const errData = await r.json().catch(() => ({}));
+    const rawMsg = errData.msg || errData.error_description || errData.message || "";
+    if (
+      r.status === 429 ||
+      rawMsg.toLowerCase().includes("rate limit") ||
+      rawMsg.toLowerCase().includes("security purposes")
+    ) {
+      throw new Error("Por seguridad, espera 60 segundos antes de reenviar otro correo de confirmación.");
+    }
+    throw new Error(rawMsg || "No se pudo reenviar el correo de confirmación.");
+  }
+  return true;
 };
 
 export const invokeEdgeFunction = async (functionName, body = {}, opts = {}) => {

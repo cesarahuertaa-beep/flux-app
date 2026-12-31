@@ -1,6 +1,13 @@
 import { Capacitor } from "@capacitor/core";
 import { App as CapApp } from "@capacitor/app";
-import { flushMutations, refreshStaleCache, getAuthToken, dbUpsert, initRealtimeSync } from "./supabase";
+import {
+  flushMutations,
+  refreshStaleCache,
+  getAuthToken,
+  dbUpsert,
+  initRealtimeSync,
+  markDynamicCacheForRefresh,
+} from "./supabase";
 import { syncQueue } from "./offlineQueue";
 import { prefetchSession } from "./prefetch";
 
@@ -17,7 +24,7 @@ export const runSync = async () => {
     await syncQueue(dbUpsert);   // cola heredada (versiones anteriores)
     await flushMutations();      // escrituras hechas sin internet
     await prefetchSession();     // precarga pasiva inteligente (usa caché local y respeta TTL)
-    await refreshStaleCache(15 * 60 * 1000, 8); // solo refresca entradas invalidadas o >15 min
+    await refreshStaleCache(15 * 60 * 1000, 16); // refresca entradas invalidadas o >15 min
   } catch (e) {
     console.warn("[FLUX sync]", e?.message);
   } finally {
@@ -36,12 +43,16 @@ export const initSyncManager = () => {
     if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
     initRealtimeSync();
     const now = Date.now();
-    if (now - lastFocusSync < 15000) return;
+    if (now - lastFocusSync < 8000) return;
     lastFocusSync = now;
+    markDynamicCacheForRefresh();
     runSync();
   };
 
-  window.addEventListener("online", runSync);
+  window.addEventListener("online", () => {
+    markDynamicCacheForRefresh();
+    runSync();
+  });
   document.addEventListener("visibilitychange", onResumeOrFocus);
   window.addEventListener("focus", onResumeOrFocus);
 

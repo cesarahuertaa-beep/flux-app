@@ -2301,12 +2301,28 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         if (cicloSel !== undefined) loadData(cicloSel, { silent: true, forceFresh: false });
       }, 250);
     };
+    const onResumeSync = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      if (saving || showDiaModal || showRutinaModal || showPlanModal || savingRutinaRef.current || savingDiaRef.current) {
+        pendingCacheReloadRef.current = true;
+        return;
+      }
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        loadCiclos();
+        if (cicloSel !== undefined) loadData(cicloSel, { silent: true, forceFresh: false });
+      }, 300);
+    };
     window.addEventListener("flux:cache-updated", onCacheUpdated);
     window.addEventListener("flux:synced", onCacheUpdated);
+    window.addEventListener("visibilitychange", onResumeSync);
+    window.addEventListener("focus", onResumeSync);
     return () => {
       if (timer) clearTimeout(timer);
       window.removeEventListener("flux:cache-updated", onCacheUpdated);
       window.removeEventListener("flux:synced", onCacheUpdated);
+      window.removeEventListener("visibilitychange", onResumeSync);
+      window.removeEventListener("focus", onResumeSync);
     };
   }, [saving, showDiaModal, showRutinaModal, showPlanModal, loadCiclos, loadData, cicloSel, isTemplateMode]);
 

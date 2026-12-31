@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import {
   authSignIn, authResetPassword, authUpdatePassword, setAuthToken,
-  setProfileId, dbGet, authSignUp, dbPost, dbPostMinimal, dbPatch,
+  setProfileId, dbGet, dbGetFresh, authSignUp, authResendSignUp, dbPost, dbPostMinimal, dbPatch,
   captureAuthHashSynchronously
 } from "../lib/supabase";
 import { refreshUserRoles, checkAndCleanOrphanedEmail } from "../lib/authRoles";
@@ -80,6 +80,15 @@ export default function Login({ onLogin }) {
   const [fadeSplash, setFadeSplash] = useState(false);
   const [avisoAceptado, setAvisoAceptado] = useState(() => sessionStorage.getItem('flux_aviso') === 'true');
   const [nutriPool, setNutriPool] = useState([]);
+  const [pendingConfirmEmail, setPendingConfirmEmail] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendingConfirm, setResendingConfirm] = useState(false);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setTimeout(() => setResendCooldown((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [resendCooldown]);
 
   // Solo interceptar botón físico en Android nativo. En Web/PWA el usuario cuenta con el botón visual 'Inicio'
   // y evitamos alterar la pila de historial del navegador para prevenir cualquier desincronización tras iniciar sesión.
@@ -319,7 +328,33 @@ export default function Login({ onLogin }) {
       setAuthToken(data.access_token);
       setProfileId(data.user.id);
 
-      const availableRoles = await refreshUserRoles(data.user.id, loginEmail);
+      let availableRoles = await refreshUserRoles(data.user.id, loginEmail);
+
+      // Respaldo idempotente tras confirmar correo: si el usuario se auto-registró como
+      // Atleta Independiente y aún no existe su fila en `clientes`, crearla ya autenticado.
+      if (availableRoles.length === 0) {
+        const meta = data?.user?.user_metadata || {};
+        const isCivilSelfSignup =
+          meta.signup_type === "civil" || (!meta.role && Boolean(meta.nombre));
+        if (isCivilSelfSignup) {
+          const cleanEmail = loginEmail.toLowerCase();
+          const existingCiv = await dbGetFresh(
+            `clientes?auth_id=eq.${data.user.id}&nutriologo_id=is.null&limit=1`
+          ).catch(() => []);
+          if (!Array.isArray(existingCiv) || existingCiv.length === 0) {
+            await dbPostMinimal("clientes", {
+              nombre: String(meta.nombre || cleanEmail.split("@")[0] || "Atleta").trim(),
+              apellidos: meta.apellidos || null,
+              email: cleanEmail,
+              auth_id: data.user.id,
+              activo: true,
+              nutriologo_id: null,
+              plan_tipo: "estandar",
+            }).catch(() => {});
+            availableRoles = await refreshUserRoles(data.user.id, loginEmail);
+          }
+        }
+      }
 
       if (availableRoles.length === 0) {
         setErr("No se encontró un perfil activo asociado a este correo.");
@@ -327,6 +362,7 @@ export default function Login({ onLogin }) {
         return;
       }
 
+      setPendingConfirmEmail("");
       const primary = availableRoles[0];
       const isCivilUser = primary.role === "cliente" && !primary.data?.nutriologo_id;
       const finalPrimaryRole = isCivilUser ? "civil" : primary.role;
@@ -340,6 +376,10 @@ export default function Login({ onLogin }) {
         multiRoles: availableRoles
       });
     } catch (e) {
+      const rawMsg = String(e?.message || e || "").toLowerCase();
+      if (rawMsg.includes("email not confirmed")) {
+        setPendingConfirmEmail(loginEmail.toLowerCase());
+      }
       setErr(formatAuthError(e));
     }
     setLoading(false);
@@ -431,10 +471,12 @@ export default function Login({ onLogin }) {
           const donor = (existingProfiles && existingProfiles[0]) || (existingClientes && existingClientes[0]) || {};
           await dbPostMinimal("clientes", {
             nombre: cleanNombre || donor.nombre || "Atleta",
+            apellidos: cleanApellidos || donor.apellidos || null,
             email: cleanEmail,
             auth_id: signInData.user.id,
             activo: true,
             nutriologo_id: null,
+            plan_tipo: "estandar",
             telefono: donor.telefono || null,
             fecha_nacimiento: donor.fecha_nacimiento || null,
             genero: donor.genero || null,
@@ -460,12 +502,15 @@ export default function Login({ onLogin }) {
 
     try {
       await checkAndCleanOrphanedEmail(cleanEmail).catch(() => {});
-      const data = await authSignUp(cleanEmail, pass, cleanNombre);
+      const data = await authSignUp(cleanEmail, pass, cleanNombre, {
+        apellidos: cleanApellidos || null,
+        signup_type: "civil",
+      });
       const userId = data?.user?.id || data?.id;
       const sessionToken = data?.session?.access_token || data?.access_token;
       const identities = data?.user?.identities ?? data?.identities;
 
-      // Si Supabase devuelve identities vacío, el correo ya existe en auth.users
+      // Si Supabase devuelve identities vacío, el correo ya existe y fue confirmado en auth.users
       if (Array.isArray(identities) && identities.length === 0) {
         await linkExistingUserAsCivil();
         return;
@@ -475,14 +520,20 @@ export default function Login({ onLogin }) {
         setAuthToken(sessionToken);
         setProfileId(userId);
         try {
-          await dbPostMinimal("clientes", {
-            nombre: cleanNombre,
-            apellidos: cleanApellidos || null,
-            email: cleanEmail,
-            auth_id: userId,
-            activo: true,
-            nutriologo_id: null
-          });
+          const existingCiv = await dbGetFresh(
+            `clientes?auth_id=eq.${userId}&nutriologo_id=is.null&limit=1`
+          ).catch(() => []);
+          if (!Array.isArray(existingCiv) || existingCiv.length === 0) {
+            await dbPostMinimal("clientes", {
+              nombre: cleanNombre,
+              apellidos: cleanApellidos || null,
+              email: cleanEmail,
+              auth_id: userId,
+              activo: true,
+              nutriologo_id: null,
+              plan_tipo: "estandar",
+            });
+          }
         } catch (postErr) {
           console.error("Client creation handled in submit:", postErr);
         }
@@ -490,17 +541,12 @@ export default function Login({ onLogin }) {
         return;
       }
 
-      try {
-        await dbPostMinimal("clientes", {
-          nombre: cleanNombre,
-          apellidos: cleanApellidos || null,
-          email: cleanEmail,
-          auth_id: userId,
-          activo: true,
-          nutriologo_id: null
-        });
-      } catch (postErr) {}
+      // NO insertar en `public.clientes` antes de confirmar el correo:
+      // el perfil se crea automáticamente en BD cuando el usuario confirma el enlace (o en su primer login).
+      // Así evitamos perfiles fantasma o duplicados si el correo no llega o reintenta con otro correo.
       setPass("");
+      setPendingConfirmEmail(cleanEmail);
+      setResendCooldown(60);
       setInfo("¡Cuenta creada! Revisa tu bandeja de entrada (y carpeta de Spam) para confirmar tu correo e iniciar sesión.");
       setMode("login");
       setLoading(false);
@@ -512,6 +558,22 @@ export default function Login({ onLogin }) {
       }
       setErr(formatAuthError(e));
       setLoading(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    const targetEmail = (pendingConfirmEmail || email || "").trim().toLowerCase();
+    if (!targetEmail || resendingConfirm || resendCooldown > 0) return;
+    setResendingConfirm(true);
+    setErr("");
+    try {
+      await authResendSignUp(targetEmail);
+      setResendCooldown(60);
+      setInfo(`Reenviamos el correo de confirmación a ${targetEmail}. Revisa tu bandeja de entrada y carpeta de Spam.`);
+    } catch (e) {
+      setErr(formatAuthError(e));
+    } finally {
+      setResendingConfirm(false);
     }
   };
 
@@ -624,6 +686,29 @@ export default function Login({ onLogin }) {
               <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-[13px] text-red-600 mb-5 leading-relaxed text-center flex items-center gap-2 justify-center select-text">
                 <AlertCircle size={16} className="text-red-500 shrink-0" />
                 <span>{err}</span>
+              </div>
+            )}
+            {mode === "login" && pendingConfirmEmail && (
+              <div className="bg-[#F0F4FA] border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 mb-5 flex items-center justify-between gap-2 text-xs">
+                <span className="text-[#6B7A8D] leading-snug">
+                  ¿No llegó el correo de confirmación?
+                </span>
+                <button
+                  type="button"
+                  onClick={handleResendConfirmation}
+                  disabled={resendingConfirm || resendCooldown > 0}
+                  className={`shrink-0 font-bold transition-colors ${
+                    resendingConfirm || resendCooldown > 0
+                      ? "text-[#94A3B8] cursor-not-allowed"
+                      : "text-[var(--brand-primary)] hover:underline cursor-pointer"
+                  }`}
+                >
+                  {resendingConfirm
+                    ? "Enviando..."
+                    : resendCooldown > 0
+                    ? `Reenviar (${resendCooldown}s)`
+                    : "Reenviar correo"}
+                </button>
               </div>
             )}
 
