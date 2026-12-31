@@ -12,8 +12,7 @@
     "electron:dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && cross-env ELECTRON_START_URL=http://localhost:5173 electron .\"",
     "electron:build": "vite build --mode development && electron-builder --win",
     "android:sync": "vite build && npx cap sync android",
-    "android:bundle": "vite build && npx cap sync android && cd android && .\\gradlew.bat bundleRelease",
-    "android:apk": "vite build && npx cap sync android && cd android && .\\gradlew.bat assembleRelease"
+    "android:bundle": "vite build && npx cap sync android && cd android && .\\gradlew.bat bundleRelease"
   },
   "build": {
     "appId": "com.fluxsport.app",

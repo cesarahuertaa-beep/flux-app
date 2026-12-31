@@ -1,6 +1,6 @@
 ---
 name: flux-android-qa
-description: Verification, Capacitor sync, Play Store versioning rules, and Android/Web build QA checklist for FLUX. Use after any code edit in src/ or before building APK/AAB releases.
+description: Verification, Capacitor sync, Play Store versioning rules, and Android/Web build QA checklist for FLUX. Use after any code edit in src/ or before building AAB releases.
 ---
 
 # FLUX Android & Build QA Skill
