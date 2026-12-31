@@ -212,7 +212,7 @@ export default function ClienteView({
   );
   const [rutinas, setRutinas] = useState(() =>
     Array.isArray(_peekRs)
-      ? _peekRs.map(r => ({ ...r, ejercicios: (r.ejercicios || []).sort((a, b) => a.orden - b.orden) }))
+      ? _peekRs.map(r => ({ ...r, ejercicios: (r.ejercicios || []).filter(e => e?.activo !== false).sort((a, b) => a.orden - b.orden) }))
       : []
   );
   const [progreso, setProgreso] = useState(() => {
@@ -394,11 +394,11 @@ export default function ClienteView({
 
       const rawRs = Array.isArray(rs) ? rs : [];
       const rsFull = await Promise.all(rawRs.map(async (r) => {
-        let ejs = (r.ejercicios || []).sort((a, b) => (a.orden || 0) - (b.orden || 0));
+        let ejs = (r.ejercicios || []).filter(e => e?.activo !== false).sort((a, b) => (a.orden || 0) - (b.orden || 0));
         if (ejs.length === 0) {
           const directEjs = await fetcher(`ejercicios?rutina_id=eq.${r.id}&order=orden.asc`).catch(() => []);
           if (Array.isArray(directEjs) && directEjs.length > 0) {
-            ejs = directEjs.sort((a, b) => (a.orden || 0) - (b.orden || 0));
+            ejs = directEjs.filter(e => e?.activo !== false).sort((a, b) => (a.orden || 0) - (b.orden || 0));
           }
         }
         return { ...r, ejercicios: ejs };

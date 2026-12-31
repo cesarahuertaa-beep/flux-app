@@ -4,6 +4,7 @@ import {
   dbPeek,
   dbGet,
   dbGetFresh,
+  dbUpsert,
   storageUpload,
   storageListFolder,
   storageDelete,
@@ -18,7 +19,7 @@ import {
   FileText, ArrowUp, ArrowDown, Flame, Target, Zap, CheckCircle2, HelpCircle, Award,
   Utensils, Moon, AlertCircle
 } from "lucide-react";
-import { parseFotos, compressImageIfNeeded, getCurrentCycleWeekInfo, downloadOrShareMedia } from "../../utils/helpers";
+import { parseFotos, compressImageIfNeeded, downloadOrShareMedia } from "../../utils/helpers";
 import { useBrand } from "../BrandContext";
 import { EvolutionCharts } from "../ui/EvolutionCharts";
 import { BeforeAfterComparator } from "../ui/BeforeAfterComparator";
@@ -36,13 +37,19 @@ import {
   getActivityFactorInfo
 } from "../../lib/bodyComposition";
 import { peekClinicalRecord } from "../../lib/clinicalRecord";
-import { GRUPOS, normalizeMuscleGroup } from "../../lib/constants";
-import { normalizeSeriesDetalle } from "../../utils/routineHelpers";
+import {
+  MUSCLE_RANKS,
+  MODEL_IDLE_BODY_COLOR,
+  MODEL_HIGHLIGHT_COLORS,
+  MUSCLE_SVG_TO_GROUP,
+  getRankForXP,
+  getNextRankForXP,
+  buildModelBodyData,
+  computeMuscularProgressV2,
+} from "../../lib/muscleEngine";
 import { generateProgresoPDF } from "../../utils/pdf";
 
 const Pasos = lazy(() => import("./Pasos"));
-
-const EXACT_GROUPS = GRUPOS;
 
 // ── Helpers ──
 const fmtDate = (d) => {
@@ -60,96 +67,10 @@ const delta = (curr, prev, key) => {
   return d === 0 ? 0 : d;
 };
 
-const calcular1RM = (peso, reps) => {
-  const p = parseFloat(peso), r = parseFloat(reps);
-  if (!p || !r || p <= 0 || r <= 0) return null;
-  if (r === 1) return p;
-  return p * (1 + r / 30);
-};
-
-const normalizeGroup = (g) => {
-  if (!g) return "otro";
-  const norm = normalizeMuscleGroup(g);
-  return EXACT_GROUPS.includes(norm) ? norm : "otro";
-};
-
-const RANKS = [
-  { name: "Clase G", min: 0, color: "#94A3B8", level: 0 }, // Gris claro (Base)
-  { name: "Clase F", min: 100, color: "#64748B", level: 1 }, // Gris oscuro
-  { name: "Clase E", min: 300, color: "#4ADE80", level: 2 }, // Verde claro
-  { name: "Clase D", min: 600, color: "#16A34A", level: 3 }, // Verde oscuro
-  { name: "Clase C", min: 1000, color: "#60A5FA", level: 4 }, // Azul claro
-  { name: "Clase B", min: 1500, color: "#2563EB", level: 5 }, // Azul oscuro
-  { name: "Clase A", min: 2100, color: "#A855F7", level: 6 }, // Morado
-  { name: "Clase S", min: 2800, color: "#FBBF24", level: 7 }, // Amarillo
-  { name: "Clase SS", min: 3600, color: "#F97316", level: 8 }, // Naranja
-  { name: "Clase SSS", min: 4500, color: "#EF4444", level: 9 } // Rojo
-];
-
-const MODEL_BODY_COLOR = "#94A3B8";
-const MODEL_HIGHLIGHT_COLORS = RANKS.slice(1).map(r => r.color);
-
-const MUSCLE_SVG_TO_GROUP = {
-  chest: "pecho",
-  abs: "abdomen",
-  obliques: "oblicuos",
-  "front-deltoids": "deltoide_anterior",
-  "back-deltoids": "deltoide_posterior",
-  trapezius: "trapecio",
-  "upper-back": "dorsal",
-  "lower-back": "lumbar",
-  biceps: "biceps",
-  triceps: "triceps",
-  forearm: "antebrazo",
-  gluteal: "gluteo",
-  quadriceps: "cuadriceps",
-  hamstring: "isquiotibial",
-  calves: "pantorrilla",
-  adductor: "aductor",
-  abductors: "abductor",
-  "left-soleus": "soleo",
-  "right-soleus": "soleo",
-  neck: "cuello",
-};
-
-const parseLocalDayMs = (input) => {
-  if (!input) return null;
-  if (input instanceof Date) {
-    if (Number.isNaN(input.getTime())) return null;
-    return new Date(input.getFullYear(), input.getMonth(), input.getDate(), 12, 0, 0).getTime();
-  }
-  const raw = String(input).trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
-    const [y, m, d] = raw.slice(0, 10).split("-").map(Number);
-    if (y && m && d) return new Date(y, m - 1, d, 12, 0, 0).getTime();
-  }
-  const parsed = new Date(raw);
-  if (Number.isNaN(parsed.getTime())) return null;
-  return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), 12, 0, 0).getTime();
-};
-
-// Índice entero de semana calendario (lunes a domingo) continuo en el tiempo
-const getCalendarWeekIndex = (input) => {
-  const dayMs = parseLocalDayMs(input);
-  if (dayMs == null) return null;
-  const d = new Date(dayMs);
-  const mondayOffset = (d.getDay() + 6) % 7; // lunes = 0 ... domingo = 6
-  const mondayUtc = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate() - mondayOffset);
-  return Math.floor(mondayUtc / (7 * 86400000));
-};
-
 const isFemaleGender = (raw) => {
   if (!raw) return false;
   const s = String(raw).trim().toLowerCase();
   return s === "f" || s.startsWith("fem") || s.startsWith("muj");
-};
-
-const getRank = (xp) => {
-  return [...RANKS].reverse().find(r => xp >= r.min) || RANKS[0];
-};
-
-const getNextRank = (xp) => {
-  return RANKS.find(r => r.min > xp) || null;
 };
 
 const PHOTOS_PER_PAGE = 24;
@@ -213,6 +134,9 @@ export default function Progreso({
   const _peekCiclos = cliente?.id ? dbPeek(`ciclos?cliente_id=eq.${cliente.id}&order=created_at.desc`) : null;
   const [ciclos, setCiclos] = useState(() => Array.isArray(_peekCiclos) ? _peekCiclos : []);
   const [groupAvg, setGroupAvg] = useState({});
+  const [muscleDeltas, setMuscleDeltas] = useState({});
+  const [disciplineScore, setDisciplineScore] = useState(null);
+  const ledgerPersistLockRef = useRef(false);
   const [loading, setLoading] = useState(() => _peekMetricas === null);
   const hasLoadedRef = useRef(_peekMetricas !== null);
   const isActiveRef = useRef(isActive);
@@ -728,11 +652,12 @@ export default function Progreso({
 
   const muscleSummary = useMemo(() => {
     const entries = Object.entries(groupAvg);
-    if (entries.length === 0) return { avgXp: 0, activeCount: 0, totalCount: 0, rank: RANKS[0] };
+    if (entries.length === 0) return { avgXp: 0, activeCount: 0, totalCount: 0, rank: MUSCLE_RANKS[0], hasSSS: false };
     const totalXp = entries.reduce((acc, [, v]) => acc + (Number(v) || 0), 0);
     const activeCount = entries.filter(([, v]) => (Number(v) || 0) > 0).length;
     const avgXp = Math.round(totalXp / entries.length);
-    return { avgXp, activeCount, totalCount: entries.length, rank: getRank(avgXp) };
+    const hasSSS = entries.some(([, v]) => (Number(v) || 0) >= MUSCLE_RANKS[MUSCLE_RANKS.length - 1].min);
+    return { avgXp, activeCount, totalCount: entries.length, rank: getRankForXP(avgXp), hasSSS };
   }, [groupAvg]);
 
   const handleStartComparisonWithPhoto = (photoItem) => {
@@ -761,223 +686,75 @@ export default function Progreso({
       const ms = await dbGet(`metricas_progreso?cliente_id=eq.${cliente.id}&order=fecha.desc`).catch(() => []);
       setMetricas(Array.isArray(ms) ? ms.map(enrichMetrica) : []);
 
-      // 2. Calcular progreso muscular con datos de rutinas y progreso desde la caché inteligente
-      const [allCiclos, rutinas, progs] = await Promise.all([
+      // 2. Motor Muscular v2: leer ciclos, rutinas (con borrados lógicos), progreso y ledger inmutable
+      const [allCiclos, rutinas, progs, existingClosures, existingExerciseStates] = await Promise.all([
         dbGet(`ciclos?cliente_id=eq.${cliente.id}&order=created_at.desc`).catch(() => []),
-        dbGet(`rutinas?cliente_id=eq.${cliente.id}&select=id,ciclo_id,ejercicios(*)`).catch(() => []),
-        dbGet(`progreso?cliente_id=eq.${cliente.id}&order=updated_at.asc&limit=5000`).catch(() => [])
+        dbGet(`rutinas?cliente_id=eq.${cliente.id}&select=id,ciclo_id,semanas,ejercicios(*)`).catch(() => []),
+        dbGet(`progreso?cliente_id=eq.${cliente.id}&order=updated_at.asc&limit=5000`).catch(() => []),
+        dbGet(`entrenamiento_cierres_semanales?cliente_id=eq.${cliente.id}&order=week_start.asc&limit=260`).catch(() => null),
+        dbGet(`entrenamiento_estado_ejercicios?cliente_id=eq.${cliente.id}&limit=500`).catch(() => null),
       ]);
 
       const validCiclos = Array.isArray(allCiclos) ? allCiclos : [];
       setCiclos(validCiclos);
-      const ciclosActivos = validCiclos.filter(c => c.activo);
+      const validRutinas = Array.isArray(rutinas) ? rutinas : [];
+      const validProgs = Array.isArray(progs) ? progs : [];
 
-      const cycleStartMap = {};
-      validCiclos.forEach((c) => {
-        if (!c?.id) return;
-        const startMs = parseLocalDayMs(c.fecha_inicio || c.created_at);
-        if (startMs != null) cycleStartMap[String(c.id)] = startMs;
-      });
-
-      const ejMap = {};
-      const ejCycleStartMap = {};
-      const warmupMap = {};
-      const registerWarmups = (ejKey, detalleRaw) => {
-        const det = normalizeSeriesDetalle(detalleRaw);
-        const wSet = new Set();
-        det.forEach((s, idx) => {
-          if (s?.tipo === "warmup") wSet.add(idx);
-        });
-        if (wSet.size > 0) warmupMap[ejKey] = wSet;
-      };
+      // Si hay ejercicios históricos en `progreso` que ya no están en `rutinas`, cargar sus metadatos
+      const knownEjIds = new Set();
+      validRutinas.forEach((r) => (r.ejercicios || []).forEach((e) => e?.id && knownEjIds.add(String(e.id))));
       const pendingEjIds = [];
-      (rutinas || []).forEach(r => {
-        const rCycleStart = r?.ciclo_id ? cycleStartMap[String(r.ciclo_id)] : null;
-        (r.ejercicios || []).forEach(e => {
-          if (e.id && e.grupo_muscular) {
-            ejMap[e.id] = e.grupo_muscular;
-          }
-          if (e.id && rCycleStart != null) {
-            ejCycleStartMap[String(e.id)] = rCycleStart;
-          }
-          if (e.id) registerWarmups(String(e.id), e.series_detalle);
-          if (e.id && Array.isArray(e.alternativas)) {
-            e.alternativas.forEach((alt, altIdx) => {
-              const altGroup = alt?.grupo_muscular || e.grupo_muscular;
-              if (altGroup) ejMap[`${e.id}__alt_${altIdx}`] = altGroup;
-              registerWarmups(`${e.id}__alt_${altIdx}`, alt?.series_detalle);
-            });
-          }
-        });
-      });
-
-      // Si hay ejercicios en progreso cuyo grupo_muscular aún no está en ejMap, buscarlos por lote
-      (progs || []).forEach(p => {
-        if (p.ejercicio_id && !ejMap[p.ejercicio_id] && !pendingEjIds.includes(p.ejercicio_id)) {
+      validProgs.forEach((p) => {
+        if (p?.ejercicio_id && !knownEjIds.has(String(p.ejercicio_id)) && !pendingEjIds.includes(p.ejercicio_id)) {
           pendingEjIds.push(p.ejercicio_id);
         }
       });
 
+      let directEjs = [];
       if (pendingEjIds.length > 0) {
         try {
-          const directEjs = await dbGet(`ejercicios?id=in.(${pendingEjIds.join(",")})&select=*`).catch(() => []);
-          (directEjs || []).forEach(e => {
-            if (e.id && e.grupo_muscular) ejMap[e.id] = e.grupo_muscular;
-            if (e.id) registerWarmups(String(e.id), e.series_detalle);
-            if (e.id && Array.isArray(e.alternativas)) {
-              e.alternativas.forEach((alt, altIdx) => {
-                const altGroup = alt?.grupo_muscular || e.grupo_muscular;
-                if (altGroup) ejMap[`${e.id}__alt_${altIdx}`] = altGroup;
-                registerWarmups(`${e.id}__alt_${altIdx}`, alt?.series_detalle);
-              });
-            }
-          });
+          const resDirect = await dbGet(`ejercicios?id=in.(${pendingEjIds.slice(0, 100).join(",")})&select=*`).catch(() => []);
+          if (Array.isArray(resDirect)) directEjs = resDirect;
         } catch {}
       }
 
-      // Identificar qué grupos musculares existen realmente en la rutina semanal activa del usuario
-      const cicloActivoId = ciclosActivos?.[0]?.id || null;
-      const activeRutinas = cicloActivoId
-        ? rutinas.filter(r => r.ciclo_id === cicloActivoId)
-        : rutinas;
-      const sourceRutinas = activeRutinas.length > 0 ? activeRutinas : rutinas;
-
-      const routineMuscleGroups = new Set();
-      sourceRutinas.forEach(r => {
-        (r.ejercicios || []).forEach(e => {
-          const norm = normalizeGroup(e.grupo_muscular);
-          if (EXACT_GROUPS.includes(norm)) {
-            routineMuscleGroups.add(norm);
-          }
-        });
+      const engineResult = computeMuscularProgressV2({
+        clienteId: cliente.id,
+        ciclos: validCiclos,
+        rutinas: validRutinas,
+        progs: validProgs,
+        directEjs,
+        existingClosures: Array.isArray(existingClosures) ? existingClosures : [],
+        existingExerciseStates: Array.isArray(existingExerciseStates) ? existingExerciseStates : [],
       });
 
-      if (routineMuscleGroups.size === 0) {
-        Object.values(ejMap).forEach(g => {
-          const norm = normalizeGroup(g);
-          if (EXACT_GROUPS.includes(norm)) routineMuscleGroups.add(norm);
-        });
+      setGroupAvg(engineResult.visibleMuscleXP);
+      setMuscleDeltas(engineResult.displayDeltas);
+      setDisciplineScore(engineResult.disciplineScore);
+
+      // Persistir nuevos cierres semanales en el Ledger inmutable (si la tabla ya existe en Supabase)
+      const ledgerTablesReady = Array.isArray(existingClosures) && Array.isArray(existingExerciseStates);
+      if (ledgerTablesReady && engineResult.closuresToPersist.length > 0 && !ledgerPersistLockRef.current) {
+        ledgerPersistLockRef.current = true;
+        Promise.all([
+          dbUpsert(
+            "entrenamiento_cierres_semanales?on_conflict=cliente_id,week_start",
+            engineResult.closuresToPersist,
+            { headers: { Prefer: "resolution=merge-duplicates,return=minimal" } }
+          ),
+          engineResult.exerciseStatesToPersist.length > 0
+            ? dbUpsert(
+                "entrenamiento_estado_ejercicios?on_conflict=cliente_id,exercise_key",
+                engineResult.exerciseStatesToPersist,
+                { headers: { Prefer: "resolution=merge-duplicates,return=minimal" } }
+              )
+            : Promise.resolve(),
+        ])
+          .catch(() => {})
+          .finally(() => {
+            ledgerPersistLockRef.current = false;
+          });
       }
-
-      const byEj = {};
-      const cicloFallback = validCiclos.find(c => c.activo) || validCiclos[0];
-      const fallbackStartMs = parseLocalDayMs(cicloFallback?.fecha_inicio || cicloFallback?.created_at);
-
-      (progs || []).forEach(p => {
-        if (!p.ejercicio_id || p.semana == null) return;
-        const varId = p.variante_id || "original";
-        const ejVarKey = varId === "original" ? String(p.ejercicio_id) : `${p.ejercicio_id}__${varId}`;
-        const baseStartMs = ejCycleStartMap[String(p.ejercicio_id)] ?? fallbackStartMs;
-        let absWeek = null;
-        if (baseStartMs != null && Number.isFinite(Number(p.semana))) {
-          absWeek = getCalendarWeekIndex(new Date(baseStartMs + Number(p.semana) * 7 * 86400000));
-        }
-        if (absWeek == null) {
-          absWeek = getCalendarWeekIndex(p.updated_at || p.created_at);
-        }
-        if (absWeek == null) return;
-
-        if (!byEj[ejVarKey]) byEj[ejVarKey] = {};
-        if (!byEj[ejVarKey][absWeek]) byEj[ejVarKey][absWeek] = {};
-        const serieKey = p.serie != null ? p.serie : 0;
-        if (!byEj[ejVarKey][absWeek][serieKey]) byEj[ejVarKey][absWeek][serieKey] = {};
-        byEj[ejVarKey][absWeek][serieKey][p.tipo] = p.valor;
-      });
-
-      const muscleXP = {};
-      EXACT_GROUPS.forEach(g => { muscleXP[g] = 0; });
-
-      const allWeeks = new Set();
-      for (const ejVarKey in byEj) {
-         Object.keys(byEj[ejVarKey]).forEach(w => allWeeks.add(Number(w)));
-      }
-      const sortedWeeks = Array.from(allWeeks).sort((a,b)=>a-b);
-
-      if (sortedWeeks.length > 0) {
-        // Línea de tiempo universal continua por semana calendario real hasta hoy
-        const currentAbsWeek = getCalendarWeekIndex(new Date());
-        const minWeek = sortedWeeks[0];
-        const maxWeek = Math.max(sortedWeeks[sortedWeeks.length - 1], currentAbsWeek ?? sortedWeeks[sortedWeeks.length - 1]);
-        const currentWeekIdx = currentAbsWeek ?? maxWeek;
-
-        const muscleStarted = {};
-        EXACT_GROUPS.forEach(g => { muscleStarted[g] = false; });
-        const last1RM = {}; 
-
-        for (let w = minWeek; w <= maxWeek; w++) {
-           const musclesTrainedThisWeek = new Set();
-           
-           for (const ejVarKey in byEj) {
-              const baseEjId = ejVarKey.split("__")[0];
-              const rawG = ejMap[ejVarKey] || ejMap[baseEjId];
-              if (!rawG) continue;
-              const g = normalizeGroup(rawG);
-              if (!muscleXP.hasOwnProperty(g)) continue;
-
-              const weekData = byEj[ejVarKey][w];
-              if (weekData) {
-                 const warmSet = warmupMap[ejVarKey];
-                 const effectiveEntries = Object.entries(weekData).filter(
-                   ([sKey]) => !(warmSet && warmSet.has(Number(sKey)))
-                 );
-                 const entriesForCheck = effectiveEntries.length > 0 ? effectiveEntries : Object.entries(weekData);
-                 // Validar si al menos una serie efectiva tiene repeticiones completadas
-                 const hasValidSet = entriesForCheck.some(
-                   ([, s]) => s && s.reps && s.reps !== "Falta" && s.reps !== "-" && s.reps !== "0"
-                 );
-
-                 if (hasValidSet) {
-                    muscleStarted[g] = true;
-                    musclesTrainedThisWeek.add(g);
-                    
-                    // Evaluar la mejor serie efectiva de la semana para el 1RM (excluyendo calentamiento)
-                    let bestCurrent1RM = 0;
-                    effectiveEntries.forEach(([, s]) => {
-                      if (s && s.peso && s.reps && s.reps !== "Falta" && s.reps !== "-" && s.reps !== "0") {
-                        const e1rm = calcular1RM(s.peso, s.reps);
-                        if (e1rm && e1rm > bestCurrent1RM) {
-                          bestCurrent1RM = e1rm;
-                        }
-                      }
-                    });
-
-                    if (bestCurrent1RM > 0) {
-                      if (last1RM[ejVarKey]) {
-                        const pctGrowth = ((bestCurrent1RM - last1RM[ejVarKey]) / last1RM[ejVarKey]) * 100;
-                        if (pctGrowth > 0) {
-                          muscleXP[g] += Math.round(pctGrowth);
-                        }
-                      }
-                      last1RM[ejVarKey] = bestCurrent1RM;
-                    }
-                 }
-              }
-           }
-
-           // Puntos por consistencia y penalizaciones
-           for (const g of EXACT_GROUPS) {
-              if (!muscleStarted[g]) continue;
-              if (musclesTrainedThisWeek.has(g)) {
-                 // Opción B (Gamificación Inmediata): +10 XP al entrenar el músculo en la semana
-                 muscleXP[g] += 10;
-              } else if (w < currentWeekIdx) {
-                 // Solo penaliza si la semana ya concluyó y no entrenó el músculo
-                 muscleXP[g] -= 15;
-              }
-              if (muscleXP[g] < 0) muscleXP[g] = 0;
-           }
-        }
-      }
-
-      // Filtrar inteligentemente: solo mostrar grupos que estén en la rutina semanal (o que ya tengan XP > 0)
-      const filteredMuscleXP = {};
-      EXACT_GROUPS.forEach(g => {
-        if (routineMuscleGroups.has(g) || muscleXP[g] > 0) {
-          filteredMuscleXP[g] = muscleXP[g];
-        }
-      });
-
-      setGroupAvg(filteredMuscleXP);
 
     } catch (e) {
       console.error(e);
@@ -1189,45 +966,6 @@ export default function Progreso({
     abductor: "Abductor",
     soleo: "Sóleo",
     cuello: "Cuello"
-  };
-
-  const getBodyData = (groups) => {
-    const data = [];
-    
-    const getFrequency = (val) => {
-      if (!val || val < 100) return 0;
-      const r = getRank(val);
-      return r.level;
-    };
-
-    const addMuscle = (key, name, muscles) => {
-      const freq = getFrequency(groups[key]);
-      if (freq > 0) {
-        data.push({ name, muscles, frequency: freq });
-      }
-    };
-
-    addMuscle('pecho', 'Pecho', ['chest']);
-    addMuscle('abdomen', 'Abdomen', ['abs']);
-    addMuscle('oblicuos', 'Oblicuos', ['obliques']);
-    addMuscle('deltoide_anterior', 'Deltoide Ant.', ['front-deltoids']);
-    addMuscle('deltoide_posterior', 'Deltoide Post.', ['back-deltoids']);
-    addMuscle('trapecio', 'Trapecio', ['trapezius']);
-    addMuscle('dorsal', 'Dorsal', ['upper-back']);
-    addMuscle('lumbar', 'Lumbar', ['lower-back']);
-    addMuscle('biceps', 'Bíceps', ['biceps']);
-    addMuscle('triceps', 'Tríceps', ['triceps']);
-    addMuscle('antebrazo', 'Antebrazo', ['forearm']);
-    addMuscle('gluteo', 'Glúteo', ['gluteal']);
-    addMuscle('cuadriceps', 'Cuádriceps', ['quadriceps']);
-    addMuscle('isquiotibial', 'Isquiotibial', ['hamstring']);
-    addMuscle('pantorrilla', 'Pantorrilla', ['calves']);
-    addMuscle('aductor', 'Aductor', ['adductor']);
-    addMuscle('abductor', 'Abductor', ['abductors']);
-    addMuscle('soleo', 'Sóleo', ['left-soleus', 'right-soleus']);
-    addMuscle('cuello', 'Cuello', ['neck']);
-
-    return data;
   };
 
   return (
@@ -1910,11 +1648,21 @@ export default function Progreso({
 
                 <div className="flex items-center gap-2 flex-wrap">
                   {muscleSummary.totalCount > 0 && (
-                    <div className="inline-flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] px-2.5 py-1.5 rounded-xl">
+                    <div
+                      className="inline-flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] px-2.5 py-1.5 rounded-xl"
+                      style={muscleSummary.rank.glow ? { boxShadow: muscleSummary.rank.glow, borderColor: "rgba(244,63,94,0.35)" } : undefined}
+                    >
                       <Award className="w-3.5 h-3.5 shrink-0" style={{ color: muscleSummary.rank.color }} />
                       <span className="text-xs font-bold font-mono flux-num" style={{ color: muscleSummary.rank.color }}>
                         {muscleSummary.rank.name} · {muscleSummary.avgXp} XP
                       </span>
+                    </div>
+                  )}
+
+                  {disciplineScore !== null && (
+                    <div className="inline-flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#0B1929]">
+                      <span className="font-mono flux-num text-[var(--brand-primary)]">{disciplineScore}%</span>
+                      <span className="text-[11px] font-normal text-[#6B7A8D]">disciplina</span>
                     </div>
                   )}
 
@@ -1935,12 +1683,12 @@ export default function Progreso({
                     }`}
                   >
                     <HelpCircle className="w-3.5 h-3.5" />
-                    <span>¿Cómo ganar XP?</span>
+                    <span>¿Cómo funciona?</span>
                   </button>
                 </div>
               </div>
 
-              {/* Explicación colapsable de XP */}
+              {/* Explicación colapsable de XP (Motor Muscular v2) */}
               {showXpHelp && (
                 <div className="mb-6 bg-[var(--brand-primary-light)]/50 border border-[var(--brand-primary)]/20 rounded-2xl p-4 flex gap-3 text-left relative z-10 animate-in fade-in">
                   <div className="hidden sm:block text-[var(--brand-primary)] shrink-0 mt-0.5">
@@ -1948,7 +1696,7 @@ export default function Progreso({
                   </div>
                   <div className="space-y-2 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <h4 className="text-xs md:text-sm font-bold text-[#0B1929]">¿Cómo ganar puntos de experiencia (XP)?</h4>
+                      <h4 className="text-xs md:text-sm font-bold text-[#0B1929]">¿Cómo se calculan tus puntos musculares?</h4>
                       <button
                         type="button"
                         onClick={() => setShowXpHelp(false)}
@@ -1958,37 +1706,43 @@ export default function Progreso({
                       </button>
                     </div>
                     <p className="text-xs text-[#6B7A8D] leading-relaxed">
-                      <strong className="text-[#0B1929]">1. Consistencia:</strong> Ganas <strong>+10 XP</strong> por cada semana que entrenes un músculo.<br />
-                      <strong className="text-[#0B1929]">2. Sobrecarga Progresiva:</strong> Ganas XP extra equivalente al <strong>% de fuerza estimada (1RM)</strong> que mejores respecto a tu marca anterior.<br />
-                      <span className="text-amber-600 font-bold mt-1 block">Si dejas de entrenar un músculo durante una semana completa, perderás -15 XP en esa zona.</span>
+                      <strong className="text-[#0B1929]">1. Consistencia semanal (cierre cada domingo):</strong> Completar tus series efectivas suma <strong>+10 XP</strong>; si completas entre 50% y 99% sumas proporcional. Los ejercicios de cada músculo se promedian para evitar ventaja por volumen extra.<br />
+                      <strong className="text-[#0B1929]">2. Sobrecarga progresiva (% e1RM):</strong> Superar tu mejor marca de las últimas 12 semanas otorga hasta <strong>+15 XP extra</strong> (mantener peso o hacer descarga no penaliza).<br />
+                      <span className="text-amber-700 font-semibold mt-1 block">
+                        Falta total en un ejercicio programado resta -8 / -10 / -12 / -14 XP según semanas seguidas. Músculos fuera de tu rutina drenan -1 XP/sem y semanas sin plan activo -5 XP/sem (nunca baja de 0).
+                      </span>
                     </p>
                   </div>
                 </div>
               )}
 
               {(() => {
-                const bodyData = getBodyData(groupAvg);
+                const bodyData = buildModelBodyData(groupAvg);
                 const handleMuscleClick = ({ muscle }) => {
                   const mappedGroup = MUSCLE_SVG_TO_GROUP[muscle];
                   if (!mappedGroup) return;
                   setSelectedMuscle((prev) => (prev === mappedGroup ? null : mappedGroup));
                 };
                 const selectedXp = selectedMuscle ? (groupAvg[selectedMuscle] || 0) : 0;
-                const selectedRank = selectedMuscle ? getRank(selectedXp) : null;
+                const selectedRank = selectedMuscle ? getRankForXP(selectedXp) : null;
                 const selectedLabel = selectedMuscle ? (GROUP_LABELS[selectedMuscle] || selectedMuscle.replace(/_/g, " ")) : "";
+                const selectedDelta = selectedMuscle ? muscleDeltas[selectedMuscle] : null;
+                const modelGlow = muscleSummary.hasSSS
+                  ? "drop-shadow(0 0 16px rgba(244, 63, 94, 0.30))"
+                  : "drop-shadow(0 0 14px color-mix(in srgb, var(--brand-primary) 22%, transparent))";
 
                 return (
                   <div className="flex flex-col lg:flex-row items-center lg:items-start justify-between gap-6 lg:gap-10 relative z-10">
                     <div className="flex flex-col items-center w-full lg:w-[370px] shrink-0">
                       <div
                         className="flex justify-center gap-2 sm:gap-4 w-full max-w-[360px] mx-auto pb-3"
-                        style={{ filter: "drop-shadow(0 0 14px color-mix(in srgb, var(--brand-primary) 22%, transparent))" }}
+                        style={{ filter: modelGlow }}
                       >
                         <div className="w-1/2 flex justify-center">
                           <Model
                             bodyType={currentBodyType}
                             data={bodyData}
-                            bodyColor={MODEL_BODY_COLOR}
+                            bodyColor={MODEL_IDLE_BODY_COLOR}
                             highlightedColors={MODEL_HIGHLIGHT_COLORS}
                             onClick={handleMuscleClick}
                             svgStyle={{ overflow: "visible" }}
@@ -2000,7 +1754,7 @@ export default function Progreso({
                           <Model
                             bodyType={currentBodyType}
                             data={bodyData}
-                            bodyColor={MODEL_BODY_COLOR}
+                            bodyColor={MODEL_IDLE_BODY_COLOR}
                             highlightedColors={MODEL_HIGHLIGHT_COLORS}
                             onClick={handleMuscleClick}
                             svgStyle={{ overflow: "visible" }}
@@ -2011,12 +1765,23 @@ export default function Progreso({
                       </div>
 
                       {selectedMuscle && selectedRank && (
-                        <div className="mt-2 inline-flex items-center gap-2 bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-1.5 rounded-xl text-xs animate-in fade-in">
-                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: selectedRank.color }} />
+                        <div
+                          className="mt-2 inline-flex items-center gap-2 bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-1.5 rounded-xl text-xs animate-in fade-in"
+                          style={selectedRank.glow ? { boxShadow: selectedRank.glow, borderColor: "rgba(244,63,94,0.35)" } : undefined}
+                        >
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ background: selectedRank.gradient || selectedRank.color }}
+                          />
                           <span className="font-bold text-[#0B1929] capitalize">{selectedLabel}</span>
                           <span className="text-[#9BA5B0]">·</span>
                           <span className="font-bold" style={{ color: selectedRank.color }}>{selectedRank.name}</span>
                           <span className="font-mono flux-num text-[#6B7A8D]">{selectedXp} XP</span>
+                          {selectedDelta && selectedDelta.value !== 0 && (
+                            <span className={`text-[10px] font-mono flux-num font-bold ${selectedDelta.value > 0 ? "text-emerald-600" : "text-amber-600"}`}>
+                              {selectedDelta.value > 0 ? `+${selectedDelta.value}` : selectedDelta.value}
+                            </span>
+                          )}
                           <button
                             type="button"
                             onClick={() => setSelectedMuscle(null)}
@@ -2037,14 +1802,15 @@ export default function Progreso({
                       {Object.keys(groupAvg).length > 0 ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           {Object.entries(groupAvg).sort((a, b) => b[1] - a[1]).map(([g, xp]) => {
-                            const rank = getRank(xp);
-                            const nextRank = getNextRank(xp);
+                            const rank = getRankForXP(xp);
+                            const nextRank = getNextRankForXP(xp);
                             const pctToNext = nextRank
                               ? Math.min(100, Math.max(0, Math.round(((xp - rank.min) / (nextRank.min - rank.min)) * 100)))
                               : 100;
                             const remaining = nextRank ? Math.max(0, nextRank.min - xp) : 0;
                             const label = GROUP_LABELS[g] || g.replace(/_/g, " ");
                             const isSelected = selectedMuscle === g;
+                            const deltaInfo = muscleDeltas[g];
                             return (
                               <div
                                 key={g}
@@ -2054,15 +1820,22 @@ export default function Progreso({
                                     ? "border-[var(--brand-primary)] ring-2 ring-[var(--brand-primary)]/20"
                                     : "border-[#E2E8F0]/70 md:border-[#E2E8F0] hover:border-[var(--brand-primary)]/40"
                                 }`}
+                                style={rank.glow && !isSelected ? { boxShadow: "0 0 10px rgba(244, 63, 94, 0.14)", borderColor: "rgba(244, 63, 94, 0.35)" } : undefined}
                               >
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex items-center gap-2 min-w-0">
-                                    <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: rank.color }} />
+                                    <div
+                                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                                      style={{
+                                        background: xp > 0 ? (rank.gradient || rank.color) : MODEL_IDLE_BODY_COLOR,
+                                        boxShadow: rank.glow || undefined,
+                                      }}
+                                    />
                                     <span className="text-xs md:text-sm font-semibold text-[#0B1929] truncate capitalize">{label}</span>
                                   </div>
-                                  <div className="text-right shrink-0">
+                                  <div className="text-right shrink-0 flex items-center gap-1.5">
                                     <span className="text-xs font-bold whitespace-nowrap" style={{ color: rank.color }}>{rank.name}</span>
-                                    <span className="text-[10px] font-mono flux-num text-[#6B7A8D] ml-1.5">{xp} XP</span>
+                                    <span className="text-[10px] font-mono flux-num text-[#6B7A8D]">{xp} XP</span>
                                   </div>
                                 </div>
 
@@ -2071,12 +1844,23 @@ export default function Progreso({
                                   <div className="h-1.5 w-full rounded-full bg-[#E2E8F0] overflow-hidden">
                                     <div
                                       className="h-full rounded-full transition-all duration-500"
-                                      style={{ width: `${pctToNext}%`, background: rank.color }}
+                                      style={{
+                                        width: `${pctToNext}%`,
+                                        background: rank.gradient || rank.color,
+                                        boxShadow: rank.glow || undefined,
+                                      }}
                                     />
                                   </div>
-                                  <div className="flex items-center justify-between text-[10px] text-[#94A3B8] mt-1">
-                                    <span>{nextRank ? `Faltan ${remaining} XP` : "Rango máximo"}</span>
-                                    {nextRank && <span className="font-semibold text-[#6B7A8D]">{nextRank.name}</span>}
+                                  <div className="flex items-center justify-between text-[10px] text-[#94A3B8] mt-1 gap-2">
+                                    <span className="truncate">
+                                      {nextRank ? `Faltan ${remaining} XP` : "Rango máximo"}
+                                      {deltaInfo && deltaInfo.value !== 0 && (
+                                        <span className={`ml-1.5 font-mono flux-num font-bold ${deltaInfo.value > 0 ? "text-emerald-600" : "text-amber-600"}`}>
+                                          · {deltaInfo.value > 0 ? `+${deltaInfo.value}` : deltaInfo.value} {deltaInfo.isLive ? "esta sem." : "sem. ant."}
+                                        </span>
+                                      )}
+                                    </span>
+                                    {nextRank && <span className="font-semibold text-[#6B7A8D] shrink-0">{nextRank.name}</span>}
                                   </div>
                                 </div>
                               </div>
@@ -2091,15 +1875,23 @@ export default function Progreso({
                 );
               })()}
 
-              {/* Leyenda compacta de rangos */}
+              {/* Leyenda compacta de rangos (10 clases de Grafito a Rubí vibrante) */}
               <div className="mt-6 md:mt-8 pt-5 border-t border-[#E2E8F0]">
                 <p className="text-[10px] font-bold text-[#6B7A8D] tracking-widest text-center mb-3">ESCALA DE EVOLUCIÓN</p>
-                <div className="flex flex-wrap justify-center gap-1.5 md:gap-2.5">
-                  {[...RANKS].slice(1).reverse().map(r => (
-                    <div key={r.name} className="flex items-center gap-1.5 bg-[#F8FAFC] px-2.5 py-1 rounded-full border border-[#E2E8F0]/80">
-                      <div className="w-2 h-2 rounded-full" style={{ background: r.color }} />
+                <div className="flex flex-wrap justify-center gap-1.5 md:gap-2">
+                  {[...MUSCLE_RANKS].reverse().map(r => (
+                    <div
+                      key={r.name}
+                      className="flex items-center gap-1.5 bg-[#F8FAFC] px-2.5 py-1 rounded-full border border-[#E2E8F0]/80"
+                      style={r.glow ? { boxShadow: "0 0 10px rgba(244, 63, 94, 0.22)", borderColor: "rgba(244, 63, 94, 0.35)" } : undefined}
+                      title={r.material}
+                    >
+                      <div
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ background: r.gradient || r.color }}
+                      />
                       <span className="text-[10px] font-bold text-[#0B1929] uppercase">{r.name}</span>
-                      <span className="text-[10px] font-semibold text-[#9BA5B0]">{r.min} XP</span>
+                      <span className="text-[10px] font-mono flux-num font-semibold text-[#9BA5B0]">{r.min.toLocaleString("es-MX")} XP</span>
                     </div>
                   ))}
                 </div>

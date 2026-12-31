@@ -29,6 +29,8 @@ const PROTECTED_TABLES = new Set([
   "biblioteca_ejercicios",
   "progreso",
   "metricas_progreso",
+  "entrenamiento_cierres_semanales",
+  "entrenamiento_estado_ejercicios",
   "pasos_diarios",
   "citas",
   "disponibilidad",

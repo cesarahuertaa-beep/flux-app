@@ -287,7 +287,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
       }));
     }
     return Array.isArray(_peekRs)
-      ? _peekRs.map(r => ({ ...r, ejercicios: (r.ejercicios || []).sort((a,b) => a.orden - b.orden) }))
+      ? _peekRs.map(r => ({ ...r, ejercicios: (r.ejercicios || []).filter(e => e?.activo !== false).sort((a,b) => a.orden - b.orden) }))
       : [];
   });
   const [loading, setLoading] = useState(false);
@@ -1978,7 +1978,8 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
     const r = historialRutinas.find(x => String(x.id) === String(rid));
     if (!r) return;
     try {
-      const ejs = await dbGet(`ejercicios?rutina_id=eq.${rid}&order=orden.asc`);
+      const ejsRaw = await dbGet(`ejercicios?rutina_id=eq.${rid}&order=orden.asc`);
+      const ejs = Array.isArray(ejsRaw) ? ejsRaw.filter(ex => ex?.activo !== false) : [];
       const parts = (r.nombre || "").split("|");
       let dSel = [];
       let tPers = r.nombre || "";
@@ -2177,6 +2178,7 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
         setRutinas(prev => {
           const mapped = rs.map(r => {
             const sortedEjercicios = (r.ejercicios || [])
+              .filter(e => e?.activo !== false)
               .sort((a,b) => a.orden - b.orden)
               .map(resolveCanonicalExercise);
             // Si el servidor aún no tiene los ejercicios porque se están guardando en segundo plano,
@@ -2852,8 +2854,9 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
                     orden: r.orden || 0,
                   });
                   const newR = rRes && rRes[0];
-                  if (newR && r.ejercicios && r.ejercicios.length > 0) {
-                    const ejsData = r.ejercicios.map((ej, ejIdx) => {
+                  const activeOldEjs = (r.ejercicios || []).filter((ej) => ej?.activo !== false);
+                  if (newR && activeOldEjs.length > 0) {
+                    const ejsData = activeOldEjs.map((ej, ejIdx) => {
                       const migrated = planForm.migrarMarcas
                         ? migrateClonedExerciseWithProgress(ej, progByEjVar)
                         : {
@@ -4774,7 +4777,14 @@ export function ProgramarCliente({ clientes, selected, setSelected, onBackToList
           dbPatch(`rutinas?id=eq.${rid}`, { nombre: finalName }),
         ];
         if (toDelete.length > 0) {
-          ops.push(dbDel(`ejercicios?id=in.(${toDelete.join(",")})`));
+          // Borrado lógico invisible: oculta el ejercicio de la UI pero conserva el snapshot
+          // hasta el cierre semanal (regla antitrampa del Motor Muscular v2) y su historial.
+          ops.push(
+            dbPatch(`ejercicios?id=in.(${toDelete.join(",")})`, {
+              activo: false,
+              desactivado_at: new Date().toISOString(),
+            }).catch(() => dbDel(`ejercicios?id=in.(${toDelete.join(",")})`))
+          );
         }
         if (toUpdate.length > 0) {
           ops.push(persistEjerciciosSafe(toUpdate, { upsert: true }));

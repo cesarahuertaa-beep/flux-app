@@ -612,7 +612,7 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
   const [rutinas,      setRutinas]      = useState(() => {
     if (Array.isArray(initialRutinas) && initialRutinas.length > 0) return initialRutinas;
     return Array.isArray(_peekRs)
-      ? _peekRs.map(r => ({ ...r, ejercicios: Array.isArray(r.ejercicios) ? [...r.ejercicios].sort((a, b) => (a.orden || 0) - (b.orden || 0)) : [] }))
+      ? _peekRs.map(r => ({ ...r, ejercicios: Array.isArray(r.ejercicios) ? r.ejercicios.filter(e => e?.activo !== false).sort((a, b) => (a.orden || 0) - (b.orden || 0)) : [] }))
       : [];
   });
   const [nutriDias,    setNutriDias]    = useState(() => {
@@ -1375,9 +1375,10 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
       if (!rsFull) {
         const rs = await (force ? dbGetFresh : dbGet)(`rutinas?cliente_id=eq.${selected.id}&${cicloFiltro}&select=*,ejercicios(*)&order=orden.asc`).catch(() => []);
         rsFull = await Promise.all((rs || []).map(async (r) => {
-          const ejs = Array.isArray(r.ejercicios)
-            ? [...r.ejercicios].sort((a, b) => (a.orden || 0) - (b.orden || 0))
+          const rawEjs = Array.isArray(r.ejercicios)
+            ? r.ejercicios
             : await (force ? dbGetFresh : dbGet)(`ejercicios?rutina_id=eq.${r.id}&order=orden.asc`).catch(() => []);
+          const ejs = (rawEjs || []).filter(e => e?.activo !== false).sort((a, b) => (a.orden || 0) - (b.orden || 0));
           return { ...r, ejercicios: ejs };
         }));
       }
@@ -1629,7 +1630,9 @@ export function ProgresoCliente({ selected, setMsg, isMiPlan, mode, cicloActivo,
           }));
         }
 
-        const rsFull = Array.isArray(rs) ? rs : [];
+        const rsFull = Array.isArray(rs)
+          ? rs.map((r) => ({ ...r, ejercicios: (r.ejercicios || []).filter((e) => e?.activo !== false) }))
+          : [];
         const allEjIds = rsFull.flatMap((r) => (r.ejercicios || []).map((e) => e.id)).filter(Boolean);
         let ps = [];
         if (allEjIds.length > 0) {

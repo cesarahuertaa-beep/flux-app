@@ -484,6 +484,12 @@ export function Biblioteca({ biblioteca, onUpdate, onOptimisticChange, setMsg, i
         p_duplicate_ids: duplicateIds,
       });
 
+      // Reconciliar también estados de 1RM/racha del motor muscular v2 si la RPC existe en Supabase
+      dbPost("rpc/reconciliar_estado_ejercicios_fusion", {
+        p_survivor_id: mergeSurvivorId,
+        p_duplicate_ids: duplicateIds,
+      }).catch(() => {});
+
       const dupSet = new Set(duplicateIds.map(String));
       if (typeof onOptimisticChange === "function") {
         onOptimisticChange((prev) =>
